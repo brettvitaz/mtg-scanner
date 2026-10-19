@@ -78,6 +78,11 @@ with a brief foil shimmer that respects Reduce Motion. Settings → Show recogni
 is on by default. Turning it off hides toast visuals/speech while preserving Results,
 counts, queue errors, and Station readiness.
 
+Temporary app inactivity pauses started Station activity and cancels unaccepted
+settlement before stopping the camera. Foreground return learns a fresh reference
+before Ready. Accepted photos/crops and queued recognition remain preserved;
+explicit Stop and navigation still stop automatic scanning.
+
 Station low-pass resamples each camera frame before measuring motion, preventing
 fine image detail from aliasing into the coarse motion grid. It measures motion
 outside the scene variation learned during warmup, then

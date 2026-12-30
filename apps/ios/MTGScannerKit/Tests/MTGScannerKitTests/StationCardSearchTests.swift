@@ -50,6 +50,42 @@ final class StationCardSearchTests: XCTestCase {
         XCTAssertEqual(StationCardSearch.liveBoxes(zoom: 4, upright: { [] }, sideways: { [box(distant)] }).count, 1)
     }
 
+    func testSidewaysIsTriedWhenNoUprightBoxIsAccepted() {
+        // Measured on a station recording: the upright box was slightly too wide for a card.
+        let loose = CGRect(x: 0.3, y: 0.3, width: 0.5, height: 0.4)
+        var tried = [CGRect]()
+        let boxes = StationCardSearch.liveBoxes(
+            accepts: { tried.append($0); return $0 == self.card },
+            upright: { [box(loose)] }, sideways: { [box(self.card)] }
+        )
+        XCTAssertEqual(boxes.map(\.rect), [card])
+        XCTAssertEqual(tried.first?.width, loose.height, "Upright boxes are checked in camera coordinates")
+    }
+
+    func testARejectedUprightBoxDoesNotHideAnAcceptedOne() {
+        let other = CGRect(x: 0.1, y: 0.1, width: 0.4, height: 0.4)
+        let boxes = StationCardSearch.liveBoxes(
+            accepts: { $0.width != $0.height }, upright: { [box(other), box(self.card)] }, sideways: { [] }
+        )
+        XCTAssertEqual(boxes.count, 1)
+    }
+
+    func testAutomaticPhotoSkipsASmallBoxForACardSizedOne() {
+        let hole = CardBoundingBox(rect: stationFloorHole, confidence: 0.95)
+        let found = StationCardSearch.photoBox(
+            requiresCardSize: true, upright: { [hole, box(self.card)] }, sideways: { [] }
+        )
+        XCTAssertEqual(found, card)
+    }
+
+    func testAutomaticPhotoTriesSidewaysWhenUprightBoxesAreTooSmall() {
+        let hole = stationFloorHole
+        XCTAssertNotNil(StationCardSearch.photoBox(
+            requiresCardSize: true, upright: { [box(hole)] }, sideways: { [box(self.card)] }
+        ))
+        XCTAssertNil(StationCardSearch.photoBox(requiresCardSize: true, upright: { [box(hole)] }, sideways: { [] }))
+    }
+
     func testPhotoPrefersTheUprightCardAndKeepsSmallOnesForManualCapture() {
         let hole = stationFloorHole
         XCTAssertEqual(StationCardSearch.photoBox(upright: { [box(hole)] }, sideways: { [box(self.card)] }), hole)

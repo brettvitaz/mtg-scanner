@@ -18,22 +18,31 @@ enum StationCardSearch {
         rect.width * rect.height >= minimumCardArea(zoom: zoom)
     }
 
-    /// Card boxes in camera buffer coordinates. `sideways` searches the buffer as delivered.
+    /// Card boxes in camera buffer coordinates that are large enough and pass `accepts`.
+    ///
+    /// A flat card's upright box can come out slightly too wide to be accepted, so sideways is tried
+    /// whenever no upright box is accepted. `sideways` searches the buffer as delivered.
     static func liveBoxes(
-        zoom: CGFloat = 1, upright: () -> [CardBoundingBox], sideways: () -> [CardBoundingBox]
+        zoom: CGFloat = 1, accepts: (CGRect) -> Bool = { _ in true },
+        upright: () -> [CardBoundingBox], sideways: () -> [CardBoundingBox]
     ) -> [CardBoundingBox] {
-        let found = upright().filter { isCardSized($0.rect, zoom: zoom) }
-        guard found.isEmpty else {
-            return found.map { CardBoundingBox(rect: sidewaysRect(fromUpright: $0.rect), confidence: $0.confidence) }
+        func accepted(_ boxes: [CardBoundingBox]) -> [CardBoundingBox] {
+            boxes.filter { isCardSized($0.rect, zoom: zoom) && accepts($0.rect) }
         }
-        return sideways().filter { isCardSized($0.rect, zoom: zoom) }
+        let found = accepted(upright().map {
+            CardBoundingBox(rect: sidewaysRect(fromUpright: $0.rect), confidence: $0.confidence)
+        })
+        return found.isEmpty ? accepted(sideways()) : found
     }
 
     /// The best card box in photo coordinates. `sideways` searches the photo turned counter-clockwise.
+    /// Automatic photos require a card-sized box. Manual ones keep a small upright box.
     static func photoBox(
-        zoom: CGFloat = 1, upright: () -> [CardBoundingBox], sideways: () -> [CardBoundingBox]
+        zoom: CGFloat = 1, requiresCardSize: Bool = false,
+        upright: () -> [CardBoundingBox], sideways: () -> [CardBoundingBox]
     ) -> CGRect? {
-        if let best = upright().max(by: { $0.confidence < $1.confidence }) { return best.rect }
+        let found = upright().filter { !requiresCardSize || isCardSized($0.rect, zoom: zoom) }
+        if let best = found.max(by: { $0.confidence < $1.confidence }) { return best.rect }
         return sideways().filter { isCardSized($0.rect, zoom: zoom) }
             .max(by: { $0.confidence < $1.confidence })
             .map { uprightRect(fromSideways: $0.rect) }

@@ -78,7 +78,9 @@ with the reference image of its pick (pick visible, so not blind).
   borderless and white-bordered cards and let the empty station pass. `StationCardSearch` now looks
   at the upright picture first, then the sideways one, and ignores boxes that are too small: under
   about 2.7% of the picture at 1x, rising to 6% at 1.5x and staying there. A fixed 6% missed most
-  drops at 1x, where a card covers about 5.5%. Shrinking 77 saved scans to their 1x size changed
+  drops at 1x, where a card covers about 5.5%. Sideways is tried whenever no upright box also has a
+  card's shape and position: a flat card's upright box can come out just too wide, which hid a card
+  in 56 of 151 sampled frames of one station recording and now hides none. Shrinking 77 saved scans to their 1x size changed
   no recognized card or printing.
   An automatic photo without a card is dropped. The shutter button keeps every photo. On 300
   composites per frame style the card was found on 283 borderless (112 before), 298 white-bordered

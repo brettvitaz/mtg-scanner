@@ -416,7 +416,7 @@ extension AutoScanViewModel {
         await saveRawCaptureIfEnabled(payload)
 #endif
         guard acceptsCapture(from: sessionID) else { return true }
-        let result = await cropCapturedPayload(payload)
+        let result = await cropCapturedPayload(payload, requiresCard: requiresCard)
         guard acceptsCapture(from: sessionID) else { return true }
         if requiresCard, !(result.boundingBox.map { StationCardSearch.isCardSized($0, zoom: zoomFactor) } ?? false) {
             resumeWatchingWithoutScan(sessionID: sessionID)
@@ -512,7 +512,7 @@ extension AutoScanViewModel {
 
 // MARK: - Crop Helpers
 private extension AutoScanViewModel {
-    private func cropCapturedPayload(_ payload: RecognitionImagePayload) async -> CropResult {
+    private func cropCapturedPayload(_ payload: RecognitionImagePayload, requiresCard: Bool) async -> CropResult {
         let uprightImage = AutoScanCropHelper.normalizedImage(payload.displayImage)
         guard let cgImage = uprightImage.cgImage else {
             return CropResult(image: nil, boundingBox: nil)
@@ -520,7 +520,7 @@ private extension AutoScanViewModel {
         let box = if let detectBox {
             await detectBox(cgImage)
         } else {
-            await presenceTracker.detectBestBox(in: cgImage)
+            await presenceTracker.detectBestBox(in: cgImage, requiresCardSize: requiresCard)
         }
         guard let box else {
             return CropResult(image: nil, boundingBox: nil)

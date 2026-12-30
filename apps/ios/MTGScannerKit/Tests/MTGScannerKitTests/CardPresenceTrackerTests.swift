@@ -60,6 +60,21 @@ final class CardPresenceTrackerTests: XCTestCase {
         await fulfillment(of: [noSignal], timeout: 0.05)
     }
 
+    func testLooseUprightBoxFallsBackToTheSidewaysCard() async throws {
+        // Boxes from a station recording: 0.805 wide for its height upright, 0.786 sideways. The limit is 0.8.
+        let tracker = CardPresenceTracker(detectorProvider: { nil }, detectCards: { _ in
+            [CardBoundingBox(rect: CGRect(x: 0.45, y: 0.3, width: 0.31, height: 0.394), confidence: 0.9)]
+        }, detectUprightCards: { _ in
+            [CardBoundingBox(rect: CGRect(x: 0.3, y: 0.45, width: 0.394, height: 0.317), confidence: 0.95)]
+        })
+        tracker.resetSession(UUID())
+        tracker.setZoomFactor(1.5)
+        let arrived = expectation(description: "The card found sideways signals")
+        tracker.onNewCardSignal = { _, _ in arrived.fulfill() }
+        try await feedBurst(tracker, baseline: 0, card: 255)
+        await fulfillment(of: [arrived], timeout: 0.2)
+    }
+
     private func smallBoxTracker() -> CardPresenceTracker {
         let tracker = CardPresenceTracker(detectorProvider: { nil }, detectCards: { _ in
             [CardBoundingBox(rect: CGRect(x: 0.46, y: 0.37, width: 0.207, height: 0.261), confidence: 0.9)]

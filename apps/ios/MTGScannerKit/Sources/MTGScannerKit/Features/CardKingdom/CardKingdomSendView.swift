@@ -25,15 +25,37 @@ private struct HorizontalEdges: Equatable {
     }
 }
 
+/// Opens the builder in the default browser, or inside the app when a link can't carry the list.
+@MainActor
+@Observable
+final class CardKingdomBuilderOpener {
+    var showsInAppPage = false
+
+    func open(_ link: URL?, with openURL: OpenURLAction) {
+        guard let link else {
+            showsInAppPage = true
+            return
+        }
+        openURL(link) { opened in
+            if !opened { self.showsInAppPage = true }
+        }
+    }
+}
+
 /// Reviews the selected cards, then opens Card Kingdom's builder with them filled in.
 struct CardKingdomSendView: View {
     @Environment(\.openURL) private var openURL
     @AppStorage("cardKingdomListFormat") private var format = CardKingdomListFormat.exactPrinting
-    @State private var showBuilder = false
+    @State private var opener: CardKingdomBuilderOpener
     @State private var copied = false
     @State private var cardEdges: HorizontalEdges?
     @State private var barEdges = HorizontalEdges()
     let list: CardKingdomCardList
+
+    init(list: CardKingdomCardList, opener: CardKingdomBuilderOpener = CardKingdomBuilderOpener()) {
+        self.list = list
+        _opener = State(initialValue: opener)
+    }
 
     private var link: URL? { CardKingdomBuilderRequest.link(lines: list.lines(format: format)) }
 
@@ -51,7 +73,7 @@ struct CardKingdomSendView: View {
         .bottomBar { continueButton }
         .coordinateSpace(.named(HorizontalEdges.space))
         .toolbar(.hidden, for: .tabBar)
-        .navigationDestination(isPresented: $showBuilder) {
+        .navigationDestination(isPresented: $opener.showsInAppPage) {
             CardKingdomBuilderScreen(lines: list.lines(format: format))
         }
         .onChange(of: format) { copied = false }
@@ -84,9 +106,14 @@ struct CardKingdomSendView: View {
     }
 
     private func totalRow(_ label: String, total: CardPriceTotal) -> some View {
-        LabeledContent("\(label) total", value: total.displayAmount)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(total.accessibilitySummary(label: label))
+        LabeledContent {
+            Text(total.displayAmount)
+        } label: {
+            Text("\(label) total")
+            if total.isPartial { Text("Partial") }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(total.accessibilitySummary(label: label))
     }
 
     private var formatSection: some View {
@@ -129,7 +156,7 @@ struct CardKingdomSendView: View {
     }
 
     private var continueButton: some View {
-        Button(action: openBuilder) {
+        Button { opener.open(link, with: openURL) } label: {
             Text("Open Card Kingdom").frame(maxWidth: .infinity, minHeight: 32)
         }
         .buttonStyle(.borderedProminent)
@@ -139,15 +166,5 @@ struct CardKingdomSendView: View {
         .padding(.vertical)
         .frame(maxWidth: .infinity)
         .onGeometryChange(for: HorizontalEdges.self, of: HorizontalEdges.init) { barEdges = $0 }
-    }
-
-    private func openBuilder() {
-        guard let link else {
-            showBuilder = true
-            return
-        }
-        openURL(link) { opened in
-            if !opened { showBuilder = true }
-        }
     }
 }

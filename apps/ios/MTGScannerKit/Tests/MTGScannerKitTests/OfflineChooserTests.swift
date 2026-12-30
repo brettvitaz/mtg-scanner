@@ -99,6 +99,22 @@
       XCTAssertFalse(try covered([title("storm crow", x: 0.1, y: 0.92)], score: 0.82))
     }
 
+    func testAPoorMatchWithAReadableNameIsNotInTheCardData() throws {
+      let name = [title("storm crow", x: 0.1, y: 0.92)]
+      XCTAssertEqual(try landing(name, score: 0.67).verdict, .unlisted)
+      XCTAssertEqual(try landing(name, score: 0.79).verdict, .match, "Foreign printings match about this well")
+    }
+
+    func testAPoorMatchWithoutANameShowsNothing() throws {
+      XCTAssertEqual(try landing([], score: 0.67).verdict, .nothing)
+    }
+
+    func testAPrintedCodeOutweighsAPoorMatch() throws {
+      let code = [line("020/280 C", y: 0.06), line("M19 • EN", y: 0.03)]
+      XCTAssertEqual(
+        try landing([title("storm crow", x: 0.1, y: 0.92)], score: 0.7, footer: code).verdict, .match)
+    }
+
     // MARK: - Title
 
     func testTitleToleratesWrongLettersAndTrailingSymbols() throws {
@@ -179,13 +195,19 @@
     private func covered(
       _ titles: [OfflineTextLine], score: Float = 0.93, footer: [OfflineTextLine] = []
     ) throws -> Bool {
+      try landing(titles, score: score, footer: footer).verdict == .covered
+    }
+
+    private func landing(
+      _ titles: [OfflineTextLine], score: Float, footer: [OfflineTextLine] = []
+    ) throws -> OfflineChoice {
       let rows = [
         row("a", set: "m19", number: "20"), row("b", set: "dom", number: "10"),
         row("c", name: "wind drake", set: "dom", number: "30")
       ]
       let search = OfflineSearchResult(top: rows, scores: ["a": score, "b": score, "c": score - 0.3])
       return try OfflineChooser(catalog: rows, normalizer: normalizer).choose(
-        search: search, text: OfflineText(full: titles + footer), listMark: { nil }).covered
+        search: search, text: OfflineText(full: titles + footer), listMark: { nil })
     }
 
     private func title(_ text: String, x: Double, y: Double) -> OfflineTextLine {

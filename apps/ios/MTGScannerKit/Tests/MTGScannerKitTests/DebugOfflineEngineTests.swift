@@ -28,6 +28,42 @@
       XCTAssertEqual(row.recognizedCard(confident: true, foil: false).foil, false)
     }
 
+    func testAutomaticCapturesDropWhatCannotBeANewCard() throws {
+      let same = OfflineSameScan.Match(card: 0.99, edge: 0.995)
+      XCTAssertThrowsError(try result(.covered).card(automatic: true)) { XCTAssertTrue(OfflineError.isDrop($0)) }
+      XCTAssertThrowsError(try result(.nothing).card(automatic: true)) { XCTAssertTrue(OfflineError.isDrop($0)) }
+      XCTAssertThrowsError(try result(.match, same).card(automatic: true)) { XCTAssertTrue(OfflineError.isDrop($0)) }
+      XCTAssertEqual(try result(.match).card(automatic: true).title, "Storm Crow")
+      XCTAssertFalse(OfflineError.isDrop(OfflineError.missingAssets))
+    }
+
+    func testManualCapturesKeepEveryPicture() throws {
+      let same = OfflineSameScan.Match(card: 0.99, edge: 0.995)
+      XCTAssertEqual(try result(.covered).card(automatic: false).title, "Storm Crow")
+      XCTAssertEqual(try result(.match, same).card(automatic: false).title, "Storm Crow")
+      let nothing = try result(.nothing).card(automatic: false)
+      XCTAssertNil(nothing.title)
+      XCTAssertNil(nothing.scryfallId)
+    }
+
+    func testACardMissingFromTheDataKeepsItsNameButClaimsNoPrinting() throws {
+      let card = try result(.unlisted).card(automatic: true)
+      XCTAssertEqual(card.title, "Storm Crow")
+      XCTAssertNil(card.scryfallId)
+      XCTAssertNil(card.setCode)
+      XCTAssertNil(card.collectorNumber)
+      XCTAssertEqual(card.notes, "Not in the card data. Check the card.")
+    }
+
+    private func result(_ verdict: OfflineVerdict, _ match: OfflineSameScan.Match? = nil) -> OfflineRecognition {
+      let row = OfflineCatalogRow(
+        id: "example", name: "Storm Crow", set: "abc", collectorNumber: "7", artist: "", year: 2020,
+        promo: false, odd: false, foil: nil)
+      let choice = OfflineChoice(
+        row: row, confident: false, nameScore: 1, printingMargin: 0, listMark: nil, foil: nil, verdict: verdict)
+      return OfflineRecognition(choice: choice, text: OfflineText(), seconds: [:], repeatMatch: match)
+    }
+
     func testMissingAssetsFailClosed() throws {
       let directory = FileManager.default.temporaryDirectory.appendingPathComponent(
         UUID().uuidString)
@@ -74,9 +110,11 @@
         id: "example", name: "Card", set: "abc", collectorNumber: "7", artist: "", year: 2020,
         promo: false, odd: false, foil: nil)
       let choice = OfflineChoice(
-        row: row, confident: true, nameScore: 1, printingMargin: 3, listMark: nil, foil: true, covered: true)
+        row: row, confident: true, nameScore: 1, printingMargin: 3, listMark: nil, foil: true, verdict: .covered)
       OfflineRunLog(directory: directory).record(
-        OfflineRecognition(choice: choice, text: OfflineText(), seconds: ["encode": 0.5]), jpeg: Data([1, 2]))
+        OfflineRecognition(
+          choice: choice, text: OfflineText(), seconds: ["encode": 0.5],
+          repeatMatch: OfflineSameScan.Match(card: 0.99, edge: 0.5)), jpeg: Data([1, 2]))
       let files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
       let image = try XCTUnwrap(files.first { $0.pathExtension == "jpg" })
       XCTAssertEqual(try Data(contentsOf: image), Data([1, 2]))
@@ -85,7 +123,9 @@
       XCTAssertEqual(entry?["id"] as? String, "example")
       XCTAssertEqual(entry?["seconds"] as? [String: Double], ["encode": 0.5])
       XCTAssertEqual(entry?["foil"] as? Bool, true)
-      XCTAssertEqual(entry?["covered"] as? Bool, true)
+      XCTAssertEqual(entry?["verdict"] as? String, "covered")
+      XCTAssertEqual(entry?["repeatEdge"] as? Double, 0.5)
+      XCTAssertEqual(entry?["repeated"] as? Bool, false)
     }
 
     func testBicubicResizeMatchesSyntheticPillowOracle() {

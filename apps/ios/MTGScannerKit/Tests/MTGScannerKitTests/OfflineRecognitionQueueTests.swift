@@ -34,7 +34,7 @@ final class OfflineRecognitionQueueTests: XCTestCase {
         model.debugOfflineStationRecognition = true
         let jpeg = try makePayload()
         let container = try makeContainer()
-        let queue = makeQueue { _ in RecognizedCard(title: "Lightning Bolt") }
+        let queue = makeQueue { _, _ in RecognizedCard(title: "Lightning Bolt") }
         let scan = AutoScanViewModel(
             recognitionQueue: queue,
             detectBox: { _ in CGRect(x: 0.25, y: 0.20, width: 0.3, height: 0.6) },
@@ -51,7 +51,7 @@ final class OfflineRecognitionQueueTests: XCTestCase {
     func testOfflineSuccessPersistsGuessAndEvidenceWithoutAPI() async throws {
         let jpeg = try makePayload()
         let container = try makeContainer()
-        let queue = makeQueue { data in
+        let queue = makeQueue { data, _ in
             XCTAssertEqual(data, jpeg.uploadData)
             return RecognizedCard(title: "Lightning Bolt")
         }
@@ -68,7 +68,7 @@ final class OfflineRecognitionQueueTests: XCTestCase {
     func testOfflineCorrectionDoesNotCreateUploadEvent() async throws {
         let jpeg = try makePayload()
         let container = try makeContainer()
-        let queue = makeQueue { _ in RecognizedCard(title: "Lightning Bolt") }
+        let queue = makeQueue { _, _ in RecognizedCard(title: "Lightning Bolt") }
         queue.enqueue(payload: jpeg, isCropped: true, apiBaseURL: "", modelContext: container.mainContext,
                       offlineStation: true)
         let item = try await result(queue, container)
@@ -83,7 +83,7 @@ final class OfflineRecognitionQueueTests: XCTestCase {
     func testOfflineFailurePersistsUnknownWithoutAPI() async throws {
         let jpeg = try makePayload()
         let container = try makeContainer()
-        let queue = makeQueue { _ in throw URLError(.cannotDecodeContentData) }
+        let queue = makeQueue { _, _ in throw URLError(.cannotDecodeContentData) }
         queue.enqueue(payload: jpeg, isCropped: true, apiBaseURL: "", modelContext: container.mainContext,
                       offlineStation: true)
         let item = try await result(queue, container)
@@ -95,7 +95,7 @@ final class OfflineRecognitionQueueTests: XCTestCase {
         let container = try makeContainer()
         let payload = try makePayload()
         let landings = LandingSequence()
-        let queue = makeQueue { _ in
+        let queue = makeQueue { _, _ in
             guard await landings.next() > 1 else { throw OfflineError.coveredCard }
             return RecognizedCard(title: "Lightning Bolt")
         }
@@ -116,17 +116,48 @@ final class OfflineRecognitionQueueTests: XCTestCase {
         XCTAssertEqual(item.title, "Lightning Bolt")
     }
 
+    func testOnlyAutomaticCapturesAreMarkedAutomatic() async throws {
+        let container = try makeContainer()
+        let payload = try makePayload()
+        let queue = makeQueue { _, automatic in RecognizedCard(title: automatic ? "automatic" : "manual") }
+        let scan = AutoScanViewModel(
+            recognitionQueue: queue, capturePhoto: { payload },
+            detectBox: { _ in CGRect(x: 0.25, y: 0.2, width: 0.3, height: 0.6) },
+            cropImage: { image, _ in CardCropResult(crops: [image], detectedCount: 1) }
+        )
+        let model = AppModel(preferences: try XCTUnwrap(UserDefaults(suiteName: "automatic-\(UUID())")))
+        model.debugOfflineStationRecognition = true
+        scan.appModel = model
+        scan.modelContext = container.mainContext
+        scan.captureDelay = 0
+        scan.start()
+        scan.captureManually()
+        try await waitForResults(1, queue)
+        scan.presenceTracker.onNewCardSignal?(CGRect(x: 0.25, y: 0.2, width: 0.3, height: 0.6), scan.scanSessionID)
+        try await waitForResults(2, queue)
+        scan.stop()
+        let titles = try container.mainContext.fetch(FetchDescriptor<CollectionItem>()).map(\.title)
+        XCTAssertEqual(Set(titles), ["manual", "automatic"])
+    }
+
+    private func waitForResults(_ count: Int, _ queue: RecognitionQueue) async throws {
+        for _ in 0..<300 where queue.completedCount < count { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(queue.completedCount, count)
+    }
+
     func testOfflineStationWithoutCropNeverUploadsFullFrame() async throws {
         let jpeg = try makePayload()
         let container = try makeContainer()
-        let queue = makeQueue { _ in XCTFail("No crop to recognize"); return RecognizedCard() }
+        let queue = makeQueue { _, _ in XCTFail("No crop to recognize"); return RecognizedCard() }
         queue.enqueue(payload: jpeg, apiBaseURL: "", modelContext: container.mainContext, offlineStation: true)
         let item = try await result(queue, container)
         XCTAssertEqual(item.title, "Unknown")
         XCTAssertEqual(item.resultScanJPEG, jpeg.uploadData)
     }
 
-    private func makeQueue(offline: @escaping @Sendable (Data) async throws -> RecognizedCard) -> RecognitionQueue {
+    private func makeQueue(
+        offline: @escaping @Sendable (Data, Bool) async throws -> RecognizedCard
+    ) -> RecognitionQueue {
         RecognitionQueue(
             recognize: { _, _, _, _ in XCTFail("Unexpected remote single request"); return .sample },
             recognizeBatch: { _, _, _ in XCTFail("Unexpected remote batch request"); return .sample },

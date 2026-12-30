@@ -36,7 +36,7 @@ final class RecognitionQueue {
 
     private let recognize: RecognizeFunction
 #if DEBUG
-    private let recognizeOffline: @Sendable (Data) async throws -> RecognizedCard
+    private let recognizeOffline: @Sendable (Data, Bool) async throws -> RecognizedCard
     private let offlineLog = Logger(subsystem: "MTGScanner", category: "OfflineRecognition")
 #endif
 
@@ -55,6 +55,7 @@ final class RecognitionQueue {
         let isCropped: Bool
         let capturedAt: Date
         let offlineStation: Bool
+        let automatic: Bool
         var retryCount: Int = 0
     }
 
@@ -74,12 +75,12 @@ final class RecognitionQueue {
     init(
         recognize: @escaping RecognizeFunction = RecognitionQueue.defaultRecognize,
         recognizeBatch: @escaping RecognizeBatchFunction = RecognitionQueue.defaultRecognizeBatch,
-        recognizeOffline: (@Sendable (Data) async throws -> RecognizedCard)? = nil
+        recognizeOffline: (@Sendable (Data, Bool) async throws -> RecognizedCard)? = nil
     ) {
         self.recognize = recognize
         self.recognizeBatch = recognizeBatch
         let engine = DebugOfflineEngine()
-        self.recognizeOffline = recognizeOffline ?? { try await engine.recognize($0) }
+        self.recognizeOffline = recognizeOffline ?? { try await engine.recognize($0, automatic: $1) }
     }
 #else
     init(
@@ -98,12 +99,14 @@ final class RecognitionQueue {
         isCropped: Bool = false,
         apiBaseURL: String,
         modelContext: ModelContext?,
-        offlineStation: Bool = false
+        offlineStation: Bool = false,
+        automatic: Bool = false
     ) {
         let filename = "scan-\(UUID().uuidString.prefix(8)).\(payload.preferredFilenameExtension)"
         let job = Job(
             payload: payload, filename: filename, apiBaseURL: apiBaseURL,
-            modelContext: modelContext, isCropped: isCropped, capturedAt: Date(), offlineStation: offlineStation
+            modelContext: modelContext, isCropped: isCropped, capturedAt: Date(), offlineStation: offlineStation,
+            automatic: automatic
         )
         pendingJobs.append(job)
         pendingCount += 1
@@ -181,9 +184,9 @@ final class RecognitionQueue {
         let card: RecognizedCard
         if job.isCropped {
             do {
-                card = try await recognizeOffline(job.payload.uploadData)
-            } catch OfflineError.coveredCard {
-                // The station takes another picture once the card is nudged flat, so drop this one quietly.
+                card = try await recognizeOffline(job.payload.uploadData, job.automatic)
+            } catch let error where OfflineError.isDrop(error) {
+                // The station takes another picture when a card lands or is nudged flat, so drop this one quietly.
                 guard !Task.isCancelled else { return }
                 pendingCount -= 1
                 return

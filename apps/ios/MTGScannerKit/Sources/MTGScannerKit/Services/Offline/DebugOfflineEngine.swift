@@ -13,13 +13,12 @@
       self.log = log
     }
 
-    func recognize(_ jpeg: Data) throws -> RecognizedCard {
+    /// Automatic captures throw an `OfflineError.isDrop` error for pictures that can't be a new card.
+    func recognize(_ jpeg: Data, automatic: Bool = false) throws -> RecognizedCard {
       try Task.checkCancellation()
-      let result = try queue.sync { try worker.recognize(jpeg) }
+      let result = try queue.sync { try worker.recognize(jpeg, automatic: automatic) }
       log?.record(result, jpeg: jpeg)
-      let choice = result.choice
-      guard !choice.covered else { throw OfflineError.coveredCard }
-      return choice.row.recognizedCard(confident: choice.confident, foil: choice.foil)
+      return try result.card(automatic: automatic)
     }
   }
 
@@ -28,16 +27,40 @@
     let text: OfflineText
     /// Seconds spent in each stage. `load` is nonzero only for the first card after launch.
     let seconds: [String: Double]
+    /// How closely this picture matches the last kept one of the same name.
+    let repeatMatch: OfflineSameScan.Match?
+
+    var isRepeat: Bool { repeatMatch?.isSame ?? false }
+
+    func isKept(automatic: Bool) -> Bool {
+      !automatic || (!isRepeat && (choice.verdict == .match || choice.verdict == .unlisted))
+    }
+
+    func card(automatic: Bool) throws -> RecognizedCard {
+      if automatic {
+        if choice.verdict == .covered { throw OfflineError.coveredCard }
+        if choice.verdict == .nothing { throw OfflineError.noCard }
+        if isRepeat { throw OfflineError.repeatedScan }
+      }
+      switch choice.verdict {
+      case .match, .covered: return choice.row.recognizedCard(confident: choice.confident, foil: choice.foil)
+      case .unlisted:
+        return RecognizedCard(
+          title: choice.row.name, foil: choice.foil, notes: "Not in the card data. Check the card.")
+      case .nothing: return RecognizedCard(notes: "Not in the card data. Check the card.")
+      }
+    }
   }
 
   // Access is confined to DebugOfflineEngine's private serial queue, never the main thread.
   private final class OfflineWorker {
     private let root: URL?
     private var resources: OfflineResources?
+    private var lastScan = OfflineLastScan()
 
     init(root: URL?) { self.root = root }
 
-    func recognize(_ jpeg: Data) throws -> OfflineRecognition {
+    func recognize(_ jpeg: Data, automatic: Bool) throws -> OfflineRecognition {
       var timer = OfflineStageTimer()
       let resources = try timer.measure("load") { try loadedResources() }
       let pixels = try timer.measure("decode") { try OfflinePixels.decode(jpeg) }
@@ -49,7 +72,11 @@
       let choice = try timer.measure("choose") {
         try resources.chooser.choose(search: search, text: text) { try resources.listMark.score(pixels) }
       }
-      return OfflineRecognition(choice: choice, text: text, seconds: timer.seconds)
+      let scan = timer.measure("shrink") { try? OfflineSameScan(pixels) }
+      let match = timer.measure("compare") { lastScan.match(name: choice.row.name, scan: scan) }
+      let result = OfflineRecognition(choice: choice, text: text, seconds: timer.seconds, repeatMatch: match)
+      if result.isKept(automatic: automatic) { lastScan.keep(name: choice.row.name, scan: scan) }
+      return result
     }
 
     private func readText(

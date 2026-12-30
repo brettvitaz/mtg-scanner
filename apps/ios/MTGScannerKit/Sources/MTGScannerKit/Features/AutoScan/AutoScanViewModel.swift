@@ -417,7 +417,9 @@ extension AutoScanViewModel {
             resumeWatchingWithoutScan(sessionID: sessionID)
             return false
         }
-        enqueueAfterCapture(payload: payload, cropped: result.image, offlineStation: offlineStation)
+        enqueueAfterCapture(
+            payload: payload, cropped: result.image, offlineStation: offlineStation, automatic: requiresCard
+        )
         guard sessionID == scanSessionID else { return true }
         lastCroppedImage = result.image
         if isActive { acknowledgeCapture(boundingBox: result.boundingBox) }
@@ -532,11 +534,13 @@ private extension AutoScanViewModel {
 #endif
     }
 
-    func enqueueAfterCapture(payload: RecognitionImagePayload, cropped: UIImage?, offlineStation: Bool) {
+    func enqueueAfterCapture(
+        payload: RecognitionImagePayload, cropped: UIImage?, offlineStation: Bool, automatic: Bool
+    ) {
         let crop = cropped.flatMap(RecognitionImagePayload.generatedJPEG(from:))
         recognitionQueue.enqueue(
             payload: crop ?? payload, isCropped: crop != nil, apiBaseURL: apiBaseURL,
-            modelContext: modelContext, offlineStation: offlineStation
+            modelContext: modelContext, offlineStation: offlineStation, automatic: automatic
         )
     }
 }

@@ -10,8 +10,17 @@
     let listMark: Double?
     /// Nil when neither the printing nor the card's own marks settle the finish.
     let foil: Bool?
-    /// True when another card shows behind this one, so the scan should be repeated.
-    let covered: Bool
+    let verdict: OfflineVerdict
+  }
+
+  enum OfflineVerdict: String, Codable, Sendable {
+    case match
+    /// Another card shows behind this one.
+    case covered
+    /// A card whose name can be read, but which looks like no printing in the data.
+    case unlisted
+    /// Neither a readable name nor a good match: an empty station, a hand or a held card.
+    case nothing
   }
 
   /// Picks the name, then the printing, by adding up partial evidence from the image and the text.
@@ -37,6 +46,8 @@
     /// Image similarity relative to the best image match, on the same scale as the other evidence.
     private static let imageWeight = 12.0
     private static let oddPenalty = 4.0
+    /// Unsure results below this match no printing in the data. A real French card matched at 0.787.
+    private static let listedSimilarity: Float = 0.75
     private static let clearMargin = 1.5
 
     let validSets: Set<String>
@@ -86,9 +97,18 @@
       return OfflineChoice(
         row: first.row, confident: confident, nameScore: nameScore, printingMargin: margin,
         listMark: list.mark, foil: (confident ? first.row.foil : nil) ?? footer.foil,
-        covered: OfflineLanding.isCovered(
-          text.full, titles: titles, confident: confident, similarity: bestScore)
+        verdict: verdict(text, confident: confident, nameScore: nameScore, similarity: bestScore)
       )
+    }
+
+    private func verdict(
+      _ text: OfflineText, confident: Bool, nameScore: Double, similarity: Float
+    ) -> OfflineVerdict {
+      if OfflineLanding.isCovered(text.full, titles: titles, confident: confident, similarity: similarity) {
+        return .covered
+      }
+      guard !confident, similarity < Self.listedSimilarity else { return .match }
+      return nameScore > 0 ? .unlisted : .nothing
     }
 
     // MARK: - Name

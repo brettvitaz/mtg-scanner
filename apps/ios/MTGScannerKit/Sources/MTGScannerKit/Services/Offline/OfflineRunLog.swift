@@ -15,7 +15,10 @@
       let printingMargin: Double
       let listMark: Double?
       let foil: Bool?
-      let covered: Bool
+      let verdict: OfflineVerdict
+      let repeated: Bool
+      let repeatCard: Double?
+      let repeatEdge: Double?
       let seconds: [String: Double]
       let thermalState: Int
       let text: OfflineText
@@ -33,7 +36,9 @@
       let entry = Entry(
         id: choice.row.id, name: choice.row.name, set: choice.row.set, number: choice.row.collectorNumber,
         confident: choice.confident, nameScore: choice.nameScore, printingMargin: choice.printingMargin,
-        listMark: choice.listMark, foil: choice.foil, covered: choice.covered, seconds: result.seconds,
+        listMark: choice.listMark, foil: choice.foil, verdict: choice.verdict,
+        repeated: result.isRepeat, repeatCard: result.repeatMatch?.card, repeatEdge: result.repeatMatch?.edge,
+        seconds: result.seconds,
         thermalState: ProcessInfo.processInfo.thermalState.rawValue, text: result.text)
       let time = Int(Date.now.timeIntervalSince1970 * 1000)
       let file = directory.appendingPathComponent("\(time)-\(UUID().uuidString.prefix(8))")

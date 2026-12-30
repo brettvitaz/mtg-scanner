@@ -62,11 +62,22 @@
   }
 
   enum OfflineError: LocalizedError {
-    case coveredCard, missingAssets, invalidAssets, invalidImage, invalidTensor, noCandidates, roiTooLarge
+    case coveredCard, noCard, repeatedScan
+    case missingAssets, invalidAssets, invalidImage, invalidTensor, noCandidates, roiTooLarge
+
+    /// Pictures the station drops without a word. It takes another one when a new card lands.
+    static func isDrop(_ error: Error) -> Bool {
+      switch error {
+      case OfflineError.coveredCard, OfflineError.noCard, OfflineError.repeatedScan: true
+      default: false
+      }
+    }
 
     var errorDescription: String? {
       switch self {
       case .coveredCard: "The card is lying over another one."
+      case .noCard: "The picture shows no readable card."
+      case .repeatedScan: "This card was already scanned and has not moved."
       case .missingAssets: "Offline recognition assets are not installed in this debug build."
       case .invalidAssets: "Offline recognition assets failed validation."
       case .invalidImage: "The scan could not be decoded for offline recognition."

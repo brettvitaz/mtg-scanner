@@ -74,6 +74,27 @@ with the reference image of its pick (pick visible, so not blind).
   sold in only one finish also settles it. Otherwise the result asks for a finish review: mostly
   older cards, whose foils carry no printed mark.
 
+- **False captures:** live frames reach the card model a quarter turn from upright, which hid many
+  borderless and white-bordered cards and let the empty station pass. `StationCardSearch` now looks
+  at the upright picture first, then the sideways one, and ignores boxes under 6% of the picture.
+  An automatic photo without a card is dropped. The shutter button keeps every photo. On 300
+  composites per frame style the card was found on 283 borderless (112 before), 298 white-bordered
+  (224) and 300 black-bordered; none of 15 empty-station photos triggered.
+- **Same card twice:** `OfflineSameScan` lines an automatic scan up with the last kept scan of the
+  same name and compares fine detail on the card (at least 0.95) and in the band around its edge
+  (at least 0.99). That band holds the outline and the cards underneath, so another copy differs.
+  The limits come from 2,410 saved back-to-back pairs. A few pairs that look like neatly stacked
+  copies reached 0.98, so the limit stays above them and some repeats are kept. On the 104
+  phone scans it dropped one of two known repeats and no real copy (11 pairs, at most 0.71).
+  A card nudged between two good pictures counts as a new card.
+- **Not in the card data:** an unsure result with image similarity under 0.75 claims no printing.
+  With a readable title it is saved under that name for review. Without one, an automatic capture
+  is dropped. Known cases: a novelty token at 0.67, empty stations at 0.66 and below, and a real
+  French card at 0.79, which must stay above the limit.
+- **Camera angle:** the preview and Table photos follow the camera's own rotation coordinator,
+  because an unfolded phone's screen is not aligned with its camera. Station photos stay fixed to
+  the phone body. Simulators have no folding phone, so this still needs a check on the device.
+
 Open: printings in other languages, and border color as evidence.
 
 ### Verification
@@ -90,7 +111,13 @@ With main merged (including the Station inactivity fix), on December 29, 2026:
 After the changes that followed the phone test: 759 unit tests ran on both versions with no
 failures and 3 skipped, the app-hosted tests passed on both, lint passed, and Debug device and
 Release builds succeeded. The Release app contains no offline assets, engine symbols or toggle
-label. Picks and confidence were unchanged on all 1,904 scans. Not yet installed on the phone.
+label. Picks and confidence were unchanged on all 1,904 scans. This build was installed on the phone on December 29, 2026.
+
+After the capture, double-scan and camera changes: 785 unit tests ran on both versions with no
+failures and 3 skipped. The app-hosted tests passed on both; one price-field test timed out on
+18.6 while the Mac was under heavy load and passed when rerun. Lint, the Debug device build and
+the Release build succeeded, and Release still contains nothing offline. Picks, confidence and
+finish were unchanged on 4,877 saved scans; two more saved batches stopped on a Vision error.
 
 ## Original spike record
 

@@ -29,7 +29,7 @@ struct CardKingdomSendView: View {
         }
         .navigationTitle("Send to Card Kingdom")
         .navigationBarTitleDisplayMode(.inline)
-        .safeAreaInset(edge: .bottom) { continueButton }
+        .bottomBar { continueButton }
         .navigationDestination(isPresented: $showBuilder) {
             CardKingdomBuilderScreen(lines: list.lines(format: format))
         }
@@ -39,8 +39,8 @@ struct CardKingdomSendView: View {
     private var summarySection: some View {
         Section {
             LabeledContent("Cards", value: "\(list.totalQuantity)")
-            totalRow("Buylist", total: list.pricing.buylist)
-            totalRow("Retail", total: list.pricing.retail)
+            totalRow("Buylist", total: list.buylist)
+            totalRow("Retail", total: list.retail)
             if list.notBuyingQuantity > 0 {
                 LabeledContent("CK not buying", value: "\(list.notBuyingQuantity)")
             }
@@ -49,7 +49,8 @@ struct CardKingdomSendView: View {
             }
         } footer: {
             Text(
-                "Prices are for the printings in your list. Use the list to sell, buy or build a deck. "
+                "Prices are for the printings in your list. Buylist leaves out cards CK isn’t buying. "
+                    + "Use the list to sell, buy or build a deck. "
                     + "Nothing is bought or sold until you submit it on Card Kingdom’s site."
             )
         }
@@ -106,7 +107,6 @@ struct CardKingdomSendView: View {
         }
         .buttonStyle(.borderedProminent)
         .padding()
-        .background(.bar)
     }
 
     private func openBuilder() {

@@ -60,6 +60,21 @@ final class CardKingdomCardListTests: XCTestCase {
         XCTAssertEqual(list.unknownBuyingQuantity, 3)
     }
 
+    func testBuylistTotalLeavesOutCardsCardKingdomIsNotBuying() {
+        let buying = CollectionItem(title: "Buying", edition: "", priceRetail: "$2.00", priceBuy: "$1.00",
+                                    qtyBuying: 3, quantity: 2)
+        let notBuying = CollectionItem(title: "Not buying", edition: "", priceRetail: "$0.50", priceBuy: "$0.11",
+                                       qtyBuying: 0)
+        let unknown = CollectionItem(title: "Unknown", edition: "", priceRetail: "$0.75", priceBuy: "$0.25")
+        let list = CardKingdomCardList(items: [buying, notBuying, unknown])
+        XCTAssertEqual(list.buylist.displayAmount, "$2.25")
+        XCTAssertEqual(list.retail.displayAmount, "$5.25")
+
+        let noneBought = CardKingdomCardList(items: [notBuying])
+        XCTAssertEqual(noneBought.buylist.displayAmount, "$0.00")
+        XCTAssertEqual(noneBought.retail.displayAmount, "$0.50")
+    }
+
     func testRequestIsFormPostThatDecodesBackToTheList() throws {
         let request = try XCTUnwrap(CardKingdomBuilderRequest.post(lines: ["1 R&D + Co = 5%", "2 Lim-Dûl's Vault"]))
         XCTAssertEqual(request.url?.absoluteString, "https://www.cardkingdom.com/builder")

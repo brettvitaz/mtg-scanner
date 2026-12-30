@@ -27,10 +27,10 @@ struct CSVOperationReviewScreen: View {
         .modifier(CSVImportListStyle())
         .navigationTitle("Review Changes")
         .navigationBarTitleDisplayMode(.inline)
-        .safeAreaInset(edge: .bottom) {
+        .bottomBar {
             if !dynamicTypeSize.isAccessibilitySize {
                 footer.frame(maxWidth: CSVImportStyle.contentWidth)
-                    .frame(maxWidth: .infinity).background(.bar)
+                    .frame(maxWidth: .infinity)
             }
         }
     }

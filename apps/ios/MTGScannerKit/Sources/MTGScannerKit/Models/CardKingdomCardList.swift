@@ -50,7 +50,9 @@ private extension CollectionItem {
 /// The selected cards, as sent to Card Kingdom's builder and summarized for review.
 /// Keeps values, not items: the page stays open while other tabs can delete saved cards.
 struct CardKingdomCardList {
-    let pricing: CardListPricing
+    /// Leaves out cards CK is not buying. Cards with an unknown status still count.
+    let buylist: CardPriceTotal
+    let retail: CardPriceTotal
     let totalQuantity: Int
     let notBuyingQuantity: Int
     let unknownBuyingQuantity: Int
@@ -59,7 +61,8 @@ struct CardKingdomCardList {
     private let linesByFormat: [CardKingdomListFormat: [String]]
 
     init(items: [CollectionItem]) {
-        pricing = CardListPricing(items: items)
+        buylist = CardPriceTotal(items: items.filter { $0.qtyBuying != 0 }, price: \.priceBuy)
+        retail = CardPriceTotal(items: items, price: \.priceRetail)
         totalQuantity = items.totalQuantity
         notBuyingQuantity = items.filter { $0.qtyBuying == 0 }.totalQuantity
         unknownBuyingQuantity = items.filter { ($0.qtyBuying ?? -1) < 0 }.totalQuantity

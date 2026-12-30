@@ -32,7 +32,7 @@ struct CardListOperationView: View {
                     path.removeLast()
                 }
             }
-            .safeAreaInset(edge: .bottom) {
+            .bottomBar {
                 if viewModel.tool != nil || viewModel.receipt != nil {
                     CardListOperationFooter(viewModel: viewModel) { dismiss() }
                 }

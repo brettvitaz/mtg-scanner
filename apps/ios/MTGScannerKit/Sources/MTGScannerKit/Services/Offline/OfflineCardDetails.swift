@@ -58,9 +58,30 @@
       guard let table = Table.bundled() else { return }
       do {
         try completeSavedCards(in: context, from: table, log: .standard)
+        if ProcessInfo.processInfo.arguments.contains(restoreMarksArgument) {
+          try restoreUncertainMarks(in: context, log: .standard)
+        }
       } catch {
         print("[Offline details] Could not complete saved cards: \(error)")
       }
+    }
+
+    /// Launch with this once after a build without the mark opened the store, which erases every mark.
+    static let restoreMarksArgument = "--restore-uncertain-marks"
+
+    /// Marks the cards whose logged scan was unsure again. Skips cards given another printing since.
+    @MainActor
+    @discardableResult
+    static func restoreUncertainMarks(in context: ModelContext, log: OfflineRunLog) throws -> Int {
+      let unsureScans = log.unsureScans()
+      let items = try context.fetch(
+        FetchDescriptor<CollectionItem>(predicate: #Predicate { $0.resultScanJPEG != nil && !$0.isPrintingUncertain }))
+      let lost = items.filter { item in
+        item.resultScanJPEG.flatMap { unsureScans[$0] }.map { $0 == item.scryfallId } ?? false
+      }
+      lost.forEach { $0.isPrintingUncertain = true }
+      if !lost.isEmpty { try context.save() }
+      return lost.count
     }
 
     /// Earlier builds saved local results without a set name or details. Fills in only what is
@@ -73,13 +94,13 @@
       let query = FetchDescriptor<CollectionItem>(
         predicate: #Predicate { $0.edition == "Unknown" && $0.scryfallId != nil })
       let items = try context.fetch(query)
-      let unsureScans = items.isEmpty ? [] : log?.unsureScans() ?? []
+      let unsureScans = items.isEmpty ? [:] : log?.unsureScans() ?? [:]
       var completed = 0
       for item in items {
         guard let details = item.scryfallId.flatMap(table.details), let setName = details.setName else { continue }
         item.edition = setName
         item.complete(with: details)
-        if let scan = item.resultScanJPEG { item.isPrintingUncertain = unsureScans.contains(scan) }
+        if let scan = item.resultScanJPEG { item.isPrintingUncertain = unsureScans[scan] != nil }
         completed += 1
       }
       if completed > 0 { try context.save() }

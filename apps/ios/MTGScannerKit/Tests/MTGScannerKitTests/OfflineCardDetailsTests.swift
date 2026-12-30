@@ -104,6 +104,25 @@
       XCTAssertEqual(items.map(\.isPrintingUncertain), [false, true])
     }
 
+    func testLostUncertainMarksComeBackFromTheRunLog() throws {
+      let runs = FileManager.default.temporaryDirectory.appending(path: "runs-\(UUID())")
+      try FileManager.default.createDirectory(at: runs, withIntermediateDirectories: true)
+      defer { try? FileManager.default.removeItem(at: runs) }
+      let context = try makeContext()
+      var items = [CollectionItem]()
+      for (name, confident, printing) in [("sure", true, flail), ("unsure", false, flail), ("edited", false, "other")] {
+        try Data(name.utf8).write(to: runs.appending(path: "\(name).jpg"))
+        try Data(#"{"confident":\#(confident),"id":"\#(flail)"}"#.utf8).write(to: runs.appending(path: "\(name).json"))
+        let item = CollectionItem(title: name, edition: "Double Masters 2022", scryfallId: printing)
+        item.resultScanJPEG = Data(name.utf8)
+        context.insert(item)
+        items.append(item)
+      }
+      let log = OfflineRunLog(directory: runs)
+      XCTAssertEqual(try OfflineCardDetails.restoreUncertainMarks(in: context, log: log), 1)
+      XCTAssertEqual(items.map(\.isPrintingUncertain), [false, true, false])
+    }
+
     private var row: OfflineCatalogRow {
       OfflineCatalogRow(
         id: flail, name: "Conqueror's Flail", set: "2x2", collectorNumber: "302", artist: "", year: 2022,

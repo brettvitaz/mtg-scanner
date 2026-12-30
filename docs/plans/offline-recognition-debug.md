@@ -87,6 +87,8 @@ with the reference image of its pick (pick visible, so not blind).
   copies reached 0.98, so the limit stays above them and some repeats are kept. On the 104
   phone scans it dropped one of two known repeats and no real copy (11 pairs, at most 0.71).
   A card nudged between two good pictures counts as a new card, unless the first one was tilted.
+- **Lost uncertain marks:** opening the store with a build that lacks `isPrintingUncertain` erases every
+  mark. Launching once with `--restore-uncertain-marks` sets them again from the run log.
 - **Card pushed into place:** `OfflineFrame` compares an automatic scan with the last kept one of the
   same name. If the earlier picture is at least 15% larger, the card was tilted toward the camera, and
   a second copy can't lie flat over it. If a skin-colored area of at least 2% is gone, a finger was in

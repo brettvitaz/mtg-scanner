@@ -1,0 +1,175 @@
+import SwiftData
+import XCTest
+@testable import MTGScannerKit
+
+@MainActor
+final class VerifySessionTests: XCTestCase {
+    private struct SaveFailure: Error {}
+    private var container: ModelContainer?
+
+    private func makeContext() throws -> ModelContext {
+        let container = try ModelContainer(
+            for: CollectionItem.self, CardCollection.self, Deck.self, RecognitionFeedbackEvent.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+        )
+        self.container = container
+        return container.mainContext
+    }
+
+    private func makeCards(_ titles: [String], in context: ModelContext) throws -> [CollectionItem] {
+        let cards = titles.map { CollectionItem(title: $0, edition: "Set") }
+        cards.forEach(context.insert)
+        try context.save()
+        return cards
+    }
+
+    private func printing() -> CardPrinting {
+        CardPrinting(card: RecognizedCard(title: "A", edition: "Other Set", setCode: "OTH", scryfallId: "other"))
+    }
+
+    // MARK: - Order
+
+    func testFollowsTheListAndSkipsDecidedCards() throws {
+        let cards = try makeCards(["C", "A", "B"], in: makeContext())
+        cards[1].review = .accepted
+        XCTAssertEqual(VerifySession(list: cards).cards.map(\.title), ["C", "B"])
+    }
+
+    func testStartsAtTheChosenCardEvenWhenItWasDecided() throws {
+        let cards = try makeCards(["A", "B", "C", "D"], in: makeContext())
+        cards[1].review = .rejected
+        cards[2].review = .accepted
+        let session = VerifySession(list: cards, startingAt: cards[1].id)
+        XCTAssertEqual(session.cards.map(\.title), ["B", "D"])
+        XCTAssertEqual(session.count(nil), 2, "The skipped first card is still reported")
+    }
+
+    func testAListOfRejectedCardsShowsThem() throws {
+        let cards = try makeCards(["A", "B"], in: makeContext())
+        cards.forEach { $0.review = .rejected }
+        XCTAssertEqual(VerifySession(list: cards).cards.map(\.title), ["A", "B"])
+    }
+
+    // MARK: - Deciding
+
+    func testAcceptConfirmsAnUncertainPrinting() throws {
+        let context = try makeContext()
+        let cards = try makeCards(["A", "B"], in: context)
+        cards[0].isPrintingUncertain = true
+        let session = VerifySession(list: cards)
+        XCTAssertTrue(session.decide(.accepted, in: context))
+        XCTAssertEqual(cards[0].review, .accepted)
+        XCTAssertFalse(cards[0].isPrintingUncertain)
+        XCTAssertEqual(session.current?.title, "B")
+    }
+
+    func testRejectKeepsTheCardAndItsUncertainty() throws {
+        let context = try makeContext()
+        let cards = try makeCards(["A"], in: context)
+        cards[0].isPrintingUncertain = true
+        let session = VerifySession(list: cards)
+        XCTAssertTrue(session.decide(.rejected, in: context))
+        XCTAssertEqual(try context.fetch(FetchDescriptor<CollectionItem>()).map(\.review), [.rejected])
+        XCTAssertTrue(cards[0].isPrintingUncertain)
+        XCTAssertNil(session.current)
+    }
+
+    func testAFailedSaveStaysOnTheCard() throws {
+        let context = try makeContext()
+        let cards = try makeCards(["A"], in: context)
+        cards[0].isPrintingUncertain = true
+        let session = VerifySession(list: cards)
+        XCTAssertFalse(session.decide(.accepted, in: context) { throw SaveFailure() })
+        XCTAssertNil(cards[0].review)
+        XCTAssertTrue(cards[0].isPrintingUncertain)
+        XCTAssertEqual(session.current?.title, "A")
+        XCTAssertNotNil(session.errorMessage)
+    }
+
+    func testGoingBackAllowsAnotherDecision() throws {
+        let context = try makeContext()
+        let cards = try makeCards(["A", "B"], in: context)
+        let session = VerifySession(list: cards)
+        XCTAssertFalse(session.canGoBack)
+        session.decide(.accepted, in: context)
+        session.goBack()
+        XCTAssertEqual(session.current?.title, "A")
+        session.decide(.rejected, in: context)
+        XCTAssertEqual(cards[0].review, .rejected)
+    }
+
+    func testStoppedPassResumesAndRejectedCardsGetTheirOwnPass() throws {
+        let context = try makeContext()
+        let cards = try makeCards(["A", "B", "C"], in: context)
+        let first = VerifySession(list: cards)
+        first.decide(.rejected, in: context)
+        let resumed = VerifySession(list: cards)
+        XCTAssertEqual(resumed.current?.title, "B")
+        resumed.restart(with: .rejected)
+        XCTAssertEqual(resumed.cards.map(\.title), ["A"])
+    }
+
+    func testDeletedCardsAreSkipped() throws {
+        let context = try makeContext()
+        let cards = try makeCards(["A", "B", "C"], in: context)
+        let session = VerifySession(list: cards)
+        context.delete(cards[1])
+        try context.save()
+        session.decide(.accepted, in: context)
+        XCTAssertEqual(session.current?.title, "C")
+        session.goBack()
+        XCTAssertEqual(session.current?.title, "A")
+    }
+
+    // MARK: - Elsewhere in the app
+
+    func testCorrectingARejectedCardAcceptsIt() throws {
+        let context = try makeContext()
+        let card = try makeCards(["A"], in: context)[0]
+        card.review = .rejected
+        let draft = CardEditDraft(card: card.toRecognizedCard())
+        draft.select(printing(), foil: false)
+        XCTAssertTrue(draft.save(item: card, context: context, merge: false))
+        XCTAssertEqual(card.review, .accepted)
+    }
+
+    func testAFailedCorrectionStaysRejected() throws {
+        let context = try makeContext()
+        let card = try makeCards(["A"], in: context)[0]
+        card.review = .rejected
+        let draft = CardEditDraft(card: card.toRecognizedCard()) { throw SaveFailure() }
+        XCTAssertFalse(draft.save(item: card, context: context, merge: false))
+        XCTAssertEqual(card.review, .rejected)
+    }
+
+    func testMovingACardToACollectionDropsTheDecision() throws {
+        let context = try makeContext()
+        let card = try makeCards(["A"], in: context)[0]
+        card.review = .accepted
+        let binder = CardCollection(name: "Binder")
+        context.insert(binder)
+        _ = try CardTransfer.perform(rows: [CardTransferRow(item: card)], operation: .move,
+                                     destination: .collection(binder), context: context)
+        XCTAssertNil(try XCTUnwrap(binder.items.first).review)
+    }
+
+    func testUndoingADeletionKeepsTheDecision() {
+        let card = CollectionItem(title: "A", edition: "Set")
+        card.review = .rejected
+        XCTAssertEqual(CardItemSnapshot(card).makeItem().review, .rejected)
+    }
+
+    func testFilterFindsRejectedCards() throws {
+        let cards = try makeCards(["A", "B", "C"], in: makeContext())
+        cards[1].review = .rejected
+        cards[2].review = .accepted
+        let filter = CardFilterState()
+        filter.review = .rejected
+        XCTAssertTrue(filter.isFilterActive)
+        XCTAssertEqual(filter.apply(to: cards).map(\.title), ["B"])
+        filter.review = .notVerified
+        XCTAssertEqual(filter.apply(to: cards).map(\.title), ["A"])
+        filter.reset()
+        XCTAssertEqual(filter.apply(to: cards).count, 3)
+    }
+}

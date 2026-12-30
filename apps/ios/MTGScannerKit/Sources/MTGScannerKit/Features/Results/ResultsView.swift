@@ -39,11 +39,12 @@ public struct ResultsView: View {
     @State private var contextDeleteItem: CollectionItem?
     @State private var showSearch = false
     @State private var showFinishSaveError = false
+    @State private var verifySession: VerifySession?
 
     private var undoIsBlocked: Bool {
         selection.transferRequest != nil || selection.sendRequest != nil || showDeleteConfirmation
         || contextDeleteItem != nil || exportFile != nil || showFilterSheet
-        || !appModel.resultsNavigationPath.isEmpty
+        || !appModel.resultsNavigationPath.isEmpty || verifySession != nil
     }
 
     private var displayedItems: [CollectionItem] {
@@ -77,6 +78,7 @@ public struct ResultsView: View {
             .navigationDestination(item: $selection.sendRequest) { request in
                 CardKingdomSendView(list: request.list)
             }
+            .navigationDestination(item: $verifySession) { VerifyView(session: $0) }
         }
         .sheet(item: $selection.transferRequest) { request in
             CardTransferSheet(items: request.items, operation: request.operation) { _ in
@@ -196,7 +198,8 @@ public struct ResultsView: View {
                 onSwipeDelete: { deleteItem(item) },
                 onToggleFoil: { toggleFoil(item) },
                 onSwipeToggleFoil: { toggleFoil(item) },
-                onNavigate: { appModel.resultsNavigationPath.append(item.toRecognizedCard()) }
+                onNavigate: { appModel.resultsNavigationPath.append(item.toRecognizedCard()) },
+                onVerify: { verify(from: item) }
             )
             .simultaneousGesture(TapGesture(count: 2).onEnded { toggleFoil(item) })
         }
@@ -209,6 +212,9 @@ public struct ResultsView: View {
         ToolbarItem(placement: .topBarLeading) {
             if selection.isSelecting {
                 Button("Select All") { selectAll() }
+            } else if !displayedItems.isEmpty {
+                Button("Verify") { verify(from: nil) }
+                    .accessibilityIdentifier("results-verify")
             }
         }
         ToolbarItemGroup(placement: .topBarTrailing) {
@@ -266,6 +272,11 @@ extension ResultsView {
 // MARK: - Actions
 
 private extension ResultsView {
+    /// Goes through the cards in the order shown, from the given card or the first one not yet verified.
+    func verify(from item: CollectionItem?) {
+        verifySession = VerifySession(list: displayedItems, startingAt: item?.id)
+    }
+
     func enterSelecting() {
         showSearch = false
         filterState.searchText = ""

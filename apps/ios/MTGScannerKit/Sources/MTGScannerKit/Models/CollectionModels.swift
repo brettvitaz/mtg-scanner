@@ -32,6 +32,8 @@ public final class CollectionItem {
     /// True when local recognition could not settle the printing or the server reported a low confidence.
     /// Editing the card clears it.
     public var isPrintingUncertain: Bool = false
+    /// Raw value of `review`. Only cards in Results have one.
+    public var reviewStatus: String?
 
     @Relationship(inverse: \CardCollection.items)
     public var collection: CardCollection?

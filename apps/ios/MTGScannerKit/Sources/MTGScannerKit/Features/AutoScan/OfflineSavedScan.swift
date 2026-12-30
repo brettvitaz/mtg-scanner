@@ -30,7 +30,7 @@ struct OfflineSavedScan {
         guard let item = matches?.first, item.collection == nil, item.deck == nil else { return nil }
         let current = CardItemSnapshot(item)
         let isUntouched = current.hasSameInventory(as: saved)
-            && current.isPrintingUncertain == saved.isPrintingUncertain
+            && current.isPrintingUncertain == saved.isPrintingUncertain && current.review == saved.review
         return isUntouched ? item : nil
     }
 }

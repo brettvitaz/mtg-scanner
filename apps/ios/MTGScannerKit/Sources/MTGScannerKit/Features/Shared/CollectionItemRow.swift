@@ -11,6 +11,7 @@ struct CollectionItemRow: View {
     var onToggleFoil: (() -> Void)?
     var onSwipeToggleFoil: (() -> Void)?
     var onNavigate: (() -> Void)?
+    var onVerify: (() -> Void)?
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -39,6 +40,7 @@ struct CollectionItemRow: View {
 
     @ViewBuilder
     var accessibilityButtons: some View {
+        if let onVerify { Button("Verify from Here", action: onVerify) }
         if let onTransfer {
             Button("Copy…") { onTransfer(.copy) }
             Button("Move…") { onTransfer(.move) }
@@ -158,6 +160,12 @@ private extension CollectionItemRow {
                     .foregroundStyle(Rarity.rare.badgeColor)
                     .accessibilityHidden(true)
             }
+            if let review = item.review {
+                Image(systemName: review.symbol)
+                    .font(.system(size: 12))
+                    .foregroundStyle(review.color)
+                    .accessibilityHidden(true)
+            }
         }
     }
 
@@ -246,6 +254,7 @@ extension CollectionItemRow {
         if let rarity = item.rarity { parts.append("\(rarity) rarity") }
         if let cn = item.collectorNumber { parts.append("collector number \(cn)") }
         if item.foil { parts.append("foil") }
+        if let review = item.review { parts.append(review.title.lowercased()) }
         if item.quantity > 1 { parts.append("quantity \(item.quantity)") }
         if let p = item.priceRetail { parts.append("retail price \(p)") }
         if let p = item.priceBuy { parts.append("buylist price \(p)") }
@@ -258,7 +267,8 @@ private extension CollectionItemRow {
     @ViewBuilder
     var contextualContent: some View {
         let actions = CardRowMenuActions(
-            transfer: onTransfer, toggleFoil: onToggleFoil, delete: onDelete, navigate: onNavigate
+            transfer: onTransfer, toggleFoil: onToggleFoil, delete: onDelete, navigate: onNavigate,
+            verify: onVerify
         )
         if actions.isAvailable {
             CardRowContextMenu(content: rowContent, item: item, actions: actions)

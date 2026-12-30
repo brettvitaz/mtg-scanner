@@ -42,6 +42,7 @@ final class CardEditDraft {
             try context.save()
             let previous = FeedbackIdentification(item)
             item.apply(printing: printing, foil: isFoil)
+            if item.isInResults { item.review = .accepted }
             for match in matches {
                 item.quantity += match.quantity
                 context.delete(match)

@@ -335,10 +335,16 @@ private extension AppModel {
 
 extension AppModel {
     func searchCardNames(query: String) async throws -> [String] {
+#if DEBUG
+        if let names = await OfflinePrintings.shared.names(matching: query) { return names }
+#endif
         return try await apiClient.searchCardNames(query: query, baseURL: apiBaseURL)
     }
 
     func fetchPrintings(name: String) async throws -> [CardPrinting] {
+#if DEBUG
+        if let printings = await OfflinePrintings.shared.printings(of: name) { return printings }
+#endif
         return try await apiClient.fetchPrintings(name: name, baseURL: apiBaseURL)
     }
 }

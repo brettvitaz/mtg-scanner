@@ -1,0 +1,76 @@
+import Foundation
+import SwiftData
+
+/// One pass through scanned cards. Decisions are saved on the cards, so a stopped pass can be resumed.
+@MainActor
+@Observable
+final class VerifySession: Identifiable, Hashable {
+    private let list: [CollectionItem]
+    private(set) var cards: [CollectionItem]
+    private(set) var position = 0
+    var errorMessage: String?
+
+    /// Keeps the order of `list`. Cards decided earlier are skipped, except the one to start at.
+    /// A list without undecided cards, such as one filtered to rejected cards, shows the rejected ones.
+    init(list: [CollectionItem], startingAt start: UUID? = nil) {
+        self.list = list
+        let first = start.flatMap { id in list.firstIndex { $0.id == id } } ?? 0
+        let wanted: ScanReview? = list.contains { $0.review == nil } ? nil : .rejected
+        cards = list[first...].filter { $0.review == wanted || $0.id == start }
+    }
+
+    var current: CollectionItem? {
+        guard cards.indices.contains(position), cards[position].isAvailable else { return nil }
+        return cards[position]
+    }
+
+    var upcoming: [CollectionItem] { cards.dropFirst(position + 1).prefix(3).filter(\.isAvailable) }
+
+    var canGoBack: Bool { position > 0 }
+
+    func count(_ review: ScanReview?) -> Int { list.filter { $0.isAvailable && $0.review == review }.count }
+
+    /// Rejecting only marks the card for follow-up.
+    @discardableResult
+    func decide(_ review: ScanReview, in context: ModelContext, save: (() throws -> Void)? = nil) -> Bool {
+        guard let card = current else { return false }
+        let previous = (review: card.review, isUncertain: card.isPrintingUncertain)
+        card.review = review
+        if review == .accepted { card.isPrintingUncertain = false }
+        do {
+            try (save ?? context.save)()
+        } catch {
+            card.review = previous.review
+            card.isPrintingUncertain = previous.isUncertain
+            errorMessage = "Your decision could not be saved. Please try again."
+            return false
+        }
+        position += 1
+        skipDeletedCards()
+        return true
+    }
+
+    func goBack() {
+        guard let earlier = cards[..<position].lastIndex(where: \.isAvailable) else { return }
+        position = earlier
+    }
+
+    /// Starts another pass through the same list.
+    func restart(with review: ScanReview?) {
+        cards = list.filter { $0.isAvailable && $0.review == review }
+        position = 0
+    }
+
+    private func skipDeletedCards() {
+        while cards.indices.contains(position), !cards[position].isAvailable { position += 1 }
+    }
+
+    nonisolated static func == (lhs: VerifySession, rhs: VerifySession) -> Bool { lhs === rhs }
+
+    nonisolated func hash(into hasher: inout Hasher) { hasher.combine(ObjectIdentifier(self)) }
+}
+
+private extension CollectionItem {
+    /// A deleted card's values can no longer be read.
+    var isAvailable: Bool { !isDeleted && modelContext != nil }
+}

@@ -42,6 +42,14 @@ final class CardKingdomCardListTests: XCTestCase {
         XCTAssertEqual(list.totalQuantity, 2)
     }
 
+    func testAnUncertainPrintingIsSentByNameOnly() {
+        let unsure = CollectionItem(title: "Plains", edition: "M20", setCode: "M20", collectorNumber: "261", foil: true)
+        unsure.isPrintingUncertain = true
+        let list = CardKingdomCardList(items: [unsure])
+        XCTAssertEqual(list.lines(format: .exactPrinting), ["1 Plains"])
+        XCTAssertEqual(list.unknownPrintingQuantity, 1)
+    }
+
     func testBuyingCountsSeparateZeroAndUnknown() {
         let list = CardKingdomCardList(items: [
             CollectionItem(title: "Buying", edition: "", qtyBuying: 3, quantity: 5),

@@ -4,9 +4,9 @@ import XCTest
 @testable import MTGScannerKit
 
 @MainActor
-final class CardKingdomSellListTests: XCTestCase {
+final class CardKingdomCardListTests: XCTestCase {
     func testCardNameLinesCombinePrintingsAndSortByName() {
-        let list = CardKingdomSellList(items: [
+        let list = CardKingdomCardList(items: [
             CollectionItem(title: "Welding Jar", edition: "Mirrodin", setCode: "MRD", quantity: 4),
             CollectionItem(title: "Ancient Den", edition: "Mirrodin", setCode: "MRD", foil: true, quantity: 3),
             CollectionItem(title: "Ancient Den ", edition: "Commander", setCode: "C21")
@@ -16,7 +16,7 @@ final class CardKingdomSellListTests: XCTestCase {
     }
 
     func testExactLinesKeepPrintingsAndFinishesApart() {
-        let list = CardKingdomSellList(items: [
+        let list = CardKingdomCardList(items: [
             CollectionItem(title: "Plains", edition: "M20", setCode: "m20", collectorNumber: "261", quantity: 4),
             CollectionItem(title: "Plains", edition: "M20", setCode: "M20", collectorNumber: "261", foil: true),
             CollectionItem(title: "Plains", edition: "M20", setCode: "M20", collectorNumber: "261", quantity: 2)
@@ -24,18 +24,17 @@ final class CardKingdomSellListTests: XCTestCase {
         XCTAssertEqual(list.lines(format: .exactPrinting), ["6 Plains [M20] 261", "1 Plains [M20] 261 *F*"])
     }
 
-    func testExactLineOmitsMissingDetails() {
-        let format = CardKingdomListFormat.exactPrinting
-        XCTAssertEqual(format.description(of: CollectionItem(title: "Plains", edition: "", setCode: "M20")),
-                       "Plains [M20]")
-        XCTAssertEqual(format.description(of: CollectionItem(title: "Plains", edition: "", collectorNumber: "261")),
-                       "Plains")
-        XCTAssertEqual(format.description(of: CollectionItem(title: "Plains", edition: "", setCode: " ", foil: true)),
-                       "Plains *F*")
+    func testExactLineOmitsMissingNumberAndUsesOnlyTheNameWithoutASet() {
+        let noNumber = CollectionItem(title: "Plains", edition: "", setCode: "M20", foil: true)
+        let noSet = CollectionItem(title: "Plains", edition: "", collectorNumber: "261", foil: true, quantity: 2)
+        let blankSet = CollectionItem(title: "Plains", edition: "", setCode: " ")
+        let list = CardKingdomCardList(items: [noNumber, noSet, blankSet])
+        XCTAssertEqual(list.lines(format: .exactPrinting), ["3 Plains", "1 Plains [M20] *F*"])
+        XCTAssertEqual(list.unknownPrintingQuantity, 3)
     }
 
     func testBuyingCountsSeparateZeroAndUnknown() {
-        let list = CardKingdomSellList(items: [
+        let list = CardKingdomCardList(items: [
             CollectionItem(title: "Buying", edition: "", qtyBuying: 3, quantity: 5),
             CollectionItem(title: "Not buying", edition: "", qtyBuying: 0, quantity: 2),
             CollectionItem(title: "Unknown", edition: "", quantity: 3)
@@ -45,7 +44,7 @@ final class CardKingdomSellListTests: XCTestCase {
     }
 
     func testRequestIsFormPostThatDecodesBackToTheList() throws {
-        let request = try XCTUnwrap(CardKingdomBuilderRequest.post(list: "1 R&D + Co = 5%\n2 Lim-Dûl's Vault"))
+        let request = try XCTUnwrap(CardKingdomBuilderRequest.post(lines: ["1 R&D + Co = 5%", "2 Lim-Dûl's Vault"]))
         XCTAssertEqual(request.url?.absoluteString, "https://www.cardkingdom.com/builder")
         XCTAssertEqual(request.httpMethod, "POST")
         XCTAssertEqual(request.value(forHTTPHeaderField: "Content-Type"), "application/x-www-form-urlencoded")
@@ -53,16 +52,21 @@ final class CardKingdomSellListTests: XCTestCase {
         XCTAssertEqual(body, "c=1%20R%26D%20%2B%20Co%20%3D%205%25%0D%0A2%20Lim-D%C3%BBl%27s%20Vault")
     }
 
-    func testLinkCarriesTheListInTheQuery() throws {
-        let link = try XCTUnwrap(CardKingdomBuilderRequest.link(list: "4 Ancient Den\n1 R&D + Co"))
-        XCTAssertEqual(link.absoluteString,
-                       "https://www.cardkingdom.com/builder?c=4%20Ancient%20Den%0D%0A1%20R%26D%20%2B%20Co")
+    func testLinkMatchesTheFormTheBuilderAccepts() throws {
+        let list = CardKingdomCardList(items: [
+            CollectionItem(title: "Plains", edition: "", setCode: "M20", collectorNumber: "261",
+                           foil: true, quantity: 4),
+            CollectionItem(title: "Lightning Bolt", edition: "", quantity: 4)
+        ])
+        let link = try XCTUnwrap(CardKingdomBuilderRequest.link(lines: list.lines(format: .exactPrinting)))
+        XCTAssertEqual(link.absoluteString, "https://www.cardkingdom.com/builder"
+            + "?c=4%20Lightning%20Bolt%7C%7C4%20Plains%20%5BM20%5D%20261%20*F*")
     }
 
     func testLinkStopsAtTheLengthLimit() {
         let room = CardKingdomBuilderRequest.maximumLinkLength - "https://www.cardkingdom.com/builder?c=".count
-        XCTAssertNotNil(CardKingdomBuilderRequest.link(list: String(repeating: "a", count: room)))
-        XCTAssertNil(CardKingdomBuilderRequest.link(list: String(repeating: "a", count: room + 1)))
+        XCTAssertNotNil(CardKingdomBuilderRequest.link(lines: [String(repeating: "a", count: room)]))
+        XCTAssertNil(CardKingdomBuilderRequest.link(lines: [String(repeating: "a", count: room + 1)]))
     }
 
     func testOpenButtonSendsShortListToBrowserAndKeepsLongListInApp() throws {
@@ -71,24 +75,26 @@ final class CardKingdomSellListTests: XCTestCase {
             opened.append(url)
             return .handled
         }
-        let den = CollectionItem(title: "Ancient Den", edition: "", quantity: 4)
-        let short = CardKingdomSellSheet(list: CardKingdomSellList(items: [den])).environment(\.openURL, browser)
+        let den = CollectionItem(title: "Ancient Den", edition: "", setCode: "MRD", collectorNumber: "278")
+        let short = CardKingdomSendSheet(list: CardKingdomCardList(items: [den])).environment(\.openURL, browser)
         try short.inspect().find(button: "Open Card Kingdom").tap()
-        XCTAssertEqual(opened.map(\.absoluteString), ["https://www.cardkingdom.com/builder?c=4%20Ancient%20Den"])
+        // Exact printing is the default format.
+        XCTAssertEqual(opened.map(\.absoluteString),
+                       ["https://www.cardkingdom.com/builder?c=1%20Ancient%20Den%20%5BMRD%5D%20278"])
 
         let many = (1...500).map { CollectionItem(title: "Long card name \($0)", edition: "") }
-        let long = CardKingdomSellSheet(list: CardKingdomSellList(items: many)).environment(\.openURL, browser)
+        let long = CardKingdomSendSheet(list: CardKingdomCardList(items: many)).environment(\.openURL, browser)
         XCTAssertNoThrow(try long.inspect().find(textWhere: { text, _ in text.contains("opens inside the app") }))
         try long.inspect().find(button: "Open Card Kingdom").tap()
         XCTAssertEqual(opened.count, 1)
     }
 
-    func testSellRequestContainsOnlySelectedCards() throws {
+    func testSendRequestContainsOnlySelectedCards() throws {
         let chosen = CollectionItem(title: "Chosen", edition: "")
         let state = CardListSelectionState()
         state.selectedItems = [chosen.id]
-        state.sellSelected(from: [CollectionItem(title: "Other", edition: ""), chosen])
-        XCTAssertEqual(try XCTUnwrap(state.sellRequest).items.map(\.title), ["Chosen"])
+        state.sendSelected(from: [CollectionItem(title: "Other", edition: ""), chosen])
+        XCTAssertEqual(try XCTUnwrap(state.sendRequest).items.map(\.title), ["Chosen"])
     }
 
     func testPageStateIgnoresReplacedNavigationButReportsFailure() {

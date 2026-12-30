@@ -163,7 +163,7 @@ Set `IOS_SNAPSHOT_SIMULATOR_ID=<udid>` to target a specific simulator.
 | `pricing-filter` | `CardListPricingFixtureView` | CK buying toggle and Retail/Buylist price filters |
 | `pricing-filter-editing` | `CardListPricingFixtureView` | Unformatted draft with focused field and Previous/Next/Done keyboard toolbar |
 | `pricing-filter-invalid` | `CardListPricingFixtureView` | Invalid draft with inline error; completion stays focused until corrected |
-| `sell-card-kingdom` | `CardListPricingFixtureView` | Card Kingdom sell review; do not tap Open Card Kingdom in automated checks, it opens the live site |
+| `send-card-kingdom` | `CardListPricingFixtureView` | Send to Card Kingdom review; do not tap Open Card Kingdom in automated checks, it opens the live site |
 | `pricing-large` | `CardListPricingFixtureView` | Large monetary totals for layout checks |
 | `result-scan-artwork` | `ResultScanFixtureView` | Persisted result, artwork first; cached sample artwork |
 | `result-scan-image` | `ResultScanFixtureView` | Persisted captured scan with full card bounds |

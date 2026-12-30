@@ -4,12 +4,12 @@ import WebKit
 /// Card Kingdom's site inside the app, for lists too long to open in the default browser.
 struct CardKingdomBuilderScreen: View {
     @State private var state = CardKingdomPageState()
-    let list: String
+    let lines: [String]
     let onDone: () -> Void
 
     var body: some View {
         Group {
-            if let request = CardKingdomBuilderRequest.post(list: list) {
+            if let request = CardKingdomBuilderRequest.post(lines: lines) {
                 CardKingdomWebView(request: request, state: state)
             }
         }

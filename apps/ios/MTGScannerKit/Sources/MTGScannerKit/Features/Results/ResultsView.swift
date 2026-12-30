@@ -41,7 +41,7 @@ public struct ResultsView: View {
     @State private var showFinishSaveError = false
 
     private var undoIsBlocked: Bool {
-        selection.transferRequest != nil || selection.sellRequest != nil || showDeleteConfirmation
+        selection.transferRequest != nil || selection.sendRequest != nil || showDeleteConfirmation
         || contextDeleteItem != nil || exportFile != nil || showFilterSheet
         || !appModel.resultsNavigationPath.isEmpty
     }
@@ -105,8 +105,8 @@ public struct ResultsView: View {
         } message: {
             Text("Your changes could not be saved. Please try again.")
         }
-        .sheet(item: $selection.sellRequest) { request in
-            CardKingdomSellSheet(list: CardKingdomSellList(items: request.items))
+        .sheet(item: $selection.sendRequest) { request in
+            CardKingdomSendSheet(list: CardKingdomCardList(items: request.items))
         }
         .sheet(item: $exportFile) { item in
             ShareSheet(activityItem: item)
@@ -256,7 +256,7 @@ extension ResultsView {
                     items: inboxItems.filter { selection.selectedItems.contains($0.id) }, operation: $0, isBulk: true
                 )
             },
-            onSell: { selection.sellSelected(from: inboxItems) },
+            onSend: { selection.sendSelected(from: inboxItems) },
             onToggleFoil: toggleSelectedFoil,
             onDelete: { showDeleteConfirmation = true }
         ))

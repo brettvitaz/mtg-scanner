@@ -52,23 +52,27 @@ Simulator routes `pricing-results`, `pricing-collection`, `pricing-deck`,
 `pricing-filter-invalid` exercise the production screens with fixture
 prices and buying quantities. Run `make ios-snapshot ROUTE=pricing-results` after building.
 
-## Selling to Card Kingdom
+## Send to Card Kingdom
 
-Select cards in Results, a collection, or a deck, then tap **Sell…**. The review
-shows the listed buylist total, how many copies CK is not buying or has no known
-status for, and the exact list that will be sent. **Open Card Kingdom** opens CK’s
-builder in the default browser with that list filled in. The user checks the matches and submits
-on CK’s site; the app never submits an order or changes the saved cards.
-**Copy List** copies the same text for pasting elsewhere.
+Select cards in Results, a collection, or a deck, then tap **Send…** to use them in
+Card Kingdom’s builder. Selling is the typical use, but the same list works for buying
+the cards or making a deck there. The review shows the listed buylist and retail
+totals, how many copies CK is not buying or has no known status for, and the exact
+list that will be sent. **Open Card Kingdom** opens CK’s builder in the default
+browser with that list filled in. The user finishes on CK’s site; the app never submits
+an order or changes the saved cards. **Copy List** copies the same text for pasting
+elsewhere.
 
-The list goes in the link, `https://www.cardkingdom.com/builder?c=…`, one card per line.
-iOS can only pass a link to the browser, not a form POST. Links over 8,000 characters
-risk being rejected by the server, so longer lists open inside the app instead, as a
-form POST with the same field. The review says which will happen. **Match by** chooses the line format and is remembered:
+The list goes in the link, `https://www.cardkingdom.com/builder?c=…`, with `||` between
+cards. Links over 8,000 characters risk being rejected by the server, so longer lists
+open inside the app instead, as a form POST with one card per line in the same field.
+iOS can only pass a link to the browser, not a form POST. The review says which will
+happen.
 
-- **Card name** (default), such as `4 Ancient Den`. Works for everyone. CK chooses
-  the printing and finish, so the review tells the user to check each one.
-- **Exact printing**, such as `4 Plains [M20] 261 *F*`. Works only when signed in to
-  CK while they roll it out. To make it the default later, change the initial value of
-  `format` in `CardKingdomSellSheet`. The app records foil but not etched foil, so
-  `*E*` is never sent.
+**Match by** chooses the line format and is remembered:
+
+- **Exact printing** (default), such as `4 Plains [M20] 261 *F*`. If a finish is
+  unavailable, CK may use another. A card with no known set goes by name only, and the
+  review counts those. The app records foil but not etched foil, so `*E*` is never sent.
+- **Card name**, such as `4 Ancient Den`. CK chooses the printing and finish, so the
+  review tells the user to check each one.

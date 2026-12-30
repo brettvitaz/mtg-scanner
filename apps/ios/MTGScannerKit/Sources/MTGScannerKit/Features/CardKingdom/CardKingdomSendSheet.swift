@@ -1,21 +1,21 @@
 import SwiftUI
 import UIKit
 
-struct CardKingdomSellRequest: Identifiable {
+struct CardKingdomSendRequest: Identifiable {
     let id = UUID()
     let items: [CollectionItem]
 }
 
 /// Reviews the selected cards, then opens Card Kingdom's builder with them filled in.
-struct CardKingdomSellSheet: View {
+struct CardKingdomSendSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
-    @AppStorage("cardKingdomListFormat") private var format = CardKingdomListFormat.cardName
+    @AppStorage("cardKingdomListFormat") private var format = CardKingdomListFormat.exactPrinting
     @State private var showBuilder = false
     @State private var copied = false
-    let list: CardKingdomSellList
+    let list: CardKingdomCardList
 
-    private var link: URL? { CardKingdomBuilderRequest.link(list: list.text(format: format)) }
+    private var link: URL? { CardKingdomBuilderRequest.link(lines: list.lines(format: format)) }
 
     var body: some View {
         NavigationStack {
@@ -24,17 +24,16 @@ struct CardKingdomSellSheet: View {
                 formatSection
                 previewSection
             }
-            .navigationTitle("Sell Cards")
+            .navigationTitle("Send to Card Kingdom")
             .navigationBarTitleDisplayMode(.inline)
             .safeAreaInset(edge: .bottom) { continueButton }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
                 }
-                ToolbarItem(placement: .primaryAction) { copyButton }
             }
             .navigationDestination(isPresented: $showBuilder) {
-                CardKingdomBuilderScreen(list: list.text(format: format)) { dismiss() }
+                CardKingdomBuilderScreen(lines: list.lines(format: format)) { dismiss() }
             }
         }
         .interactiveDismissDisabled(showBuilder)
@@ -44,9 +43,8 @@ struct CardKingdomSellSheet: View {
     private var summarySection: some View {
         Section {
             LabeledContent("Cards", value: "\(list.items.totalQuantity)")
-            LabeledContent("Listed buylist total", value: list.pricing.buylist.displayAmount)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(list.pricing.buylist.accessibilitySummary(label: "Listed buylist"))
+            totalRow("Buylist", total: list.pricing.buylist)
+            totalRow("Retail", total: list.pricing.retail)
             if list.notBuyingQuantity > 0 {
                 LabeledContent("CK not buying", value: "\(list.notBuyingQuantity)")
             }
@@ -55,10 +53,16 @@ struct CardKingdomSellSheet: View {
             }
         } footer: {
             Text(
-                "Based on the printings in your list. Card Kingdom sets the final offer, "
-                    + "and nothing is sold until you submit it on their site."
+                "Prices are for the printings in your list. Use the list to sell, buy or build a deck. "
+                    + "Nothing is bought or sold until you submit it on Card Kingdom’s site."
             )
         }
+    }
+
+    private func totalRow(_ label: String, total: CardPriceTotal) -> some View {
+        LabeledContent("\(label) total", value: total.displayAmount)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(total.accessibilitySummary(label: label))
     }
 
     private var formatSection: some View {
@@ -67,11 +71,14 @@ struct CardKingdomSellSheet: View {
                 ForEach(CardKingdomListFormat.allCases) { Text($0.title).tag($0) }
             }
             .pickerStyle(.segmented)
-            .accessibilityIdentifier("sell-format")
+            .accessibilityIdentifier("send-format")
             Label(format.guidance, systemImage: "exclamationmark.triangle")
                 .font(.subheadline)
                 .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("sell-guidance")
+                .accessibilityIdentifier("send-guidance")
+            if format == .exactPrinting, list.unknownPrintingQuantity > 0 {
+                LabeledContent("Sent by name only", value: "\(list.unknownPrintingQuantity)")
+            }
         } header: {
             Text("Match by")
         }
@@ -79,6 +86,7 @@ struct CardKingdomSellSheet: View {
 
     private var previewSection: some View {
         Section {
+            copyButton
             ForEach(list.lines(format: format), id: \.self) { Text($0).font(.callout) }
         } header: {
             Text("List to send")

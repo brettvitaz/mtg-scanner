@@ -7,9 +7,9 @@ final class CardListSelectionState {
     var isSelecting = false
     var selectedItems: Set<UUID> = []
     var transferRequest: CardTransferRequest?
-    var sellRequest: CardKingdomSellRequest?
+    var sendRequest: CardKingdomSendRequest?
 
-    func sellSelected(from items: [CollectionItem]) {
-        sellRequest = CardKingdomSellRequest(items: items.filter { selectedItems.contains($0.id) })
+    func sendSelected(from items: [CollectionItem]) {
+        sendRequest = CardKingdomSendRequest(items: items.filter { selectedItems.contains($0.id) })
     }
 }

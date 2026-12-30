@@ -8,15 +8,17 @@ enum CardKingdomBuilderRequest {
     static let maximumLinkLength = 8_000
 
     /// A link for the default browser, or nil when the list is too long for one.
-    static func link(list: String) -> URL? {
-        guard let form = formEncoded(list) else { return nil }
+    static func link(lines: [String]) -> URL? {
+        guard let form = formEncoded(lines.joined(separator: "||")) else { return nil }
         let link = "\(address)?\(form)"
         return link.utf8.count <= maximumLinkLength ? URL(string: link) : nil
     }
 
     /// A form POST for the in-app page. iOS can't hand a POST to another browser.
-    static func post(list: String) -> URLRequest? {
-        guard let url = URL(string: address), let form = formEncoded(list) else { return nil }
+    static func post(lines: [String]) -> URLRequest? {
+        guard let url = URL(string: address), let form = formEncoded(lines.joined(separator: "\r\n")) else {
+            return nil
+        }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
@@ -24,13 +26,10 @@ enum CardKingdomBuilderRequest {
         return request
     }
 
-    /// Browsers send text area line breaks as CRLF, which the builder expects between cards.
     private static func formEncoded(_ list: String) -> String? {
         let unreserved = CharacterSet(
             charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._*"
         )
-        return list.replacingOccurrences(of: "\n", with: "\r\n")
-            .addingPercentEncoding(withAllowedCharacters: unreserved)
-            .map { "\(listField)=\($0)" }
+        return list.addingPercentEncoding(withAllowedCharacters: unreserved).map { "\(listField)=\($0)" }
     }
 }

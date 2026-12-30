@@ -1,0 +1,75 @@
+import UIKit
+import Vision
+
+/// Turns crops of upside-down cards the right way up, going by the direction of their text.
+enum CropOrientation {
+    /// Letters read each way in one crop.
+    struct Letters: Equatable {
+        var upright = 0
+        var upsideDown = 0
+    }
+
+    private static let minimumLetters = 12
+    private static let clearMajority = 2
+
+    /// Cards on a table can face different ways, so each crop is judged by its own text. A crop with
+    /// little text goes the way of the others.
+    static func upright(_ crops: [UIImage]) -> [UIImage] {
+        let letters = crops.map { $0.cgImage.map(letters(in:)) ?? Letters() }
+        return zip(crops, upsideDown(letters)).map { crop, isUpsideDown in
+            isUpsideDown ? turnedOver(crop) : crop
+        }
+    }
+
+    static func upsideDown(_ letters: [Letters]) -> [Bool] {
+        let total = letters.reduce(into: Letters()) {
+            $0.upright += $1.upright
+            $0.upsideDown += $1.upsideDown
+        }
+        let most = isUpsideDown(total) ?? false
+        return letters.map { isUpsideDown($0) ?? most }
+    }
+
+    /// Nil when there is too little text, or no clear direction.
+    private static func isUpsideDown(_ letters: Letters) -> Bool? {
+        let more = max(letters.upright, letters.upsideDown)
+        let fewer = min(letters.upright, letters.upsideDown)
+        guard more >= minimumLetters, more >= fewer * clearMajority else { return nil }
+        return letters.upsideDown > letters.upright
+    }
+
+    private static func letters(in image: CGImage) -> Letters {
+        let width = CGFloat(image.width), height = CGFloat(image.height)
+        return ((try? readLines(in: image)) ?? []).reduce(into: Letters()) { letters, line in
+            let count = line.topCandidates(1).first?.string.filter(\.isLetter).count ?? 0
+            let across = (line.topRight.x - line.topLeft.x) * width
+            guard abs(across) > abs(line.topRight.y - line.topLeft.y) * height else { return }
+            if across > 0 { letters.upright += count } else { letters.upsideDown += count }
+        }
+    }
+
+    static func readLines(in image: CGImage) throws -> [VNRecognizedTextObservation] {
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate // The fast level can't tell upside-down text.
+        request.usesLanguageCorrection = false
+        request.recognitionLanguages = ["en-US"]
+        request.automaticallyDetectsLanguage = false
+        useCPU(for: request)
+        try VNImageRequestHandler(cgImage: image).perform([request])
+        return request.results ?? []
+    }
+
+    /// As in `OfflineVision`: loading the text model for the Neural Engine can take many seconds.
+    private static func useCPU(for request: VNRecognizeTextRequest) {
+        guard let stages = try? request.supportedComputeStageDevices else { return }
+        for (stage, devices) in stages {
+            let cpu = devices.first { if case .cpu = $0 { true } else { false } }
+            request.setComputeDevice(cpu, for: stage)
+        }
+    }
+
+    private static func turnedOver(_ image: UIImage) -> UIImage {
+        guard let cgImage = image.cgImage, let turned = TurnedPhoto(cgImage, degrees: 180) else { return image }
+        return UIImage(cgImage: turned.image)
+    }
+}

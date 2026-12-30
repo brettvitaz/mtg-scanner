@@ -203,8 +203,7 @@ configured by this spike.
 
 In Debug, use **Settings > Diagnostics > On-Device Recognition**. This
 affects new Station and Table captures and imported photos. Each card that cropping
-separates is recognized by itself; if it separates none, the best card the card model
-finds is used. The capture screen says why when a scan fails. Turning it off restores the normal
+separates is recognized by itself; if it separates none, no card was found. The capture screen says why when a scan fails. Turning it off restores the normal
 path for new captures without changing jobs already queued. CoreML, vectors and
 metadata load lazily on first local recognition and stay cached for the queue's
 lifetime. Results retain the cropped JPEG, or the source frame when cropping

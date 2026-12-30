@@ -24,9 +24,14 @@ struct CardCropHint: Sendable {
     }
 }
 
-/// On-device card detection and cropping using the Vision framework.
+/// Returns the card model's boxes for a picture, normalized with a top-left origin.
+typealias CardBoxDetector = @Sendable (CGImage) -> [CardBoundingBox]
+
+/// On-device card detection and cropping.
 ///
-/// Detects likely MTG card regions in a captured image by:
+/// A photo without a hint, such as a binder page or cards on a table, is searched with the card model;
+/// see `modelCrops`. Vision's rectangle detection handles hinted captures from the station, and photos
+/// when the model can't be loaded. It detects likely MTG card regions by:
 /// 1. Running rectangle detection via VNDetectRectanglesRequest
 /// 2. Filtering by MTG-like aspect ratio (2.5:3.5 ≈ 0.714) with tolerance
 /// 3. Suppressing heavily overlapping duplicates (IoU-based)
@@ -38,6 +43,11 @@ final class CardCropService: @unchecked Sendable {
     static let cardAspectRatio = RectangleFilter.targetAspectRatio
     private let rectangleFilter = RectangleFilter(configuration: .crop)
     private let ciContext = CIContext()
+    private let detectCards: CardBoxDetector?
+
+    init(detectCards: CardBoxDetector? = CardCropService.bundledDetector) {
+        self.detectCards = detectCards
+    }
 
     // MARK: - Public API
 
@@ -49,6 +59,12 @@ final class CardCropService: @unchecked Sendable {
         let upright = normalizedImage(image)
         guard let cgImage = upright.cgImage else {
             return CardCropResult(crops: [], detectedCount: 0)
+        }
+
+        // A photo of any number of cards. Vision's rectangles are no fallback here: when the card model
+        // finds nothing, they are mostly books, screens, and other things that aren't cards.
+        if hint == nil, let detectCards {
+            return modelCrops(from: cgImage, detect: detectCards)
         }
 
         // Step 2: Run Vision rectangle detection on upright pixels.
@@ -111,7 +127,7 @@ extension CardCropService {
         return roiObservations + fullImageObservations
     }
 
-    private func runRectangleDetection(in cgImage: CGImage, regionOfInterest: CGRect?) -> [VNRectangleObservation] {
+    func runRectangleDetection(in cgImage: CGImage, regionOfInterest: CGRect?) -> [VNRectangleObservation] {
         let request = VNDetectRectanglesRequest()
         request.maximumObservations = 10
         request.minimumConfidence = RectangleFilter.minConfidence

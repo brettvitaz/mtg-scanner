@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Sheet for configuring card filters across set, rarity, foil, color identity, type, and price.
+/// Sheet for configuring card filters across set, rarity, foil, match confidence, color identity, type, and price.
 struct FilterSheet: View {
     @Bindable var filterState: CardFilterState
     let items: [CollectionItem]
@@ -58,6 +58,7 @@ struct FilterSheet: View {
             setSection
             raritySection
             foilSection
+            confidenceSection
             colorSection
             typeSection
             buyingSection
@@ -154,6 +155,16 @@ struct FilterSheet: View {
     private var foilSection: some View {
         Section {
             Toggle("Foil only", isOn: $filterState.foilOnly)
+        }
+    }
+
+    private var confidenceSection: some View {
+        Section {
+            Toggle("Show low-confidence matches", isOn: $filterState.lowConfidenceOnly)
+        } header: {
+            Text("Match Confidence")
+        } footer: {
+            Text("Shows cards whose detail page has a confidence below 85%. Editing and saving a card confirms it.")
         }
     }
 

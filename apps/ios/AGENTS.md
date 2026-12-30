@@ -164,6 +164,8 @@ Set `IOS_SNAPSHOT_SIMULATOR_ID=<udid>` to target a specific simulator.
 | `pricing-filter-editing` | `CardListPricingFixtureView` | Unformatted draft with focused field and Previous/Next/Done keyboard toolbar |
 | `pricing-filter-invalid` | `CardListPricingFixtureView` | Invalid draft with inline error; completion stays focused until corrected |
 | `send-card-kingdom` | `CardListPricingFixtureView` | Send to Card Kingdom page; do not tap Open Card Kingdom in automated checks, it opens the live site |
+| `confidence-filter` | `CardListPricingFixtureView` | Filter page with **Show low-confidence matches** on |
+| `confidence-results` | `CardListPricingFixtureView` | Results with two low-confidence cards out of four, unfiltered |
 | `pricing-large` | `CardListPricingFixtureView` | Large monetary totals for layout checks |
 | `result-scan-artwork` | `ResultScanFixtureView` | Persisted result, artwork first; cached sample artwork |
 | `result-scan-image` | `ResultScanFixtureView` | Persisted captured scan with full card bounds |

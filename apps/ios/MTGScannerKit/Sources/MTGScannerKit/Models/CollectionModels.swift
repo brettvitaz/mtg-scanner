@@ -93,6 +93,11 @@ public final class CollectionItem {
         self.deck = deck
     }
 
+    /// The match confidence shown on the card's detail page.
+    var matchConfidence: Double {
+        isPrintingUncertain ? RecognizedCard.uncertainConfidence : 1.0
+    }
+
     /// Convert to a RecognizedCard for use with CardDetailView.
     func toRecognizedCard() -> RecognizedCard {
         RecognizedCard(
@@ -101,7 +106,7 @@ public final class CollectionItem {
             edition: edition,
             collectorNumber: collectorNumber,
             foil: foil,
-            confidence: isPrintingUncertain ? RecognizedCard.uncertainConfidence : 1.0,
+            confidence: matchConfidence,
             setCode: setCode,
             rarity: rarity,
             typeLine: typeLine,

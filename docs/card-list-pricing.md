@@ -21,6 +21,13 @@ excluded. With the filter off, rows identify **CK not buying** or **CK status
 unknown** below the Buylist price; positive quantities are announced by VoiceOver
 and shown in card details. Reset clears this filter along with the other filters.
 
+**Filter → Match Confidence → Show low-confidence matches** includes only cards whose
+detail page shows a confidence below 85%, the point where the tag stops being green.
+Saved cards show 70% when on-phone recognition could not settle the printing, and 100%
+otherwise. Saving an edit confirms the card, so it leaves the filtered list; changing
+only the finish from the list does not. Manually added and imported cards count as
+confirmed. So do cards recognized by the server, whose own score is not used here.
+
 Price bounds use normal text fields: cursor edits, selection, and paste leave the
 text unchanged while typing. Leaving a field formats valid input to two decimal
 places using the current locale, without a currency symbol. An empty field removes
@@ -50,7 +57,8 @@ unknown buying quantities until a successful lookup populates them.
 Simulator routes `pricing-results`, `pricing-collection`, `pricing-deck`,
 `pricing-large`, `pricing-filter`, `pricing-filter-editing`, and
 `pricing-filter-invalid` exercise the production screens with fixture
-prices and buying quantities. Run `make ios-snapshot ROUTE=pricing-results` after building.
+prices and buying quantities. `confidence-filter` and `confidence-results` cover the
+low-confidence filter. Run `make ios-snapshot ROUTE=pricing-results` after building.
 
 ## Send to Card Kingdom
 

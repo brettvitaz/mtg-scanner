@@ -91,7 +91,8 @@ public struct PreviewGalleryRootView: View {
         case "copy-move", "copy-cards", "move-cards", "transfer-destinations",
              "transfer-destinations-empty", "transfer-quantities", "transfer-error":
             CardTransferFixtureView(route: route == "copy-move" ? "copy-cards" : route)
-        case "pricing-filter-editing", "pricing-filter-invalid", "send-card-kingdom":
+        case "pricing-filter-editing", "pricing-filter-invalid", "send-card-kingdom",
+             "confidence-filter", "confidence-results":
             CardListPricingFixtureView(route: route)
         case "selection-results", "selection-collection", "selection-deck":
             CardListPricingFixtureView(route: route)
@@ -208,6 +209,14 @@ public struct PreviewGalleryRootView: View {
 
 #Preview("send-card-kingdom") {
     PreviewGalleryRootView(route: "send-card-kingdom")
+}
+
+#Preview("confidence-filter") {
+    PreviewGalleryRootView(route: "confidence-filter")
+}
+
+#Preview("confidence-results") {
+    PreviewGalleryRootView(route: "confidence-results")
 }
 
 #Preview("Price filter invalid") {

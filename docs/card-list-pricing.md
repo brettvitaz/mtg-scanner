@@ -23,10 +23,11 @@ and shown in card details. Reset clears this filter along with the other filters
 
 **Filter → Match Confidence → Show low-confidence matches** includes only cards whose
 detail page shows a confidence below 85%, the point where the tag stops being green.
-Saved cards show 70% when on-phone recognition could not settle the printing, and 100%
-otherwise. Saving an edit confirms the card, so it leaves the filtered list; changing
-only the finish from the list does not. Manually added and imported cards count as
-confirmed. So do cards recognized by the server, whose own score is not used here.
+Saved cards show 70% when the server gave the match a confidence below 85% or on-phone
+recognition could not settle the printing, and 100% otherwise. Saving an edit confirms the
+card, so it leaves the filtered list; changing only the finish from the list does not.
+Manually added and imported cards count as confirmed. So do cards the server recognized
+before its confidence was used here.
 
 Price bounds use normal text fields: cursor edits, selection, and paste leave the
 text unchanged while typing. Leaving a field formats valid input to two decimal

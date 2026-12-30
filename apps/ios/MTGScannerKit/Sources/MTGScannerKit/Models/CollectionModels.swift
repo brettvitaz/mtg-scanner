@@ -29,7 +29,8 @@ public final class CollectionItem {
     public var quantity: Int
     @Attribute(.externalStorage) public var resultScanJPEG: Data?
     public var originalRecognition: Data?
-    /// True when recognition could not settle the printing. Editing the card clears it.
+    /// True when local recognition could not settle the printing or the server reported a low confidence.
+    /// Editing the card clears it.
     public var isPrintingUncertain: Bool = false
 
     @Relationship(inverse: \CardCollection.items)

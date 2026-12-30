@@ -212,7 +212,7 @@ final class RecognitionQueue {
         if let context = job.modelContext {
             let item = CollectionItem(from: scan.card)
             item.attachOfflineResultEvidence(payload: job.payload)
-            item.isPrintingUncertain = scan.card.confidence <= RecognizedCard.uncertainConfidence
+            item.isPrintingUncertain = RecognizedCard.isLowConfidence(scan.card.confidence)
             item.addedAt = job.capturedAt
             let earlier = lastOffline?.untouchedItem(replacedBy: scan, capturedAt: job.capturedAt, in: context)
             let saved = earlier.map { $0.replaced(by: item, in: context) } ?? item
@@ -272,6 +272,7 @@ final class RecognitionQueue {
         for card in result.cards {
             let item = CollectionItem(from: card, correction: nil)
             item.attachResultEvidence(from: card)
+            item.isPrintingUncertain = RecognizedCard.isLowConfidence(card.confidence)
             item.addedAt = capturedAt
             modelContext.insert(item)
             onCardIdentified?(card)

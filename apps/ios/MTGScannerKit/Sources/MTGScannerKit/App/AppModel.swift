@@ -294,6 +294,8 @@ public final class AppModel {
             let correction = corrections[card.id]
             let item = CollectionItem(from: card, correction: correction)
             item.attachResultEvidence(from: card)
+            // A card corrected before saving is confirmed.
+            item.isPrintingUncertain = correction == nil && RecognizedCard.isLowConfidence(card.confidence)
             modelContext.insert(item)
         }
     }
@@ -353,9 +355,9 @@ extension AppModel {
     }
 
     /// With a local price list, only the exact printing counts, never another one of the same name.
+    /// A card that isn't listed gets an empty price, as from the server, so an old one is cleared.
     func fetchPrice(name: String, scryfallId: String?, isFoil: Bool) async throws -> CardPrice {
         if let priceStore, await priceStore.hasPrices {
-    /// A card that isn't listed gets an empty price, as from the server, so an old one is cleared.
             guard let scryfallId else { return .unlisted }
             return try await priceStore.price(scryfallId: scryfallId, isFoil: isFoil) ?? .unlisted
         }

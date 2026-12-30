@@ -9,7 +9,9 @@ struct VerifyView: View {
     @Bindable var session: VerifySession
     @State private var dragOffset: CGFloat = 0
     @State private var isLeaving = false
-    @State private var isWide = false
+    @State private var layout = VerifyLayout.single
+    @State private var scan: UIImage?
+    @State private var showingScan = false
     @State private var showPrintings = false
     @State private var showCardSearch = false
 
@@ -25,12 +27,19 @@ struct VerifyView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.dsBackground)
-        .onGeometryChange(for: Bool.self) { $0.size.width >= 600 } action: { isWide = $0 }
+        .onGeometryChange(for: VerifyLayout.self) { VerifyLayout(size: $0.size) } action: { layout = $0 }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                if scan != nil, layout == .single {
+                    Button(showingScan ? "Show Artwork" : "Show Scan",
+                           systemImage: showingScan ? "photo.on.rectangle.angled" : "camera.viewfinder") {
+                        showingScan.toggle()
+                    }
+                    .accessibilityIdentifier("verify-scan")
+                }
                 Button("Previous Card", systemImage: "arrow.uturn.backward") { session.goBack() }
                     .disabled(!session.canGoBack)
                     .accessibilityIdentifier("verify-previous")
@@ -43,6 +52,10 @@ struct VerifyView: View {
         } message: {
             Text(session.errorMessage ?? "")
         }
+        .onChange(of: session.current?.id, initial: true) {
+            scan = session.current?.resultScanImage
+            showingScan = false
+        }
         .task(id: session.position) { await loadUpcomingPictures() }
     }
 
@@ -51,7 +64,8 @@ struct VerifyView: View {
     }
 
     private func page(for card: CollectionItem) -> some View {
-        VerifyCard(card: card, isWide: isWide, dragOffset: dragOffset) { fixes(for: card) }
+        VerifyCard(card: card, scan: scan, showingScan: showingScan, layout: layout,
+                   dragOffset: dragOffset) { fixes(for: card) }
             .id(card.id)
             .contentShape(Rectangle())
             .gesture(swipe)

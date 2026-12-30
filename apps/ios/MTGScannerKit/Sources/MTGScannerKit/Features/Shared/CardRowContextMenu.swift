@@ -97,13 +97,13 @@ struct CardRowMenuActions {
             ) { _ in toggleFoil() })
         }
         var groups: [UIMenuElement] = []
+        if !primary.isEmpty { groups.append(UIMenu(options: .displayInline, children: primary)) }
         if let verify {
             let action = UIAction(
                 title: "Verify from Here", image: UIImage(systemName: "checkmark.rectangle.stack")
             ) { _ in verify() }
             groups.append(UIMenu(options: .displayInline, children: [action]))
         }
-        if !primary.isEmpty { groups.append(UIMenu(options: .displayInline, children: primary)) }
         if let delete {
             let action = UIAction(title: "Delete", image: UIImage(systemName: "trash"), attributes: .destructive) { _ in
                 delete()

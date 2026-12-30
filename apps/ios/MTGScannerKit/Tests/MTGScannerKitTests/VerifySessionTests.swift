@@ -121,6 +121,14 @@ final class VerifySessionTests: XCTestCase {
         XCTAssertEqual(session.current?.title, "A")
     }
 
+    // MARK: - Layout
+
+    func testLayoutFollowsTheAvailableSpace() {
+        XCTAssertEqual(VerifyLayout(size: CGSize(width: 466, height: 678)), .single, "Folded iPhone Duo")
+        XCTAssertEqual(VerifyLayout(size: CGSize(width: 951, height: 669)), .pairWithSidebar, "Unfolded")
+        XCTAssertEqual(VerifyLayout(size: CGSize(width: 669, height: 951)), .pair, "Unfolded and turned")
+    }
+
     // MARK: - Elsewhere in the app
 
     func testCorrectingARejectedCardAcceptsIt() throws {

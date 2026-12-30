@@ -6,6 +6,8 @@ struct PrintingPicker: View {
     @Environment(\.dismiss) private var dismiss
     let card: CollectionItem
     let onPick: (CardPrinting) -> Void
+    private static let columns = [GridItem(.adaptive(minimum: 150), spacing: Spacing.lg, alignment: .top)]
+
     @State private var viewModel = AddCardViewModel()
 
     var body: some View {
@@ -33,7 +35,7 @@ struct PrintingPicker: View {
             }
         } else {
             ScrollView {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: Spacing.lg)], spacing: Spacing.xl) {
+                LazyVGrid(columns: Self.columns, spacing: Spacing.xl) {
                     ForEach(viewModel.filteredPrintings, content: cell)
                 }
                 .padding(Spacing.lg)

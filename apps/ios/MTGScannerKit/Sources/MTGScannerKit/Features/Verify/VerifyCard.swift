@@ -1,27 +1,41 @@
 import SwiftUI
 
+/// How the card, its scan and its details share the page.
+enum VerifyLayout {
+    /// One picture at a time, such as on a folded iPhone Duo.
+    case single
+    /// Both pictures above the details.
+    case pair
+    /// Both pictures with the details beside them.
+    case pairWithSidebar
+
+    init(size: CGSize) {
+        self = size.width < 600 ? .single : size.width > size.height ? .pairWithSidebar : .pair
+    }
+}
+
 /// The recognized card as large as it fits, with the scan beside it where there is room.
 struct VerifyCard<Fixes: View>: View {
     let card: CollectionItem
-    let isWide: Bool
+    let scan: UIImage?
+    /// Shows the scan instead of the artwork where only one of them fits.
+    let showingScan: Bool
+    let layout: VerifyLayout
     let dragOffset: CGFloat
     @ViewBuilder let fixes: Fixes
-    @State private var scan: UIImage?
-    @State private var showingScan = false
 
     var body: some View {
         VStack(spacing: Spacing.md) {
-            if isWide {
+            if layout == .pairWithSidebar {
                 HStack(spacing: Spacing.xl) {
                     pictures
                     VStack(alignment: .leading, spacing: Spacing.lg) {
                         details
                         fixes
                     }
-                    .frame(width: 300)
+                    .frame(width: 330)
                 }
             } else {
-                if scan != nil { sourcePicker }
                 pictures
                 details
                 fixes
@@ -29,32 +43,32 @@ struct VerifyCard<Fixes: View>: View {
         }
         .padding(.horizontal, Spacing.lg)
         .padding(.top, Spacing.sm)
-        .onAppear { scan = card.resultScanImage }
-    }
-
-    private var sourcePicker: some View {
-        Picker("Image source", selection: $showingScan) {
-            Text("Artwork").tag(false)
-            Text("Scan").tag(true)
-        }
-        .pickerStyle(.segmented)
     }
 
     private var pictures: some View {
         HStack(spacing: Spacing.lg) {
-            if isWide || !showingScan || scan == nil {
-                artwork.accessibilityLabel("Recognized card")
+            if layout != .single || !showingScan || scan == nil {
+                captioned("Recognized card") { artwork }
             }
-            if let scan, isWide || showingScan {
-                Image(uiImage: scan).resizable().scaledToFit()
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
-                    .accessibilityLabel("Your scan")
+            if let scan, layout != .single || showingScan {
+                captioned("Your scan") {
+                    Image(uiImage: scan).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 12))
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay { stamp }
         .offset(x: dragOffset)
         .rotationEffect(.degrees(Double(dragOffset) / 40))
+    }
+
+    private func captioned(_ caption: String, @ViewBuilder picture: () -> some View) -> some View {
+        VStack(spacing: Spacing.sm) {
+            picture().accessibilityLabel(caption)
+            if layout != .single, scan != nil {
+                Text(caption).font(.subheadline).foregroundStyle(.secondary).accessibilityHidden(true)
+            }
+        }
     }
 
     private var artwork: some View {
@@ -66,7 +80,6 @@ struct VerifyCard<Fixes: View>: View {
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 12))
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     @ViewBuilder
@@ -88,11 +101,26 @@ struct VerifyCard<Fixes: View>: View {
                 Spacer(minLength: Spacing.sm)
                 if card.quantity > 1 { Text("×\(card.quantity)").font(.title3.monospacedDigit()) }
             }
-            Text(card.edition).font(.headline)
-            Text(printingLine).font(.subheadline.monospaced()).foregroundStyle(.secondary)
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline) {
+                    edition
+                    Spacer(minLength: Spacing.sm)
+                    printing
+                }
+                VStack(alignment: .leading, spacing: Spacing.xs) {
+                    edition
+                    printing
+                }
+            }
             status
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var edition: some View { Text(card.edition).font(.headline) }
+
+    private var printing: some View {
+        Text(printingLine).font(.subheadline.monospaced()).foregroundStyle(.secondary)
     }
 
     private var printingLine: String {

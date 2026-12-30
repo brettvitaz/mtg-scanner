@@ -29,7 +29,7 @@ struct CardKingdomSendView: View {
         }
         .navigationTitle("Send to Card Kingdom")
         .navigationBarTitleDisplayMode(.inline)
-        .safeAreaInset(edge: .bottom) { continueButton }
+        .bottomBar { continueButton }
         .navigationDestination(isPresented: $showBuilder) {
             CardKingdomBuilderScreen(lines: list.lines(format: format))
         }
@@ -107,7 +107,6 @@ struct CardKingdomSendView: View {
         }
         .buttonStyle(.borderedProminent)
         .padding()
-        .background(.bar)
     }
 
     private func openBuilder() {

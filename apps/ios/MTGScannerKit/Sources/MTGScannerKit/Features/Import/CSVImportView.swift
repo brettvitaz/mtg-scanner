@@ -33,7 +33,7 @@ struct CSVImportView: View {
                         CSVOperationReviewScreen(viewModel: operationViewModel) { dismiss() }
                     }
                 }
-                .safeAreaInset(edge: .bottom) {
+                .bottomBar {
                     if !viewModel.rows.isEmpty && !dynamicTypeSize.isAccessibilitySize { importBar }
                 }
         }
@@ -219,7 +219,6 @@ struct CSVImportView: View {
             .padding(.vertical, Spacing.sm)
             .frame(maxWidth: CSVImportStyle.contentWidth)
             .frame(maxWidth: .infinity)
-            .background(.bar)
     }
 
     private var importButton: some View {

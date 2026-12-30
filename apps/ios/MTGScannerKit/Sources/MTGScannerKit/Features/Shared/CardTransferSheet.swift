@@ -24,7 +24,7 @@ struct CardTransferSheet: View {
             taskList
                 .navigationTitle("\(model.operation.rawValue) Cards")
                 .navigationBarTitleDisplayMode(.inline)
-                .safeAreaInset(edge: .bottom) { confirmation }
+                .bottomBar { confirmation }
                 .navigationDestination(for: CardTransferViewModel.Screen.self) { screen in
                     switch screen {
                     case .destinations: CardTransferDestinationPicker(model: model)
@@ -94,7 +94,6 @@ struct CardTransferSheet: View {
         .buttonStyle(.borderedProminent)
         .disabled(!model.canSubmit)
         .padding()
-        .background(.bar)
     }
 
     private var destinationDescription: String {

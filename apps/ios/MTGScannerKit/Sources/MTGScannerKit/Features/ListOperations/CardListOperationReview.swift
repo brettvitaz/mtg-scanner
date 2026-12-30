@@ -155,6 +155,5 @@ struct CardListOperationFooter: View {
         .controlSize(.large)
         .frame(maxWidth: .infinity)
         .padding()
-        .background(.bar)
     }
 }

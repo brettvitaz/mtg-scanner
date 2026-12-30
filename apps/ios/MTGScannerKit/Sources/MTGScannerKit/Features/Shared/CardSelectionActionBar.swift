@@ -29,7 +29,8 @@ struct CardSelectionActionBar: View {
         .disabled(isEmpty)
         .padding(.horizontal)
         .padding(.vertical, 8)
-        .background(.bar)
+        // Matches the list behind it, so no band shows beside the iPhone Duo's side bar.
+        .background(Color.dsBackground)
     }
 
     private func action(

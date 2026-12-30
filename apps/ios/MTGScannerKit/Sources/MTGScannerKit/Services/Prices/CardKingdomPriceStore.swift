@@ -1,0 +1,104 @@
+import Foundation
+import OSLog
+
+/// Keeps Card Kingdom's public price list on the phone, so prices work without a server or a signal.
+/// The list is checked about once a day on Wi-Fi and downloaded only when it has changed.
+actor CardKingdomPriceStore {
+    typealias Fetch = @Sendable (URLRequest) async throws -> (URL, URLResponse)
+
+    static let source = URL(string: "https://www.cardkingdom.com/assets/json/product_catalog.json")
+        ?? URL(fileURLWithPath: "/")
+    private static let checkInterval: TimeInterval = 24 * 3600
+    private static let retryInterval: TimeInterval = 30 * 60
+
+    private let directory: URL
+    private let fetch: Fetch
+    private let log = Logger(subsystem: "MTGScanner", category: "Prices")
+    private var database: CardKingdomPriceDatabase?
+    private var version: CardKingdomPriceDatabase.Version?
+    private var nextAttempt = Date.distantPast
+    private var isUpdating = false
+
+    init(
+        directory: URL = .applicationSupportDirectory.appending(path: "CardKingdomPrices"),
+        fetch: @escaping Fetch = { try await URLSession.shared.download(for: $0) }
+    ) {
+        self.directory = directory
+        self.fetch = fetch
+        if FileManager.default.fileExists(atPath: Self.file(in: directory).path),
+           let saved = try? CardKingdomPriceDatabase(url: Self.file(in: directory)), let version = saved.version {
+            database = saved
+            self.version = version
+        }
+    }
+
+    var hasPrices: Bool { database != nil }
+
+    /// When Card Kingdom made the list that is in use.
+    var updatedAt: Date? { version?.updatedAt }
+
+    func price(scryfallId: String, isFoil: Bool) -> CardPrice? {
+        database?.price(scryfallId: scryfallId, isFoil: isFoil)
+    }
+
+    /// A failed update keeps the last copy and is tried again later.
+    func updateIfNeeded(now: Date = .now) async {
+        let due = version.map { $0.checkedAt.addingTimeInterval(Self.checkInterval) } ?? .distantPast
+        guard !isUpdating, now >= due, now >= nextAttempt else { return }
+        isUpdating = true
+        defer { isUpdating = false }
+        do {
+            try await update(now: now)
+        } catch {
+            nextAttempt = now.addingTimeInterval(Self.retryInterval)
+            log.info("Price update skipped: \(String(describing: error), privacy: .public)")
+        }
+    }
+
+    private func update(now: Date) async throws {
+        var request = URLRequest(url: Self.source, cachePolicy: .reloadIgnoringLocalCacheData)
+        request.allowsExpensiveNetworkAccess = false
+        request.allowsConstrainedNetworkAccess = false
+        if let etag = version?.etag { request.setValue(etag, forHTTPHeaderField: "If-None-Match") }
+        let (download, response) = try await fetch(request)
+        defer { try? FileManager.default.removeItem(at: download) }
+        guard let response = response as? HTTPURLResponse else { throw CardKingdomPriceError.badResponse }
+        if response.statusCode == 304, let database {
+            try database.confirm(at: now)
+            version?.checkedAt = now
+            return
+        }
+        guard response.statusCode == 200 else { throw CardKingdomPriceError.badResponse }
+        let latest = CardKingdomPriceDatabase.Version(
+            etag: response.value(forHTTPHeaderField: "Etag"),
+            updatedAt: response.value(forHTTPHeaderField: "Last-Modified").flatMap(Self.date), checkedAt: now)
+        try await install(download, version: latest)
+    }
+
+    /// Builds the new list beside the old one, which stays in use until the new one is complete.
+    private func install(_ download: URL, version latest: CardKingdomPriceDatabase.Version) async throws {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        var folder = directory
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? folder.setResourceValues(values)
+        let draft = directory.appending(path: "draft-\(UUID().uuidString).sqlite")
+        defer { try? FileManager.default.removeItem(at: draft) }
+        try await Task.detached(priority: .utility) {
+            try CardKingdomPriceDatabase.build(from: download, version: latest, at: draft)
+        }.value
+        let file = Self.file(in: directory)
+        _ = try FileManager.default.replaceItemAt(file, withItemAt: draft)
+        database = try CardKingdomPriceDatabase(url: file)
+        version = latest
+    }
+
+    private static func file(in directory: URL) -> URL { directory.appending(path: "prices.sqlite") }
+
+    private static func date(_ header: String) -> Date? {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "EEE, dd MMM yyyy HH:mm:ss zzz"
+        return formatter.date(from: header)
+    }
+}

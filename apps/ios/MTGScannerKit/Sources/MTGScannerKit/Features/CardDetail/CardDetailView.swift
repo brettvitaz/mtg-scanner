@@ -191,6 +191,7 @@ struct CardDetailView: View {
                 Text("Retail is CK’s selling price. Buylist is CK’s offer to buy your card.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                if let date = appModel.pricesUpdatedAt { PriceAgeLabel(date: date) }
             }
         }
     }

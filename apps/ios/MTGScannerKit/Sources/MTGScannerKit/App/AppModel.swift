@@ -88,11 +88,23 @@ public final class AppModel {
 
     private let preferences: UserDefaults
 
-    public convenience init(preferences: UserDefaults = .standard) {
-        self.init(feedbackUploader: RecognitionFeedbackUploader(), preferences: preferences)
+    private let priceStore: CardKingdomPriceStore?
+    /// When Card Kingdom made the price list in use. Nil when prices come from the server.
+    private(set) var pricesUpdatedAt: Date?
+
+    /// Tests and previews leave `downloadsPrices` off, so they never reach Card Kingdom's site.
+    public convenience init(preferences: UserDefaults = .standard, downloadsPrices: Bool = false) {
+        self.init(
+            feedbackUploader: RecognitionFeedbackUploader(), preferences: preferences,
+            priceStore: downloadsPrices ? CardKingdomPriceStore() : nil
+        )
     }
 
-    init(feedbackUploader: RecognitionFeedbackUploader, preferences: UserDefaults = .standard) {
+    init(
+        feedbackUploader: RecognitionFeedbackUploader, preferences: UserDefaults = .standard,
+        priceStore: CardKingdomPriceStore? = nil
+    ) {
+        self.priceStore = priceStore
         self.feedbackUploader = feedbackUploader
         self.preferences = preferences
         self.showRecognitionNotifications =
@@ -332,7 +344,22 @@ extension AppModel {
 // MARK: - Prices
 
 extension AppModel {
+    /// Brings the local price list up to date when it is due.
+    func updatePrices() async {
+        guard let priceStore else { return }
+        pricesUpdatedAt = await priceStore.updatedAt
+        await priceStore.updateIfNeeded()
+        pricesUpdatedAt = await priceStore.updatedAt
+    }
+
+    /// With a local price list, only the exact printing counts, never another one of the same name.
     func fetchPrice(name: String, scryfallId: String?, isFoil: Bool) async throws -> CardPrice {
+        if let priceStore, await priceStore.hasPrices {
+            guard let scryfallId, let price = await priceStore.price(scryfallId: scryfallId, isFoil: isFoil) else {
+                throw CardKingdomPriceError.notListed
+            }
+            return price
+        }
         return try await apiClient.fetchPrice(
             name: name, scryfallId: scryfallId, isFoil: isFoil, baseURL: apiBaseURL
         )

@@ -18,10 +18,10 @@ struct MTGScannerApp: App {
     init() {
         #if DEBUG
         testSession = Self.makeTestSession()
-        _appModel = State(initialValue: testSession?.appModel ?? AppModel())
+        _appModel = State(initialValue: testSession?.appModel ?? AppModel(downloadsPrices: true))
         modelContainer = testSession?.container ?? Self.productionContainer()
         #else
-        _appModel = State(initialValue: AppModel())
+        _appModel = State(initialValue: AppModel(downloadsPrices: true))
         modelContainer = Self.productionContainer()
         #endif
         FontRegistry.registerAll()

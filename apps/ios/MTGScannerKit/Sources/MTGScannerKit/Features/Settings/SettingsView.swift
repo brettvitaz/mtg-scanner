@@ -41,6 +41,14 @@ private struct SettingsForm: View {
     var body: some View {
         Form {
             apiSection
+            if let date = appModel.pricesUpdatedAt {
+                Section("Card Kingdom Prices") {
+                    PriceAgeLabel(date: date)
+                    Text("Saved on this phone. Checked about once a day on Wi-Fi.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
             recognitionSection
             autoScanSection
             motionBurstSection

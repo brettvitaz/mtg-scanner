@@ -1,4 +1,5 @@
 import AVFoundation
+import SwiftData
 import SwiftUI
 import UIKit
 import XCTest
@@ -171,6 +172,9 @@ private final class CaptureScenePhase { var value = ScenePhase.active }
 
 @MainActor
 private final class SceneCaptureHost {
+    /// Kept past each test, because the root view's feedback retry may still run after the test ends.
+    private static var containers = [ModelContainer]()
+
     let app = AppModel()
     let phase = CaptureScenePhase()
     let model: AutoScanViewModel
@@ -181,6 +185,7 @@ private final class SceneCaptureHost {
         self.model = model
         app.selectTab(.station)
         let context = try makeScanCountContext()
+        Self.containers.append(context.container)
         let session = CameraSessionManager()
         let phase = phase
         let root = SceneCaptureRoot(app: app, phase: phase, session: session, model: model)

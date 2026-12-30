@@ -76,9 +76,13 @@ public struct RootTabView: View {
             appModel.modelContext = modelContext
             await appModel.retryRecognitionFeedback()
         }
+        .task { await appModel.updatePrices() }
         .onChange(of: scenePhase) { _, phase in
             updateCameraVisibility()
-            if phase == .active { Task { await appModel.retryRecognitionFeedback() } }
+            if phase == .active {
+                Task { await appModel.retryRecognitionFeedback() }
+                Task { await appModel.updatePrices() }
+            }
         }
         .environment(\.undoSelectedTab, appModel.selectedTab.rawValue)
     }

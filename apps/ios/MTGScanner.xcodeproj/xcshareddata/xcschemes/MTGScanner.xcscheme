@@ -28,8 +28,14 @@
       selectedLauncherIdentifier = "Xcode.DebuggerFoundation.Launcher.LLDB"
       shouldUseLaunchSchemeArgsEnv = "NO">
       <CommandLineArguments>
-         <CommandLineArgument argument="-UI_PREVIEW_ROUTE" isEnabled="YES"/>
-         <CommandLineArgument argument="pricing-filter" isEnabled="YES"/>
+         <CommandLineArgument
+            argument = "-UI_PREVIEW_ROUTE"
+            isEnabled = "YES">
+         </CommandLineArgument>
+         <CommandLineArgument
+            argument = "pricing-filter"
+            isEnabled = "YES">
+         </CommandLineArgument>
       </CommandLineArguments>
       <Testables>
          <TestableReference
@@ -42,10 +48,14 @@
                ReferencedContainer = "container:MTGScanner.xcodeproj">
             </BuildableReference>
          </TestableReference>
-         <TestableReference skipped="NO">
-            <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="F10000000000000000000005"
-               BuildableName="MTGScannerUITests.xctest" BlueprintName="MTGScannerUITests"
-               ReferencedContainer="container:MTGScanner.xcodeproj">
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "F10000000000000000000005"
+               BuildableName = "MTGScannerUITests.xctest"
+               BlueprintName = "MTGScannerUITests"
+               ReferencedContainer = "container:MTGScanner.xcodeproj">
             </BuildableReference>
          </TestableReference>
       </Testables>

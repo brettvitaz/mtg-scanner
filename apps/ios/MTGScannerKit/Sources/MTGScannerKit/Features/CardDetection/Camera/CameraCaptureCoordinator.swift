@@ -29,10 +29,10 @@ final class CameraCaptureCoordinator {
         controller?.focus(on: point)
     }
 
-    func captureFocusedPhoto(focusPoint: CGPoint?) async -> CameraCaptureResult {
+    func captureFocusedPhoto(focusPoint: CGPoint?, matchesPreview: Bool = false) async -> CameraCaptureResult {
         guard let controller else { return .failure(.unavailable) }
         return await withCheckedContinuation { continuation in
-            controller.captureFocusedPhoto(focusPoint: focusPoint) { result in
+            controller.captureFocusedPhoto(focusPoint: focusPoint, matchesPreview: matchesPreview) { result in
                 continuation.resume(returning: result)
             }
         }

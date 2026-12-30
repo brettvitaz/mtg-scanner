@@ -2,7 +2,7 @@ import Foundation
 
 /// Line formats accepted by Card Kingdom's builder.
 enum CardKingdomListFormat: String, CaseIterable, Identifiable {
-    /// "4 Plains [M20] 261 *F*". A card with no known set goes by name only.
+    /// "4 Plains [M20] 261 *F*". A card with no known set or an uncertain printing goes by name only.
     case exactPrinting
     /// "4 Ancient Den". Carries no printing or finish.
     case cardName
@@ -41,7 +41,8 @@ enum CardKingdomListFormat: String, CaseIterable, Identifiable {
 
 private extension CollectionItem {
     var knownSetCode: String? {
-        guard let set = setCode?.trimmingCharacters(in: .whitespaces), !set.isEmpty else { return nil }
+        guard !isPrintingUncertain, let set = setCode?.trimmingCharacters(in: .whitespaces),
+              !set.isEmpty else { return nil }
         return set.uppercased()
     }
 }

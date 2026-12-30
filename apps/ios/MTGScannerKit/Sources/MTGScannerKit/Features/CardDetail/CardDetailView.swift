@@ -110,15 +110,17 @@ struct CardDetailView: View {
             if !viewModel.displayCollectorNumber.isEmpty {
                 Text("#\(viewModel.displayCollectorNumber)").font(.subheadline).foregroundStyle(.secondary)
             }
-            LabeledContent("Finish", value: viewModel.editFoil ? "Foil" : "Non-foil")
+            LabeledContent("Finish", value: finishLabel)
                 .font(.subheadline)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Finish")
-                .accessibilityValue(viewModel.editFoil ? "Foil" : "Non-foil")
+                .accessibilityValue(finishLabel)
                 .accessibilityIdentifier("card-detail-finish")
         }
         .accessibilityElement(children: .contain)
     }
+
+    private var finishLabel: String { viewModel.editFoil ? "Foil" : "Non-foil" }
 
     private var editionRow: some View {
         HStack(spacing: 6) {
@@ -172,6 +174,7 @@ struct CardDetailView: View {
                 Text("Retail is CK’s selling price. Buylist is CK’s offer to buy your card.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                if let date = appModel.pricesUpdatedAt { PriceAgeLabel(date: date) }
             }
         }
     }

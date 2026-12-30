@@ -273,10 +273,11 @@ final class AutoScanViewModelTests: XCTestCase {
         vm.debugSaveRawCapturesToPhotoLibrary = true
 
         await vm.processAutoCapturedPayload(makeCameraPayload(rawBytes: originalBytes))
+        // Read before the next suspension, which may let the queued job finish.
+        XCTAssertEqual(queue.pendingCount, 1)
 
         let savedPayloads = await spy.savedPayloads
         XCTAssertEqual(savedPayloads, [originalBytes])
-        XCTAssertEqual(queue.pendingCount, 1)
     }
 
     func testGenericEnqueueDoesNotSaveImportedPhotoPayloads() async throws {

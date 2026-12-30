@@ -60,6 +60,9 @@ final class CardPresenceTracker: @unchecked Sendable {
     /// never assign directly, as those methods dispatch to the presenceQueue.
     private(set) var detectionZone: DetectionZone?
 
+    /// Camera zoom, which decides how large a card looks. Only touched on the presenceQueue.
+    private var zoomFactor: CGFloat = 1
+
     /// Whether to enable legacy single-threshold mode (for debugging).
     /// When true, ignores motion burst detection and uses simple threshold.
     var useLegacyDetection: Bool = false
@@ -111,16 +114,19 @@ final class CardPresenceTracker: @unchecked Sendable {
     private var pendingCapture: Bool = false
     private var sessionID = UUID()
     private let detectCards: (@Sendable (CVPixelBuffer) -> [CardBoundingBox])?
+    private let detectUprightCards: @Sendable (CVPixelBuffer) -> [CardBoundingBox]
 
     // MARK: - Init
 
     init(
         detectorProvider: @escaping () -> YOLOCardDetector? = { nil },
         burstConfiguration: MotionBurstConfiguration = .balanced,
-        detectCards: (@Sendable (CVPixelBuffer) -> [CardBoundingBox])? = nil
+        detectCards: (@Sendable (CVPixelBuffer) -> [CardBoundingBox])? = nil,
+        detectUprightCards: @escaping @Sendable (CVPixelBuffer) -> [CardBoundingBox] = { _ in [] }
     ) {
         self.detectorProvider = detectorProvider
         self.detectCards = detectCards
+        self.detectUprightCards = detectUprightCards
         self.burstConfiguration = burstConfiguration
         self.burstDetector = MotionBurstDetector(configuration: burstConfiguration)
         self.sceneReference = SceneMotionReference(
@@ -141,12 +147,17 @@ final class CardPresenceTracker: @unchecked Sendable {
     ///
     /// Runs on the presence queue (background) and returns the result asynchronously.
     /// Returns `nil` if no card is detected or the detector is unavailable.
-    func detectBestBox(in cgImage: CGImage) async -> CGRect? {
+    /// `requiresCardSize` ignores boxes too small to be a card in the station.
+    func detectBestBox(in cgImage: CGImage, requiresCardSize: Bool = false) async -> CGRect? {
         await withCheckedContinuation { continuation in
             presenceQueue.async { [weak self] in
                 guard let self else { continuation.resume(returning: nil); return }
-                let boxes = self.loadDetector()?.detect(in: cgImage) ?? []
-                let best = boxes.max(by: { $0.confidence < $1.confidence })?.rect
+                let detector = self.loadDetector()
+                let best = StationCardSearch.photoBox(
+                    zoom: self.zoomFactor, requiresCardSize: requiresCardSize,
+                    upright: { detector?.detect(in: cgImage) ?? [] },
+                    sideways: { detector?.detect(in: cgImage, orientation: .left) ?? [] }
+                )
                 continuation.resume(returning: best)
             }
         }
@@ -213,6 +224,10 @@ final class CardPresenceTracker: @unchecked Sendable {
             guard self.detectionZone != zone else { return }
             self.detectionZone = zone
         }
+    }
+
+    func setZoomFactor(_ factor: CGFloat) {
+        presenceQueue.async { [weak self] in self?.zoomFactor = factor }
     }
 
     private func applyMarkCaptured() {
@@ -341,21 +356,14 @@ final class CardPresenceTracker: @unchecked Sendable {
     }
 
     private func detectBestFilteredBox(in pixelBuffer: CVPixelBuffer) -> CGRect? {
-        let boxes = detectCards?(pixelBuffer) ?? loadDetector()?.detect(in: pixelBuffer) ?? []
+        let boxes = liveBoxes(in: pixelBuffer)
         #if DEBUG
-        print("\(logTimestamp()) [CardPresence] YOLO boxes: \(boxes.count)")
+        print("\(logTimestamp()) [CardPresence] Accepted boxes: \(boxes.count)")
         #endif
-        guard !boxes.isEmpty else {
+        guard let bestBox = boxes.max(by: { $0.confidence < $1.confidence })?.rect else {
             resetDetectionState()
             #if DEBUG
-            print("\(logTimestamp()) [CardPresence] No YOLO boxes, updated reference to prevent re-trigger")
-            #endif
-            return nil
-        }
-        guard let bestBox = filterBoxes(boxes) else {
-            resetDetectionState()
-            #if DEBUG
-            print("\(logTimestamp()) [CardPresence] All \(boxes.count) boxes filtered out by zone constraints")
+            print("\(logTimestamp()) [CardPresence] No accepted boxes, updated reference to prevent re-trigger")
             #endif
             return nil
         }
@@ -401,14 +409,22 @@ private extension CardPresenceTracker {
 
 // MARK: - Box Filtering
 private extension CardPresenceTracker {
-    func filterBoxes(_ boxes: [CardBoundingBox]) -> CGRect? {
-        let filtered = boxes.filter { box in
-            passesZoneFilter(box.rect)
+    func liveBoxes(in pixelBuffer: CVPixelBuffer) -> [CardBoundingBox] {
+        if let detectCards {
+            return StationCardSearch.liveBoxes(
+                zoom: zoomFactor, accepts: passesZoneFilter,
+                upright: { detectUprightCards(pixelBuffer) }, sideways: { detectCards(pixelBuffer) }
+            )
         }
-        return filtered.max(by: { $0.confidence < $1.confidence })?.rect
+        guard let detector = loadDetector() else { return [] }
+        return StationCardSearch.liveBoxes(
+            zoom: zoomFactor, accepts: passesZoneFilter,
+            upright: { detector.detect(in: pixelBuffer, orientation: .right) },
+            sideways: { detector.detect(in: pixelBuffer) }
+        )
     }
 
-   func passesZoneFilter(_ box: CGRect) -> Bool {
+    func passesZoneFilter(_ box: CGRect) -> Bool {
         let zone = detectionZone ?? .uncalibrated
         // YOLO returns boxes in top-left origin coordinates
         // Zone uses Vision coordinates (bottom-left origin)

@@ -22,6 +22,9 @@ public final class AppModel {
         didSet { persistOnDeviceCrop() }
     }
 #if DEBUG
+    var debugOfflineStationRecognition: Bool {
+        didSet { preferences.set(debugOfflineStationRecognition, forKey: debugOfflineStationRecognitionKey) }
+    }
     var debugSaveRawCapturesToPhotoLibrary: Bool {
         didSet { preferences.set(debugSaveRawCapturesToPhotoLibrary, forKey: debugSaveRawCapturesKey) }
     }
@@ -72,6 +75,7 @@ public final class AppModel {
     private let apiBaseURLStoreKey = "api_base_url"
     private let onDeviceCropStoreKey = "on_device_crop_enabled"
 #if DEBUG
+    private let debugOfflineStationRecognitionKey = "debug_offline_station_recognition"
     private let debugSaveRawCapturesKey = "debug_save_raw_captures_to_photo_library"
 #endif
     private let autoScanCaptureDelayKey = "auto_scan_capture_delay"
@@ -84,11 +88,23 @@ public final class AppModel {
 
     private let preferences: UserDefaults
 
-    public convenience init(preferences: UserDefaults = .standard) {
-        self.init(feedbackUploader: RecognitionFeedbackUploader(), preferences: preferences)
+    private let priceStore: CardKingdomPriceStore?
+    /// When Card Kingdom made the price list in use. Nil when prices come from the server.
+    private(set) var pricesUpdatedAt: Date?
+
+    /// Tests and previews leave `downloadsPrices` off, so they never reach Card Kingdom's site.
+    public convenience init(preferences: UserDefaults = .standard, downloadsPrices: Bool = false) {
+        self.init(
+            feedbackUploader: RecognitionFeedbackUploader(), preferences: preferences,
+            priceStore: downloadsPrices ? CardKingdomPriceStore() : nil
+        )
     }
 
-    init(feedbackUploader: RecognitionFeedbackUploader, preferences: UserDefaults = .standard) {
+    init(
+        feedbackUploader: RecognitionFeedbackUploader, preferences: UserDefaults = .standard,
+        priceStore: CardKingdomPriceStore? = nil
+    ) {
+        self.priceStore = priceStore
         self.feedbackUploader = feedbackUploader
         self.preferences = preferences
         self.showRecognitionNotifications =
@@ -96,6 +112,7 @@ public final class AppModel {
         self.apiBaseURL = preferences.string(forKey: apiBaseURLStoreKey) ?? AppConfig.defaultAPIBaseURL
         self.onDeviceCropEnabled = preferences.object(forKey: onDeviceCropStoreKey) as? Bool ?? true
 #if DEBUG
+        self.debugOfflineStationRecognition = preferences.bool(forKey: debugOfflineStationRecognitionKey)
         self.debugSaveRawCapturesToPhotoLibrary =
             preferences.object(forKey: debugSaveRawCapturesKey) as? Bool ?? false
 #endif
@@ -277,6 +294,8 @@ public final class AppModel {
             let correction = corrections[card.id]
             let item = CollectionItem(from: card, correction: correction)
             item.attachResultEvidence(from: card)
+            // A card corrected before saving is confirmed.
+            item.isPrintingUncertain = correction == nil && RecognizedCard.isLowConfidence(card.confidence)
             modelContext.insert(item)
         }
     }
@@ -327,7 +346,21 @@ extension AppModel {
 // MARK: - Prices
 
 extension AppModel {
+    /// Brings the local price list up to date when it is due.
+    func updatePrices() async {
+        guard let priceStore else { return }
+        pricesUpdatedAt = await priceStore.updatedAt
+        await priceStore.updateIfNeeded()
+        pricesUpdatedAt = await priceStore.updatedAt
+    }
+
+    /// With a local price list, only the exact printing counts, never another one of the same name.
+    /// A card that isn't listed gets an empty price, as from the server, so an old one is cleared.
     func fetchPrice(name: String, scryfallId: String?, isFoil: Bool) async throws -> CardPrice {
+        if let priceStore, await priceStore.hasPrices {
+            guard let scryfallId else { return .unlisted }
+            return try await priceStore.price(scryfallId: scryfallId, isFoil: isFoil) ?? .unlisted
+        }
         return try await apiClient.fetchPrice(
             name: name, scryfallId: scryfallId, isFoil: isFoil, baseURL: apiBaseURL
         )

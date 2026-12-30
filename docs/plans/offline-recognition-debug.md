@@ -1,0 +1,246 @@
+# Debug-only offline Station recognition
+
+## Current design (December 29, 2026)
+
+Brett asked on December 29, 2026 for local recognition on the phone that identifies
+the exact printing of all but the hardest cards. This section supersedes the earlier
+spike's "never new catalog data" limit and its name and footer rules. Brett approved
+installing the debug build on their iPhone for this test on December 29, 2026.
+
+1. CLIP image search over 105,526 English paper printings (106,985 reference images).
+   The earlier index lacked about 9,000 reference images.
+2. Vision reads the whole card, an enlarged title and an enlarged footer.
+3. `OfflineChooser` picks the name from fuzzy title matches and image similarity, then
+   scores every printing of that name on image similarity, set code, collector number,
+   copyright year and artist. Partial or misread text still counts.
+4. When the chosen printing has a List twin, `OfflineListMark` looks for the planeswalker
+   mark in the lower left corner. If the crop cuts that corner off, the result is unsure.
+5. A result is certain only when the evidence clearly separates one printing. Otherwise the
+   card is saved with `isPrintingUncertain`, which shows as 70% until someone edits the card.
+
+Comparing set symbols with aligned reference images was tried and left out. It decided
+1 of 600 cards and would have needed reference images on the phone.
+
+### Measured on a Mac, with saved Station scans
+
+Claude judged every disagreement with the saved API answers by eye, with the pick visible,
+so not blind. The rules were tuned on 1,200 other scans.
+
+| 600 scans not used for tuning | Exact printing right | Confident | Confident but wrong |
+| --- | --- | --- | --- |
+| Earlier rules and index | 504 | not reported | not reported |
+| Current app code | 587 | 553 | 0 |
+
+- Four scans were badly framed, one was a Pokémon card and one was an empty tray.
+- The List check was simplified after its first version had been scored on these 600 scans.
+  Its threshold came only from the 1,200, but this is no longer a fully unseen result.
+- The Swift code and the Python reference picked the same printing on all 1,800 scans.
+- Median time per card on the Mac was about 0.5 seconds, nearly all of it reading text.
+
+### Phone test
+
+Build Debug with `SWIFT_OPTIMIZATION_LEVEL=-O`, because unoptimized Swift would make the
+timing meaningless. With the toggle on, each Station scan is written to
+`Documents/OfflineRecognitionRuns` in the app's container as a JPEG and a JSON file with the
+pick, the evidence, the text and the seconds spent in each stage. Nothing is uploaded.
+
+Results of Brett's test on an iPhone Duo, December 29, 2026: 104 scans, each compared by eye
+with the reference image of its pick (pick visible, so not blind).
+
+| Group | Scans | Exact printing right |
+| --- | --- | --- |
+| English Magic cards, landed properly | 96 | 93 |
+| of those, 3rd, 4th and 5th Edition | 20 | 19 |
+| Cards in other languages (not in the index) | 4 | 0; the name was right on 3 |
+| Card lying over another one | 3 | 1 |
+| Novelty token that is not in the catalog | 1 | 0 |
+
+- 83 scans were confident and one of those was wrong: a Spanish Inferno with a black border,
+  shown as the English white-bordered 4th Edition card. The 3 English misses were all unsure.
+- Median time was 0.29 seconds per card, the slowest 0.37, and the first card 2.0.
+- The thermal state was "fair" from the first scan to the last, over 22 minutes. Battery use
+  was not measured.
+
+### Changes after the phone test
+
+- **Card lying over another one:** `OfflineLanding` drops the picture without a message,
+  because the station takes another one when the card is nudged. The run log still keeps it. A scan is skipped when a second card title shows below the first, or when
+  the title starts unusually far right on an unsure, poorly matching scan. On 1,904 saved scans
+  it skipped 8 of the 9 known cases and no properly landed card. It missed one card lying
+  sideways. The limits were set on these same scans.
+- **Finish:** from M15 on, a star beside the set code marks a foil. Vision read it as a star on
+  112 older scans and all 7 star cards from the phone test. By eye, 2 blurred stars passed for
+  dots, and one false star was body text, which the set code check drops. A confident printing
+  sold in only one finish also settles it. Otherwise the card is saved as non-foil: mostly
+  older cards, whose foils carry no printed mark, so an older foil is still saved wrongly.
+
+- **False captures:** live frames reach the card model a quarter turn from upright, which hid many
+  borderless and white-bordered cards and let the empty station pass. `StationCardSearch` now looks
+  at the upright picture first, then the sideways one, and ignores boxes that are too small: under
+  about 2.7% of the picture at 1x, rising to 6% at 1.5x and staying there. A fixed 6% missed most
+  drops at 1x, where a card covers about 5.5%. Sideways is tried whenever no upright box also has a
+  card's shape and position: a flat card's upright box can come out just too wide, which hid a card
+  in 56 of 151 sampled frames of one station recording and now hides none. Shrinking 77 saved scans to their 1x size changed
+  no recognized card or printing.
+  An automatic photo without a card is dropped. The shutter button keeps every photo. On 300
+  composites per frame style the card was found on 283 borderless (112 before), 298 white-bordered
+  (224) and 300 black-bordered; none of 15 empty-station photos triggered.
+- **Same card twice:** `OfflineSameScan` lines an automatic scan up with the last kept scan of the
+  same name and compares fine detail on the card (at least 0.95) and in the band around its edge
+  (at least 0.99). That band holds the outline and the cards underneath, so another copy differs.
+  The limits come from 2,410 saved back-to-back pairs. A few pairs that look like neatly stacked
+  copies reached 0.98, so the limit stays above them and some repeats are kept. On the 104
+  phone scans it dropped one of two known repeats and no real copy (11 pairs, at most 0.71).
+  A card nudged between two good pictures counts as a new card, unless the first one was tilted.
+- **Lost uncertain marks:** opening the store with a build that lacks `isPrintingUncertain` erases every
+  mark. Launching once with `--restore-uncertain-marks` sets them again from the run log.
+- **Card pushed into place:** `OfflineFrame` compares an automatic scan with the last kept one of the
+  same name. If the earlier picture is at least 15% larger, the card was tilted toward the camera, and
+  a second copy can't lie flat over it. If a skin-colored area of at least 2% is gone, a finger was in
+  the way. The queue then replaces the saved card without announcing it again, unless more than 10
+  seconds passed, another card landed in between, or the card was edited, filed or deleted. A sure
+  printing outlives an unsure replacement. On 2,414 saved back-to-back pairs this picked 13 tilted
+  cards and 2 with fingers, all confirmed by eye. Finger examples are few, so that limit needs more
+  station use. Vision's hand pose request missed real fingers and found hands in the art.
+  A tilted card that was read under another name still leaves an extra card.
+- **Not in the card data:** an unsure result with image similarity under 0.75 claims no printing.
+  With a readable title it is saved under that name for review. Without one, an automatic capture
+  is dropped. Known cases: a novelty token at 0.67, empty stations at 0.66 and below, and a real
+  French card at 0.79, which must stay above the limit.
+- **Camera angle:** the preview and Table photos follow the camera's own rotation coordinator,
+  because an unfolded phone's screen is not aligned with its camera. Station photos stay fixed to
+  the phone body. Simulators have no folding phone, so this still needs a check on the device.
+
+- **Saved like other cards:** `details.sqlite` in the bundle holds what the API would add (set name,
+  rarity, type, rules text, color identity, Card Kingdom links) for 108,367 printings; 6,304 of them
+  have no rules text. At launch, `OfflineCardDetails.completeSavedCards` fills in cards that earlier
+  builds saved as "Unknown", without touching quantity, finish, prices or edits. It marks the
+  uncertain ones from the run log. On a copy of a real library it completed all 104 such cards and
+  changed no other card.
+- **Pictures and prices without the API:** pictures come from Scryfall by card ID. Card Kingdom's
+  price list is checked daily on Wi-Fi and kept for offline use, with its age shown. A card missing
+  from the list loses its saved price, so an old price never sits under a newer date.
+
+Open: printings in other languages, and border color as evidence.
+
+### Verification
+
+With main merged (including the Station inactivity fix), on December 29, 2026:
+
+- 748 unit tests ran on iOS 18.6 and on 26.5: no failures, 3 skipped.
+- The app-hosted tests passed on both, including the engine with the staged index on a
+  synthetic image. The Settings toggle UI test passed on 26.5. Lint passed.
+- The signed device build succeeded. The Release app, checked before the merge, contains no
+  offline assets, engine symbols or toggle label.
+- An upgrade kept every saved card, first on a copy in a simulator and then on the phone.
+
+After the changes that followed the phone test: 759 unit tests ran on both versions with no
+failures and 3 skipped, the app-hosted tests passed on both, lint passed, and Debug device and
+Release builds succeeded. The Release app contains no offline assets, engine symbols or toggle
+label. Picks and confidence were unchanged on all 1,904 scans. This build was installed on the phone on December 29, 2026.
+
+After the capture, double-scan and camera changes: 785 unit tests ran on both versions with no
+failures and 3 skipped. The app-hosted tests passed on both; one price-field test timed out on
+18.6 while the Mac was under heavy load and passed when rerun. Lint, the Debug device build and
+the Release build succeeded, and Release still contains nothing offline. Picks, confidence and
+finish were unchanged on 4,877 saved scans; two more saved batches stopped on a Vision error.
+
+After the normal-card, picture and price changes: 801 unit tests ran on both versions with no
+failures and 3 skipped. The app-hosted tests passed on both, and lint, the Debug device build and
+the Release build succeeded. That build was not installed by itself.
+
+Combined with the Card Kingdom send list, 813 unit tests ran on both versions with no failures and
+3 skipped, and the app-hosted tests and the send page UI test passed. A card with an uncertain
+printing is sent by name only. This build was installed on the phone on December 30, 2026: every
+saved card was kept, and 105 earlier local results were completed.
+
+With the replacement of pushed cards, the low-confidence filter, the 1x fix and the final send page:
+847 unit tests ran on both versions with no failures and 3 skipped. The app-hosted tests, the send
+page and filter UI tests, lint, the Debug device build and the Release build passed, and Release still
+contains nothing offline. A build with everything except the last send page fixes was installed on the
+phone on December 30, 2026, and every saved card was unchanged.
+
+After the review fixes: 855 unit tests ran on both versions with no failures and 3 skipped, and the
+same app, interface, lint and build checks passed. On the station recordings a card replacing another
+was signalled 7 of 7 times (5 of 7 before), and no empty-station photo was newly kept.
+
+## Original spike record
+
+Brett approved a separate linked worktree and the proposed debug-only integration. This worktree starts at cached origin/main 0ad1b14 (fetch could not resolve GitHub). Do not copy dirty changes, alter capture/crop, install on a phone, or ship this behavior.
+
+- Default-off Diagnostics toggle: **Offline Station Recognition**. Table and imported photos keep the existing route. Capture-time mode is retained by the recognition job, including during retries.
+- Station capture keeps its existing JPEG crop; a failed crop in offline mode becomes an unresolved review item with the available image instead of being uploaded. Local errors similarly become unresolved results. Only the existing Results list receives picked identities and evidence. No foil or physical variant claim.
+- Use the audited frozen CoreML/reference bundle staged locally, never new catalog data, example captures or derived fixture data. Keep bulky resources ignored and omit them from Release.
+- Verification: isolated worktree build, toggle preference/default tests, actual queue dispatch and evidence persistence, engine controls, lint and Release build checks. Device accuracy, performance and battery testing are outside this spike.
+
+## Run locally
+
+In this worktree, the pinned assets have been staged. To reproduce from an
+unstaged checkout on the same Mac (requires the local audited research workspace
+and Xcode), run:
+
+```sh
+python3 scripts/stage-offline-recognition.py ~/Development/mtg-recognition-spike
+open apps/ios/MTGScanner.xcworkspace
+```
+
+The staging command refuses to overwrite an existing stage. It never downloads
+anything. The stage contains about 563 MB of model, vectors and metadata, a 38 MB
+card details database, plus the ignored arm64 device/simulator decoder XCFramework. No scan photos or
+derived query fixtures are packaged. Start a fresh Xcode build after staging,
+using Debug and an arm64 simulator or device build destination. A clean checkout
+can still build without staging; opting in there produces an unresolved result
+rather than contacting the server. No signing or device provisioning is
+configured by this spike.
+
+In Debug, use **Settings > Diagnostics > Offline Station Recognition**. This
+affects new Station captures only, including the Station shutter; Table and
+photo imports still use the normal API. Turning it off restores the normal
+path for new captures without changing jobs already queued. CoreML, vectors and
+metadata load lazily on first local recognition and stay cached for the queue's
+lifetime. Results retain the Station JPEG, or the source frame when cropping
+produced nothing. A local failure becomes an Unknown result, not an upload. The captured image
+remains visible in Results editing. Offline results cannot enqueue correction-feedback uploads,
+and the printings search still uses the API. Results look like any other card.
+
+## Boundaries
+
+Reference assets come from the audited integrated native run, not from the
+refreshed catalog. CPU-only FP32 CoreML and per-card retrieval remain
+experimental; strict per-card score parity did not pass in Mac research.
+Live OCR fallback uses a freshly generated title/footer crop, not cached
+fixture ROI PNG files. This path has not been evaluated for population accuracy,
+live-camera performance, sustained heat, battery use or device-specific
+behavior. No foil, promo, or List classifier is added.
+
+## Verified evidence
+
+- Baseline Debug simulator build and lint passed before app edits. A test build
+  against the unmodified implementation failed on the absent test interfaces.
+- Debug simulator builds passed both without and with staged assets. The staged
+  arm64 simulator bundle has the frozen artifacts; the unsigned arm64 iOS
+  device build also passed without deployment.
+- A staged Release simulator build passed. Its bundle has no offline resource
+  directory, offline toggle label, engine or decoder symbols.
+- Final staged focused app tests: 47 passed, including Station capture lifecycle,
+  unchanged remote queue routes, no offline image fallback/feedback and engine
+  controls. The Settings UI test passed for initial off, opt-in and relaunch
+  persistence; both attached screenshots were inspected.
+- Staged app-hosted smoke: one synthetic JPEG traversed the actual decoder,
+  CoreML, frozen retrieval, Vision and selection. No real card, camera, timing
+  or accuracy claim follows from this test.
+- SwiftLint: zero violations. Backend regression: 251 tests passed with one
+  warning using the existing local development dependency environment.
+- Local logs and result bundles are under the ignored `tmp/offline-*` paths.
+  Changes remain in this worktree for manual review; no pushes or installs.
+
+### Final review-label verification
+
+On reconnection, the final local-guess/finish-review marker patch passed all 47
+focused arm64 simulator tests (zero failures), staged simulator Debug and
+Release builds, and the unsigned generic iOS Debug build. Release bundle
+inspection confirmed that the offline assets, toggle label and evidence marker
+are absent. Final SwiftLint and diff checks passed. Evidence is recorded in
+`tmp/offline-review-final-*.log` and `tmp/offline-review-final-tests.xcresult`.
+The earlier Settings UI and synthetic end-to-end smoke were not repeated for
+this detail-label-only patch. No physical device installation or run.

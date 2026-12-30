@@ -199,7 +199,7 @@ final class AutoScanCaptureLifecycleTests: XCTestCase {
     func testRestartedAutomaticSignalCapturesOnceAfterDelay() async throws {
         let queue = makeQueue()
         let camera = SuspendedPhotoCapture()
-        let vm = makeViewModel(queue: queue, camera: camera)
+        let vm = makeViewModel(queue: queue, camera: camera, photoBox: box)
         vm.captureDelay = 0
         vm.start()
         vm.presenceTracker.onNewCardSignal?(box, vm.scanSessionID)
@@ -281,10 +281,12 @@ final class AutoScanCaptureLifecycleTests: XCTestCase {
         XCTAssertFalse(vm.isCalibrated)
     }
 
-    private func makeViewModel(queue: RecognitionQueue, camera: SuspendedPhotoCapture) -> AutoScanViewModel {
+    private func makeViewModel(
+        queue: RecognitionQueue, camera: SuspendedPhotoCapture, photoBox: CGRect? = nil
+    ) -> AutoScanViewModel {
         AutoScanViewModel(
             detectorProvider: { nil }, recognitionQueue: queue,
-            capturePhoto: { await camera.capture() }
+            capturePhoto: { await camera.capture() }, detectBox: { _ in photoBox }
         )
     }
 
@@ -320,6 +322,70 @@ final class AutoScanCaptureLifecycleTests: XCTestCase {
             try await Task.sleep(for: .milliseconds(10))
         }
         throw WaitTimeout(message: message)
+    }
+}
+
+// MARK: - Automatic photos without a card
+
+extension AutoScanCaptureLifecycleTests {
+    func testAutomaticPhotoWithoutACardIsDroppedAndScanningContinues() async throws {
+        let queue = makeQueue()
+        let vm = makeAutomaticViewModel(queue: queue, photoBox: nil)
+        vm.start()
+        let completions = vm.completionSequence
+        vm.presenceTracker.onNewCardSignal?(box, vm.scanSessionID)
+        try await waitUntil("Automatic capture did not start") { vm.captureState != .watching }
+        try await waitUntil("Capture did not complete") { vm.captureState == .watching && vm.canCaptureManually }
+        XCTAssertEqual(queue.pendingCount, 0)
+        XCTAssertEqual(vm.completionSequence, completions, "A dropped photo must not signal a finished scan")
+        XCTAssertNil(vm.captureFailure)
+        XCTAssertTrue(vm.isActive)
+        XCTAssertEqual(vm.statusMessage, "Watching for cards…")
+        vm.stop()
+    }
+
+    func testAutomaticPhotoShowingOnlyTheStationFloorHoleIsDropped() async throws {
+        let queue = makeQueue()
+        let vm = makeAutomaticViewModel(queue: queue, photoBox: CGRect(x: 0.45, y: 0.4, width: 0.15, height: 0.09))
+        vm.start()
+        vm.presenceTracker.onNewCardSignal?(box, vm.scanSessionID)
+        try await waitUntil("Automatic capture did not start") { vm.captureState != .watching }
+        try await waitUntil("Capture did not complete") { vm.captureState == .watching && vm.canCaptureManually }
+        XCTAssertEqual(queue.pendingCount, 0)
+        XCTAssertFalse(vm.isCalibrated)
+        vm.stop()
+    }
+
+    func testAutomaticPhotoOfACardThatLooksSmallAtDefaultZoomIsKept() async throws {
+        let queue = makeQueue()
+        let vm = makeAutomaticViewModel(queue: queue, photoBox: CGRect(x: 0.37, y: 0.46, width: 0.261, height: 0.207))
+        vm.start()
+        vm.presenceTracker.onNewCardSignal?(box, vm.scanSessionID)
+        try await waitUntil("Automatic capture did not start") { vm.captureState != .watching }
+        try await waitUntil("Capture did not complete") { vm.captureState == .watching && vm.canCaptureManually }
+        XCTAssertEqual(queue.pendingCount, 1)
+        vm.stop()
+    }
+
+    func testManualPhotoWithoutADetectedCardIsKeptWhileScanning() async throws {
+        let queue = makeQueue()
+        let vm = makeAutomaticViewModel(queue: queue, photoBox: nil)
+        vm.start()
+        vm.captureManually()
+        try await waitForCapture(vm)
+        XCTAssertEqual(queue.pendingCount, 1)
+        vm.stop()
+    }
+
+    private func makeAutomaticViewModel(queue: RecognitionQueue, photoBox: CGRect?) -> AutoScanViewModel {
+        let payload = makePayload()
+        let vm = AutoScanViewModel(
+            detectorProvider: { nil }, recognitionQueue: queue,
+            capturePhoto: { payload }, detectBox: { _ in photoBox },
+            cropImage: { image, _ in CardCropResult(crops: [image], detectedCount: 1) }
+        )
+        vm.captureDelay = 0.05
+        return vm
     }
 }
 
@@ -407,7 +473,7 @@ extension AutoScanCaptureLifecycleTests {
     func testNavigationPauseAllowsAutomaticCaptureTaskToFinish() async throws {
         let queue = makeQueue()
         let camera = SuspendedPhotoCapture()
-        let vm = makeViewModel(queue: queue, camera: camera)
+        let vm = makeViewModel(queue: queue, camera: camera, photoBox: box)
         vm.captureDelay = 0
         vm.start()
         vm.presenceTracker.onNewCardSignal?(box, vm.scanSessionID)

@@ -2,11 +2,13 @@ import SwiftUI
 
 struct CardListSummaryView: View {
     let pricing: CardListPricing
+    @Environment(AppModel.self) private var appModel: AppModel?
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 2) {
             totalRow("Retail", total: pricing.retail)
             totalRow("Buylist", total: pricing.buylist)
+            if let date = appModel?.pricesUpdatedAt { PriceAgeLabel(date: date) }
         }
     }
 
@@ -43,6 +45,17 @@ struct CardListSummaryView: View {
             .fixedSize(horizontal: false, vertical: true)
     }
 
+}
+
+/// Says how old the Card Kingdom prices are.
+struct PriceAgeLabel: View {
+    let date: Date
+
+    var body: some View {
+        Text("Prices from \(date.formatted(date: .abbreviated, time: .shortened))")
+            .font(.custom(GeistStyle.caption.family, size: 11, relativeTo: .caption))
+            .foregroundStyle(Color.dsTextSecondary)
+    }
 }
 
 struct CardListNoMatchesView: View {

@@ -37,11 +37,8 @@ struct ConfidenceTag: View {
     }
 
     private var color: Color {
-        switch value {
-        case 0.85...: return .green
-        case 0.6..<0.85: return .orange
-        default: return .red
-        }
+        guard RecognizedCard.isLowConfidence(value) else { return .green }
+        return value >= 0.6 ? .orange : .red
     }
 }
 

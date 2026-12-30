@@ -1,0 +1,161 @@
+import XCTest
+@testable import MTGScannerKit
+
+final class CardKingdomPriceStoreTests: XCTestCase {
+    private var directory = URL(fileURLWithPath: "/")
+    private let start = Date(timeIntervalSince1970: 1_798_621_200)
+    private let bolt = "e3285e6b-3e79-4d7c-bf96-d920f973b122"
+
+    override func setUp() {
+        directory = FileManager.default.temporaryDirectory.appending(path: "prices-\(UUID())")
+    }
+
+    override func tearDown() {
+        try? FileManager.default.removeItem(at: directory)
+    }
+
+    func testADownloadGivesBothFinishesTheirOwnPrices() async throws {
+        let store = makeStore(FakePriceSite())
+        await store.updateIfNeeded(now: start)
+        let plain = try await store.price(scryfallId: bolt.uppercased(), isFoil: false)
+        XCTAssertEqual(plain, CardPrice(
+            priceRetail: "1.50", qtyRetail: 8, priceBuy: "0.50", qtyBuying: 4,
+            url: "https://www.cardkingdom.com/mtg/magic-2010/lightning-bolt"))
+        let foil = try await store.price(scryfallId: bolt, isFoil: true)
+        XCTAssertEqual(foil?.priceRetail, "3.00")
+        let unknown = try await store.price(scryfallId: UUID().uuidString, isFoil: false)
+        XCTAssertNil(unknown)
+    }
+
+    func testTheAgeComesFromTheFileAndNotFromTheDownload() async {
+        let store = makeStore(FakePriceSite())
+        await store.updateIfNeeded(now: start)
+        let updated = await store.updatedAt
+        XCTAssertEqual(updated, Date(timeIntervalSince1970: 1_798_621_862))
+    }
+
+    func testDownloadsWaitForWiFiAndRunOnceADay() async {
+        let site = FakePriceSite()
+        let store = makeStore(site)
+        await store.updateIfNeeded(now: start)
+        await store.updateIfNeeded(now: start.addingTimeInterval(23 * 3600))
+        let requests = await site.requests
+        XCTAssertEqual(requests.count, 1)
+        XCTAssertEqual(requests.first?.allowsExpensiveNetworkAccess, false)
+        XCTAssertEqual(requests.first?.allowsConstrainedNetworkAccess, false)
+    }
+
+    func testAnUnchangedFileIsNotDownloadedAgain() async throws {
+        let site = FakePriceSite()
+        await makeStore(site).updateIfNeeded(now: start)
+        await site.answer(.unchanged)
+        let store = makeStore(site)
+        await store.updateIfNeeded(now: start.addingTimeInterval(25 * 3600))
+        await store.updateIfNeeded(now: start.addingTimeInterval(26 * 3600))
+        let requests = await site.requests
+        XCTAssertEqual(requests.count, 2, "An unchanged file counts as that day's check")
+        XCTAssertEqual(requests.last?.value(forHTTPHeaderField: "If-None-Match"), "\"one\"")
+        let price = try await store.price(scryfallId: bolt, isFoil: false)
+        XCTAssertEqual(price?.priceRetail, "1.50")
+    }
+
+    func testTheLastCopyStaysWhenAnUpdateFails() async throws {
+        let site = FakePriceSite()
+        await makeStore(site).updateIfNeeded(now: start)
+        for answer in [FakePriceSite.Answer.offline, .blocked, .garbage, .empty] {
+            await site.answer(answer)
+            let store = makeStore(site)
+            await store.updateIfNeeded(now: start.addingTimeInterval(48 * 3600))
+            let price = try await store.price(scryfallId: bolt, isFoil: false)
+            XCTAssertEqual(price?.priceRetail, "1.50", "\(answer)")
+        }
+    }
+
+    func testAFailedUpdateIsNotRepeatedRightAway() async {
+        let site = FakePriceSite()
+        await site.answer(.offline)
+        let store = makeStore(site)
+        await store.updateIfNeeded(now: start)
+        await store.updateIfNeeded(now: start.addingTimeInterval(60))
+        var count = await site.requests.count
+        XCTAssertEqual(count, 1)
+        await store.updateIfNeeded(now: start.addingTimeInterval(3600))
+        count = await site.requests.count
+        XCTAssertEqual(count, 2)
+    }
+
+    @MainActor
+    func testTheAppUsesTheLocalPricesAndNeverAnotherPrintingsPrice() async throws {
+        let store = makeStore(FakePriceSite())
+        let name = "prices-\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let model = AppModel(
+            feedbackUploader: RecognitionFeedbackUploader(), preferences: defaults, priceStore: store)
+        XCTAssertNil(model.pricesUpdatedAt)
+        await model.updatePrices()
+        XCTAssertNotNil(model.pricesUpdatedAt)
+        let price = try await model.fetchPrice(name: "Lightning Bolt", scryfallId: bolt, isFoil: true)
+        XCTAssertEqual(price.priceRetail, "3.00")
+        let unknownPrinting = try await model.fetchPrice(name: "Lightning Bolt", scryfallId: nil, isFoil: false)
+        XCTAssertEqual(unknownPrinting, .unlisted, "A card without a known printing has no price")
+
+        let item = CollectionItem(
+            title: "Gone", edition: "", scryfallId: UUID().uuidString, priceRetail: "9.00", priceBuy: "4.00",
+            qtyBuying: 2)
+        await model.refreshPrice(for: item)
+        XCTAssertNil(item.priceRetail, "An old price must not stay under the new list's date")
+        XCTAssertNil(item.priceBuy)
+        XCTAssertNil(item.qtyBuying)
+    }
+
+    private func makeStore(_ site: FakePriceSite) -> CardKingdomPriceStore {
+        CardKingdomPriceStore(directory: directory) { try await site.fetch($0) }
+    }
+}
+
+private actor FakePriceSite {
+    enum Answer { case file, unchanged, offline, blocked, garbage, empty }
+
+    private(set) var requests = [URLRequest]()
+    private var answer = Answer.file
+
+    func answer(_ answer: Answer) { self.answer = answer }
+
+    func fetch(_ request: URLRequest) throws -> (URL, URLResponse) {
+        requests.append(request)
+        switch answer {
+        case .file: return try respond(200, Self.catalog)
+        case .unchanged: return try respond(304, "")
+        case .offline: throw URLError(.notConnectedToInternet)
+        case .blocked: return try respond(403, "<html></html>")
+        case .garbage: return try respond(200, "<html></html>")
+        case .empty: return try respond(200, #"{"meta":{},"data":[]}"#)
+        }
+    }
+
+    private func respond(_ status: Int, _ body: String) throws -> (URL, URLResponse) {
+        let file = FileManager.default.temporaryDirectory.appending(path: "price-file-\(UUID())")
+        try Data(body.utf8).write(to: file)
+        let url = CardKingdomPriceStore.source
+        let headers = ["Etag": "\"one\"", "Last-Modified": "Wed, 30 Dec 2026 09:11:02 GMT"]
+        guard let response = HTTPURLResponse(
+            url: url, statusCode: status, httpVersion: nil, headerFields: headers
+        ) else { throw URLError(.badServerResponse) }
+        return (file, response)
+    }
+
+    /// The second Lightning Bolt shares its Scryfall ID with the first, as some variations do.
+    private static let catalog = """
+    {"meta":{"created_at":"2026-12-30 01:11:02","base_url":"https://www.cardkingdom.com/"},"data":[
+    {"id":1,"scryfall_id":"e3285e6b-3e79-4d7c-bf96-d920f973b122","url":"mtg/magic-2010/lightning-bolt",
+     "name":"Lightning Bolt","is_foil":"false","price_retail":"1.50","qty_retail":8,"price_buy":"0.50","qty_buying":4},
+    {"id":2,"scryfall_id":"e3285e6b-3e79-4d7c-bf96-d920f973b122","url":"mtg/magic-2010/lightning-bolt-b",
+     "name":"Lightning Bolt","is_foil":"false","price_retail":"9.00","qty_retail":1,"price_buy":"5.00","qty_buying":1},
+    {"id":3,"scryfall_id":"e3285e6b-3e79-4d7c-bf96-d920f973b122","url":"mtg/magic-2010/lightning-bolt-foil",
+     "name":"Lightning Bolt","is_foil":"true","price_retail":"3.00","qty_retail":0,"price_buy":"1.00","qty_buying":0},
+    {"id":4,"scryfall_id":null,"url":"mtg/art-card","name":"Art Card","is_foil":"false","price_retail":"0.35"},
+    {"id":"broken"}
+    ]}
+    """
+}

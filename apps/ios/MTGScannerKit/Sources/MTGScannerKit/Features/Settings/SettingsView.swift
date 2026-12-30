@@ -41,6 +41,14 @@ private struct SettingsForm: View {
     var body: some View {
         Form {
             apiSection
+            if let date = appModel.pricesUpdatedAt {
+                Section("Card Kingdom Prices") {
+                    PriceAgeLabel(date: date)
+                    Text("Saved on this phone. Checked about once a day on Wi-Fi.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
             recognitionSection
             autoScanSection
             motionBurstSection
@@ -105,6 +113,15 @@ private struct SettingsForm: View {
     @ViewBuilder
     private var diagnosticsSection: some View {
         Section("Diagnostics") {
+            Toggle("Offline Station Recognition", isOn: $appModel.debugOfflineStationRecognition)
+                .accessibilityIdentifier("debug-offline-station-recognition")
+            Text("Station images aren’t sent to the recognition API. "
+                 + "An uncertain printing shows a lower score in Results. "
+                 + "If local recognition is unavailable, the image is kept for manual correction. "
+                 + "Each scan and its result is also saved in this app’s files for accuracy checks.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+
             Toggle("Save Raw Captures to Photos", isOn: $appModel.debugSaveRawCapturesToPhotoLibrary)
 
             Text("Saves the original camera JPEG before crop or recognition for crop diagnosis.")

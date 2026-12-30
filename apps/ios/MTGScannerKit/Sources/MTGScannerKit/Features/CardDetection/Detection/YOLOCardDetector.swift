@@ -48,15 +48,20 @@ final class YOLOCardDetector {
     ///
     /// Returns boxes in normalized top-left-origin image coordinates after NMS.
     /// Returns an empty array if the model fails or finds no cards above the threshold.
-    func detect(in pixelBuffer: CVPixelBuffer) -> [CardBoundingBox] {
-        runDetection(handler: VNImageRequestHandler(cvPixelBuffer: pixelBuffer, options: [:]))
+    /// `orientation` turns the picture first; boxes are then in the turned picture's coordinates.
+    func detect(
+        in pixelBuffer: CVPixelBuffer, orientation: CGImagePropertyOrientation = .up
+    ) -> [CardBoundingBox] {
+        runDetection(handler: VNImageRequestHandler(
+            cvPixelBuffer: pixelBuffer, orientation: orientation, options: [:]
+        ))
     }
 
     /// Detect cards in a CGImage (e.g., from a captured still photo).
     ///
-    /// The image is passed in its natural orientation. Vision handles scaling internally.
-    func detect(in cgImage: CGImage) -> [CardBoundingBox] {
-        runDetection(handler: VNImageRequestHandler(cgImage: cgImage, options: [:]))
+    /// Vision handles scaling internally. `orientation` works as for pixel buffers.
+    func detect(in cgImage: CGImage, orientation: CGImagePropertyOrientation = .up) -> [CardBoundingBox] {
+        runDetection(handler: VNImageRequestHandler(cgImage: cgImage, orientation: orientation, options: [:]))
     }
 
     private func runDetection(handler: VNImageRequestHandler) -> [CardBoundingBox] {

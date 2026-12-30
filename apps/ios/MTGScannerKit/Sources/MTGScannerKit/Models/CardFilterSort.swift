@@ -105,6 +105,7 @@ final class CardFilterState {
     var selectedRarities: Set<RarityFilter> = []
     var foilOnly: Bool = false
     var ckBuyingOnly = false
+    var lowConfidenceOnly = false
     var selectedColors: Set<ColorFilter> = []
     var selectedCardTypes: Set<String> = []
     var priceRetailMin: Double?
@@ -117,7 +118,7 @@ final class CardFilterState {
         !searchText.isEmpty
             || !selectedSets.isEmpty
             || !selectedRarities.isEmpty
-            || foilOnly || ckBuyingOnly
+            || foilOnly || ckBuyingOnly || lowConfidenceOnly
             || !selectedColors.isEmpty
             || !selectedCardTypes.isEmpty
             || priceRetailMin != nil || priceRetailMax != nil
@@ -134,6 +135,7 @@ final class CardFilterState {
         selectedRarities = []
         foilOnly = false
         ckBuyingOnly = false
+        lowConfidenceOnly = false
         selectedColors = []
         selectedCardTypes = []
         priceRetailMin = nil
@@ -163,6 +165,9 @@ final class CardFilterState {
 
         if foilOnly { result = result.filter(\.foil) }
         if ckBuyingOnly { result = result.filter { ($0.qtyBuying ?? 0) > 0 } }
+        if lowConfidenceOnly {
+            result = result.filter { RecognizedCard.isLowConfidence($0.matchConfidence) }
+        }
 
         result = applyColorFilter(result)
 

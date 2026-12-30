@@ -23,6 +23,13 @@ struct RecognitionResult: Codable {
 }
 
 struct RecognizedCard: Codable, Identifiable, Sendable {
+    /// Shown for every card marked uncertain. Local results that did not settle the printing were right
+    /// about this often on 600 saved scans.
+    static let uncertainConfidence = 0.7
+
+    /// The cutoff shared by the confidence tag's green color and the low-confidence filter.
+    static func isLowConfidence(_ confidence: Double) -> Bool { confidence < 0.85 }
+
     let id: UUID
     let title: String?
     let edition: String?
@@ -300,6 +307,8 @@ struct CardSearchResponse: Codable {
 
 /// Card Kingdom price data from the price endpoint.
 struct CardPrice: Codable, Equatable {
+    static let unlisted = CardPrice(priceRetail: nil, qtyRetail: nil, priceBuy: nil, qtyBuying: nil, url: nil)
+
     let priceRetail: String?
     let qtyRetail: Int?
     let priceBuy: String?

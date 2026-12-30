@@ -88,7 +88,8 @@ final class StationSceneLifecycleTests: XCTestCase {
             await gate.finish()
             try await waitForScanCount { queue.pendingCount == 1 }
             XCTAssertFalse(model.canCaptureManually)
-            XCTAssertEqual(model.stationStatus, .paused)
+            // The card is queued just before its capture is released, so Paused can follow a moment later.
+            try await waitForScanCount { model.stationStatus == .paused }
             host.phase.value = .active
             try await waitForScanCount { queue.pendingCount == 1 && model.canCaptureManually }
             XCTAssertNil(model.captureFailure)

@@ -151,7 +151,10 @@ final class LibraryDeletionTests: XCTestCase {
         let view = try XCTUnwrap(window.rootViewController?.view)
         view.setNeedsLayout()
         view.layoutIfNeeded()
-        let image = UIGraphicsImageRenderer(bounds: view.bounds).image { context in
+        // At iPad's 2x scale, the simulator's Vision reads a correctly drawn "Delta" as "Deltar".
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 3
+        let image = UIGraphicsImageRenderer(bounds: view.bounds, format: format).image { context in
             view.layer.render(in: context.cgContext)
         }
         let attachment = XCTAttachment(image: image)

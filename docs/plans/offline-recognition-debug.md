@@ -4,8 +4,8 @@
 
 Brett asked on December 29, 2026 for local recognition on the phone that identifies
 the exact printing of all but the hardest cards. This section supersedes the earlier
-spike's "never new catalog data" limit and its name and footer rules. It does not
-supersede "do not install on a phone": that still needs Brett's approval.
+spike's "never new catalog data" limit and its name and footer rules. Brett approved
+installing the debug build on their iPhone for this test on December 29, 2026.
 
 1. CLIP image search over 105,526 English paper printings (106,985 reference images).
    The earlier index lacked about 9,000 reference images.
@@ -49,11 +49,14 @@ pick, the evidence, the text and the seconds spent in each stage. Nothing is upl
 
 ### Verification
 
-Lint passed, as did unsigned Debug and Release device builds and compilation of every test
-target. The 22 offline engine and chooser tests passed on the Mac. The simulator tests,
-including the queue, Settings and staged-bundle tests, have not been run on this version:
-Xcode 27.3's first-launch setup is pending. The Release app contains no offline assets,
-engine symbols or toggle label.
+With main merged (including the Station inactivity fix), on December 29, 2026:
+
+- 748 unit tests ran on iOS 18.6 and on 26.5: no failures, 3 skipped.
+- The app-hosted tests passed on both, including the engine with the staged index on a
+  synthetic image. The Settings toggle UI test passed on 26.5. Lint passed.
+- The signed device build succeeded. The Release app, checked before the merge, contains no
+  offline assets, engine symbols or toggle label.
+- An upgrade kept every saved card, first on a copy in a simulator and then on the phone.
 
 ## Original spike record
 

@@ -6,26 +6,37 @@
     let name: String
     let set: String
     let collectorNumber: String
+    let artist: String
+    let year: Int
+    /// A promo card or a card from a promo set.
+    let promo: Bool
+    /// Oversized, memorabilia, token-like and other printings that are rarely scanned.
+    let odd: Bool
 
     enum CodingKeys: String, CodingKey {
-      case id, name, set
+      case id, name, set, artist, year, promo, odd
       case collectorNumber = "collector_number"
     }
 
-    func matches(name other: String) -> Bool {
-      name == other || name.components(separatedBy: " // ").contains(other)
+    /// The full name plus the name of each face.
+    var aliases: [String] {
+      let faces = name.components(separatedBy: " // ")
+      return faces.count > 1 ? [name] + faces : [name]
     }
 
-    func recognizedCard() -> RecognizedCard {
+    func recognizedCard(confident: Bool) -> RecognizedCard {
       RecognizedCard(
         title: name, collectorNumber: collectorNumber,
-        notes: "Offline best guess. Review printing and finish.",
+        notes: confident
+          ? "Local match. Review the finish."
+          : "Local best guess. Check the printing and finish.",
         setCode: set, scryfallId: id
       )
     }
   }
 
-  struct OfflineTextLine: Sendable {
+  /// One recognized line. Coordinates are fractions of the card image with a bottom-left origin.
+  struct OfflineTextLine: Codable, Sendable {
     let text: String
     let confidence: Double
     let x: Double
@@ -34,20 +45,11 @@
     let height: Double
   }
 
-  struct OfflineMetadata: Decodable {
-    let promo: Bool?
-    let set: String?
-    let setType: String?
-    let games: [String]?
-
-    enum CodingKeys: String, CodingKey {
-      case promo, set, games
-      case setType = "set_type"
-    }
-
-    var risky: Bool {
-      promo == true || setType == "promo" || set == "plst" || !(games ?? []).contains("paper")
-    }
+  /// Text from the whole image and from enlarged title and footer regions.
+  struct OfflineText: Codable, Sendable {
+    var full: [OfflineTextLine] = []
+    var title: [OfflineTextLine] = []
+    var footer: [OfflineTextLine] = []
   }
 
   enum OfflineError: LocalizedError {

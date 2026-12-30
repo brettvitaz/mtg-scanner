@@ -1,0 +1,217 @@
+#if DEBUG
+  import Foundation
+
+  struct OfflineChoice: Sendable {
+    let row: OfflineCatalogRow
+    /// True only when the text or the image clearly separates this printing from every other one.
+    let confident: Bool
+    let nameScore: Double
+    let printingMargin: Double
+    let listMark: Double?
+  }
+
+  /// Picks the name, then the printing, by adding up partial evidence from the image and the text.
+  /// The weights were set on 1,200 scans and checked on 600 others; see the plan document.
+  final class OfflineChooser {
+    private struct PrintedCode: Hashable {
+      let set: String
+      let number: String
+    }
+
+    private struct Ranked {
+      let row: OfflineCatalogRow
+      let score: Double
+    }
+
+    private struct ListDecision {
+      let ranked: [Ranked]
+      var mark: Double?
+      /// False when a List twin exists but the crop hides the corner that tells them apart.
+      var settled = true
+    }
+
+    /// Image similarity relative to the best image match, on the same scale as the other evidence.
+    private static let imageWeight = 12.0
+    private static let oddPenalty = 4.0
+    private static let clearMargin = 1.5
+
+    let validSets: Set<String>
+    let normalizer: OfflineNormalizer
+    private let titles: OfflineTitleIndex
+    private let rowsByName: [String: [OfflineCatalogRow]]
+    private let rowsByCode: [PrintedCode: [OfflineCatalogRow]]
+
+    init(catalog: [OfflineCatalogRow], normalizer: OfflineNormalizer) {
+      self.normalizer = normalizer
+      validSets = Set(catalog.map(\.set))
+      var byName = [String: [OfflineCatalogRow]]()
+      var byCode = [PrintedCode: [OfflineCatalogRow]]()
+      var aliases = [String: [String]]()
+      for row in catalog {
+        aliases[row.name] = row.aliases
+        for alias in Set(row.aliases) { byName[alias, default: []].append(row) }
+        byCode[Self.printedCode(row, normalizer), default: []].append(row)
+      }
+      rowsByName = byName
+      rowsByCode = byCode
+      titles = OfflineTitleIndex(names: aliases, normalizer: normalizer)
+    }
+
+    /// `listMark` is read only when the best printing has a List twin.
+    func choose(
+      search: OfflineSearchResult, text: OfflineText, listMark: () throws -> Double?
+    ) throws -> OfflineChoice {
+      guard let best = search.top.first, let bestScore = search.scores[best.id] else {
+        throw OfflineError.noCandidates
+      }
+      let image = { (row: OfflineCatalogRow) in
+        Self.imageWeight * Double((search.scores[row.id] ?? -9) - bestScore)
+      }
+      let footer = OfflineFooter(text.full + text.footer, validSets: validSets, normalizer: normalizer)
+      let titleScores = titleScores(text, top: search.top)
+      guard let name = bestName(titleScores, top: search.top, footer: footer, image: image) else {
+        throw OfflineError.noCandidates
+      }
+      let ranked = rank(rowsByName[name] ?? [], footer: footer, image: image)
+      let list = try applyListMark(ranked, showsCorner: footer.showsCorner, listMark: listMark)
+      guard let first = list.ranked.first else { throw OfflineError.noCandidates }
+      let margin = list.ranked.count > 1 ? first.score - list.ranked[1].score : 9
+      let nameScore = titleScores[name] ?? 0
+      let identified = matchesCode(first.row, footer) || nameScore >= 0.85
+      return OfflineChoice(
+        row: first.row, confident: list.settled && margin >= Self.clearMargin && identified,
+        nameScore: nameScore, printingMargin: margin, listMark: list.mark
+      )
+    }
+
+    // MARK: - Name
+
+    private func titleScores(_ text: OfflineText, top: [OfflineCatalogRow]) -> [String: Double] {
+      let lines = text.full.filter { $0.y >= 0.72 } + text.title.filter { $0.y >= 0 }
+      var scores = [String: Double]()
+      for line in lines where line.width >= 0.08 {
+        scores.merge(titles.matches(line.text), uniquingKeysWith: max)
+      }
+      // A name found elsewhere on the card still counts for an image match: split and turned cards.
+      let everyLine = Set(text.full.map { normalizer.normalize($0.text) }.filter { $0.unicodeScalars.count >= 4 })
+      for row in top where row.aliases.contains(where: { everyLine.contains(normalizer.normalize($0)) }) {
+        scores[row.name] = max(scores[row.name] ?? 0, 0.9)
+      }
+      return scores
+    }
+
+    private func bestName(
+      _ titleScores: [String: Double], top: [OfflineCatalogRow], footer: OfflineFooter,
+      image: (OfflineCatalogRow) -> Double
+    ) -> String? {
+      var scores = [String: Double]()
+      for name in Set(titleScores.keys).union(top.map(\.name)) {
+        let rows = rowsByName[name] ?? []
+        var score = 3 * (titleScores[name] ?? 0) + (rows.map(image).max() ?? -9 * Self.imageWeight)
+        if rows.allSatisfy(\.odd) { score -= Self.oddPenalty }
+        scores[name] = score
+      }
+      // A set code and number identify a card even when the title is unreadable.
+      for (name, rows) in Dictionary(grouping: identifiedRows(footer), by: \.name) {
+        scores[name] = 2.5 + (scores[name] ?? rows.map(image).max() ?? 0)
+      }
+      return scores.max { ($0.value, $0.key) < ($1.value, $1.key) }?.key
+    }
+
+    private func identifiedRows(_ footer: OfflineFooter) -> [OfflineCatalogRow] {
+      footer.sets.flatMap { set in
+        footer.numbers.flatMap { rowsByCode[PrintedCode(set: set, number: $0)] ?? [] }
+      }
+    }
+
+    // MARK: - Printing
+
+    private func rank(
+      _ rows: [OfflineCatalogRow], footer: OfflineFooter, image: (OfflineCatalogRow) -> Double
+    ) -> [Ranked] {
+      var artists = [String: Bool]()
+      return Self.sorted(rows.map { row in
+        let credited = artists[row.artist] ?? isCredited(row.artist, in: footer)
+        artists[row.artist] = credited
+        let score = image(row) + codeEvidence(row, footer) + yearEvidence(row, footer)
+          + (credited ? 1.5 : 0) - rarePrintingPenalty(row)
+        return Ranked(row: row, score: score)
+      })
+    }
+
+    private static func sorted(_ rows: [Ranked]) -> [Ranked] {
+      rows.sorted { $0.score == $1.score ? $0.row.id < $1.row.id : $0.score > $1.score }
+    }
+
+    private func isCredited(_ artist: String, in footer: OfflineFooter) -> Bool {
+      let name = normalizer.normalize(artist)
+      return !name.isEmpty && footer.text.contains(name)
+    }
+
+    private func codeEvidence(_ row: OfflineCatalogRow, _ footer: OfflineFooter) -> Double {
+      let code = Self.printedCode(row, normalizer)
+      var score = 0.0
+      if footer.sets.contains(code.set) { score += 3 }
+      if !footer.numbers.isEmpty { score += Self.reads(code.number, in: footer) ? 3 : -1 }
+      return score
+    }
+
+    private func yearEvidence(_ row: OfflineCatalogRow, _ footer: OfflineFooter) -> Double {
+      guard let distance = footer.years.map({ abs($0 - row.year) }).min() else { return 0 }
+      // Cards often carry the year before their release.
+      return distance == 0 ? 2 : (distance == 1 ? 0 : -2)
+    }
+
+    private func rarePrintingPenalty(_ row: OfflineCatalogRow) -> Double {
+      let number = Self.printedCode(row, normalizer).number
+      var penalty = 0.0
+      if row.promo || !number.allSatisfy(\.isNumber) { penalty += 0.6 }
+      if row.set == "plst" { penalty += 0.3 }
+      if row.odd { penalty += Self.oddPenalty }
+      return penalty
+    }
+
+    private func matchesCode(_ row: OfflineCatalogRow, _ footer: OfflineFooter) -> Bool {
+      let code = Self.printedCode(row, normalizer)
+      return footer.sets.contains(code.set) && Self.reads(code.number, in: footer)
+    }
+
+    private static func reads(_ number: String, in footer: OfflineFooter) -> Bool {
+      let digits = number.filter { $0.isASCII && $0.isNumber }
+      return footer.numbers.contains(number) || footer.numbers.contains(digits)
+    }
+
+    // MARK: - List reprints
+
+    /// A List reprint copies the original's set code and number, so only its corner mark differs.
+    private func applyListMark(
+      _ ranked: [Ranked], showsCorner: Bool, listMark: () throws -> Double?
+    ) throws -> ListDecision {
+      guard let best = ranked.first else { return ListDecision(ranked: ranked) }
+      let code = Self.printedCode(best.row, normalizer)
+      let twins = Set(ranked.filter {
+        $0.row.set == "plst"
+          && (Self.printedCode($0.row, normalizer) == code || best.score - $0.score < Self.clearMargin)
+      }.map(\.row.id))
+      guard !twins.isEmpty else { return ListDecision(ranked: ranked) }
+      let mark = try listMark()
+      let seen = (mark ?? 0) >= OfflineListMark.threshold
+      guard seen || showsCorner else { return ListDecision(ranked: ranked, mark: mark, settled: false) }
+      let adjusted = ranked.map {
+        twins.contains($0.row.id) ? Ranked(row: $0.row, score: $0.score + (seen ? 8 : -3)) : $0
+      }
+      return ListDecision(ranked: Self.sorted(adjusted), mark: mark)
+    }
+
+    /// The set and number as printed. List rows store the original as "SET-number".
+    private static func printedCode(_ row: OfflineCatalogRow, _ normalizer: OfflineNormalizer) -> PrintedCode {
+      var set = normalizer.fold(row.set)
+      var number = row.collectorNumber
+      if set == "plst", let separator = number.lastIndex(of: "-") {
+        set = normalizer.fold(String(number[..<separator]))
+        number = String(number[number.index(after: separator)...])
+      }
+      return PrintedCode(set: set, number: OfflineFooter.withoutLeadingZeros(normalizer.fold(number)))
+    }
+  }
+#endif

@@ -18,7 +18,7 @@ final class OfflineRecognitionBundleTests: XCTestCase {
             context.fill(CGRect(x: 20, y: 40, width: 240, height: 260))
         }
         let data = try XCTUnwrap(image.jpegData(compressionQuality: 0.97))
-        let result = try await DebugOfflineEngine().recognize(data)
+        let result = try await DebugOfflineEngine(log: nil).recognize(data)
         XCTAssertNotNil(result.title)
         XCTAssertNil(result.foil)
         XCTAssertNil(result.imageUrl)

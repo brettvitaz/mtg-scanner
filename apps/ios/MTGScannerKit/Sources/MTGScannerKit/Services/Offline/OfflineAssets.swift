@@ -2,42 +2,29 @@
   import CryptoKit
   import Foundation
 
-  struct OfflineIndexConfiguration: Decodable {
-    let n: Int
-    let d: Int
-    let f: Int
-    let parentIDs: [String]
-    let faceParentIndices: [Int]
-    let ids: [String]
-    let topK: Int
+  /// Which printing each row of the vector matrix belongs to, as positions in the catalog.
+  struct OfflineIndex: Decodable {
+    let dimensions: Int
+    let vectorOwners: [Int]
 
     enum CodingKeys: String, CodingKey {
-      case n, d, f, ids
-      case parentIDs = "parent_ids"
-      case faceParentIndices = "face_parent_indices"
-      case topK = "top_k"
+      case dimensions
+      case vectorOwners = "vector_owners"
     }
   }
 
   final class OfflineAssets {
     let root: URL
     let catalog: [OfflineCatalogRow]
-    let byID: [String: OfflineCatalogRow]
-    let metadata: [String: OfflineMetadata]
-    let configuration: OfflineIndexConfiguration
-    let base: Data
-    let faces: Data
+    let index: OfflineIndex
+    let vectors: Data
 
     init(root: URL) throws {
       self.root = root
       try Self.verifyManifest(root)
       catalog = try Self.load([OfflineCatalogRow].self, "catalog.json", root)
-      guard Set(catalog.map(\.id)).count == catalog.count else { throw OfflineError.invalidAssets }
-      byID = Dictionary(uniqueKeysWithValues: catalog.map { ($0.id, $0) })
-      metadata = try Self.load([String: OfflineMetadata].self, "metadata.json", root)
-      configuration = try Self.load(OfflineIndexConfiguration.self, "config.json", root)
-      base = try Data(contentsOf: root.appendingPathComponent("base.f32"), options: .alwaysMapped)
-      faces = try Data(contentsOf: root.appendingPathComponent("faces.f32"), options: .alwaysMapped)
+      index = try Self.load(OfflineIndex.self, "index.json", root)
+      vectors = try Data(contentsOf: root.appendingPathComponent("vectors.f32"), options: .alwaysMapped)
       try validateIndex()
     }
 
@@ -46,22 +33,10 @@
     }
 
     private func validateIndex() throws {
-      let config = configuration
-      guard config.n == 107_122, config.d == 512, config.f == 110, config.topK == 20,
-        config.parentIDs.count == 55, config.ids.count == 107_177,
-        Set(config.ids).count == config.ids.count,
-        Array(config.ids.suffix(55)) == config.parentIDs,
-        config.faceParentIndices.count == config.f,
-        config.faceParentIndices.allSatisfy({ config.parentIDs.indices.contains($0) }),
-        Set(config.faceParentIndices).count == config.parentIDs.count,
-        config.ids.allSatisfy({ byID[$0] != nil }),
-        base.count == config.n * config.d * 4, faces.count == config.f * config.d * 4
+      guard index.dimensions == 512, Set(catalog.map(\.id)).count == catalog.count,
+        Set(index.vectorOwners) == Set(catalog.indices),
+        vectors.count == index.vectorOwners.count * index.dimensions * MemoryLayout<Float>.size
       else { throw OfflineError.invalidAssets }
-      for data in [base, faces] {
-        guard data.withUnsafeBytes({ $0.bindMemory(to: Float.self).allSatisfy(\.isFinite) }) else {
-          throw OfflineError.invalidAssets
-        }
-      }
     }
 
     private static func verifyManifest(_ root: URL) throws {
@@ -71,7 +46,7 @@
       }
       let entries = try JSONDecoder().decode([String: String].self, from: Data(contentsOf: url))
       let required = Set([
-        "catalog.json", "metadata.json", "unicode.json", "config.json", "base.f32", "faces.f32"
+        "catalog.json", "index.json", "vectors.f32", "unicode.json", "list-mark.json"
       ])
       guard required.isSubset(of: Set(entries.keys)),
         entries.keys.contains(where: { $0.hasPrefix("clip-image-fp32.mlmodelc/") })
@@ -101,6 +76,5 @@
       }
       guard actual == Set(entries.keys) else { throw OfflineError.invalidAssets }
     }
-
   }
 #endif

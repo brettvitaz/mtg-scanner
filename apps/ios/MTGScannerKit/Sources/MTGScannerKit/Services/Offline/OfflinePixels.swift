@@ -92,31 +92,47 @@
       }
     }
 
-    func crop(_ rectangle: [Double]) throws -> (OfflinePixels, [Double]) {
+    /// Left, top, right and bottom pixel positions for the same edges given as fractions.
+    private func pixelEdges(_ rectangle: [Double]) throws -> [Int] {
       guard rectangle.count == 4, rectangle.allSatisfy({ $0.isFinite && (0...1).contains($0) }),
         rectangle[0] < rectangle[2], rectangle[1] < rectangle[3], width > 0, height > 0
       else { throw OfflineError.invalidImage }
-      let box = rectangle.enumerated().map { index, value in
+      let edges = rectangle.enumerated().map { index, value in
         Int((value * Double(index.isMultiple(of: 2) ? width : height)).rounded(.toNearestOrEven))
       }
-      let cropWidth = box[2] - box[0]
-      let cropHeight = box[3] - box[1]
-      guard cropWidth > 0, cropHeight > 0 else { throw OfflineError.invalidImage }
-      guard cropWidth * cropHeight * 9 <= 4_000_000 else { throw OfflineError.roiTooLarge }
+      guard edges[2] > edges[0], edges[3] > edges[1] else { throw OfflineError.invalidImage }
+      return edges
+    }
+
+    private func copy(_ edges: [Int]) -> OfflinePixels {
+      let copyWidth = edges[2] - edges[0]
+      let copyHeight = edges[3] - edges[1]
       var output = [UInt8]()
-      output.reserveCapacity(cropWidth * cropHeight * 4)
-      for y in box[1]..<box[3] {
-        output += rgba[((y * width + box[0]) * 4)..<((y * width + box[2]) * 4)]
+      output.reserveCapacity(copyWidth * copyHeight * 4)
+      for y in edges[1]..<edges[3] {
+        output += rgba[((y * width + edges[0]) * 4)..<((y * width + edges[2]) * 4)]
       }
-      let pixels = OfflinePixels(rgba: output, width: cropWidth, height: cropHeight)
-      let rgb = OfflineResize.resize(pixels, width: cropWidth * 3, height: cropHeight * 3)
+      return OfflinePixels(rgba: output, width: copyWidth, height: copyHeight)
+    }
+
+    func region(_ rectangle: [Double]) throws -> OfflinePixels {
+      copy(try pixelEdges(rectangle))
+    }
+
+    /// A region enlarged three times for text recognition, with its exact edges as fractions.
+    func crop(_ rectangle: [Double]) throws -> (OfflinePixels, [Double]) {
+      let edges = try pixelEdges(rectangle)
+      let outputWidth = (edges[2] - edges[0]) * 3
+      let outputHeight = (edges[3] - edges[1]) * 3
+      guard outputWidth * outputHeight <= 4_000_000 else { throw OfflineError.roiTooLarge }
+      let rgb = OfflineResize.resize(copy(edges), width: outputWidth, height: outputHeight)
       let rgba = stride(from: 0, to: rgb.count, by: 3).flatMap { index -> [UInt8] in
         [rgb[index], rgb[index + 1], rgb[index + 2], 255]
       }
-      let actual = box.enumerated().map {
+      let actual = edges.enumerated().map {
         Double($0.element) / Double($0.offset.isMultiple(of: 2) ? width : height)
       }
-      return (OfflinePixels(rgba: rgba, width: cropWidth * 3, height: cropHeight * 3), actual)
+      return (OfflinePixels(rgba: rgba, width: outputWidth, height: outputHeight), actual)
     }
 
     func image() throws -> CGImage {

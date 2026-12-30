@@ -4,30 +4,18 @@
   @testable import MTGScannerKit
 
   final class DebugOfflineEngineTests: XCTestCase {
-    func testFooterAcceptsSpacedSetAndPromoRarity() {
-      let lines = [
-        OfflineTextLine(text: "D O M EN", confidence: 1, x: 0.1, y: 0.02, width: 0.3, height: 0.03),
-        OfflineTextLine(text: "280 P", confidence: 1, x: 0.1, y: 0.06, width: 0.2, height: 0.03)
-      ]
-      XCTAssertEqual(OfflineFooter.parse(lines, validSets: ["dom"]), ["dom", "280"])
-    }
-
-    func testFooterRejectsConflictingCollectorNumbers() {
-      let lines = ["DOM EN", "280 P", "281 R"].map {
-        OfflineTextLine(text: $0, confidence: 1, x: 0.1, y: 0.02, width: 0.3, height: 0.03)
-      }
-      XCTAssertNil(OfflineFooter.parse(lines, validSets: ["dom"]))
-    }
-
-    func testResultNeverConfirmsFinishOrUsesSimilarityAsConfidence() {
-      let row = OfflineCatalogRow(id: "example", name: "Card", set: "abc", collectorNumber: "7")
-      let result = row.recognizedCard()
+    func testResultNeverClaimsFinishOrCalibratedConfidence() {
+      let row = OfflineCatalogRow(
+        id: "example", name: "Card", set: "abc", collectorNumber: "7", artist: "", year: 2020,
+        promo: false, odd: false)
+      let result = row.recognizedCard(confident: true)
       XCTAssertEqual(result.title, "Card")
       XCTAssertEqual(result.scryfallId, "example")
       XCTAssertEqual(result.confidence, 0)
       XCTAssertNil(result.foil)
       XCTAssertNil(result.imageUrl)
       XCTAssertNil(result.setSymbolUrl)
+      XCTAssertNotEqual(result.notes, row.recognizedCard(confident: false).notes)
     }
 
     func testMissingAssetsFailClosed() throws {
@@ -50,23 +38,41 @@
       XCTAssertEqual(OfflineRetrieval.best([0.2, 0.8, 0.8, 0.1], count: 3), [1, 2, 0])
     }
 
-    func testRiskyFooterOnlyPreservesBaselineButExactTitleCanSelectCandidate() throws {
+    func testListMarkIsFoundOnlyWhereItIsPrinted() throws {
+      let template = OfflineListMark.Template(
+        width: 31, height: 42, pixels: (0..<(31 * 42)).map { ($0 % 31 + $0 / 31) % 9 < 4 ? 230 : 20 })
+      let detector = try OfflineListMark(template: template)
+      XCTAssertGreaterThan(try XCTUnwrap(detector.score(card(with: template))), 0.95)
+      XCTAssertLessThan(try XCTUnwrap(detector.score(card(with: nil))), OfflineListMark.threshold)
+      XCTAssertNil(try detector.score(OfflinePixels(rgba: [], width: 1020, height: 732)))
+    }
+
+    private func card(with mark: OfflineListMark.Template?) -> OfflinePixels {
+      var rgba = [UInt8](repeating: 20, count: 732 * 1020 * 4)
+      for index in mark?.pixels.indices ?? 0..<0 {
+        guard let mark else { continue }
+        let start = ((930 + index / mark.width) * 732 + 14 + index % mark.width) * 4
+        for channel in 0..<3 { rgba[start + channel] = mark.pixels[index] }
+      }
+      return OfflinePixels(rgba: rgba, width: 732, height: 1020)
+    }
+
+    func testRunLogKeepsTheScanWithItsResult() throws {
       let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
       defer { try? FileManager.default.removeItem(at: directory) }
-      try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-      let url = directory.appendingPathComponent("unicode.json")
-      try Data(#"{"mapping":{},"casefold":{},"identity_ranges":[[97,122]]}"#.utf8).write(to: url)
-      let normalizer = try OfflineNormalizer(url: url)
-      let baseline = OfflineCatalogRow(id: "base", name: "card", set: "abc", collectorNumber: "1")
-      let promo = OfflineCatalogRow(id: "promo", name: "card", set: "abc", collectorNumber: "2")
-      let metadata = [
-        "base": OfflineMetadata(promo: false, set: "abc", setType: "expansion", games: ["paper"]),
-        "promo": OfflineMetadata(promo: true, set: "abc", setType: "promo", games: ["paper"])
-      ]
-      let routing = OfflineRouting(catalog: [baseline, promo], metadata: metadata, normalizer: normalizer)
-      let search = OfflineSearchResult(top: [baseline], scores: ["base": 0.9, "promo": 0.8])
-      XCTAssertEqual(try routing.choose(name: nil, pair: ["abc", "2"], search: search).id, "base")
-      XCTAssertEqual(try routing.choose(name: "card", pair: ["abc", "2"], search: search).id, "promo")
+      let row = OfflineCatalogRow(
+        id: "example", name: "Card", set: "abc", collectorNumber: "7", artist: "", year: 2020,
+        promo: false, odd: false)
+      let choice = OfflineChoice(row: row, confident: true, nameScore: 1, printingMargin: 3, listMark: nil)
+      OfflineRunLog(directory: directory).record(
+        OfflineRecognition(choice: choice, text: OfflineText(), seconds: ["encode": 0.5]), jpeg: Data([1, 2]))
+      let files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+      let image = try XCTUnwrap(files.first { $0.pathExtension == "jpg" })
+      XCTAssertEqual(try Data(contentsOf: image), Data([1, 2]))
+      let entry = try JSONSerialization.jsonObject(
+        with: Data(contentsOf: image.deletingPathExtension().appendingPathExtension("json"))) as? [String: Any]
+      XCTAssertEqual(entry?["id"] as? String, "example")
+      XCTAssertEqual(entry?["seconds"] as? [String: Double], ["encode": 0.5])
     }
 
     func testBicubicResizeMatchesSyntheticPillowOracle() {

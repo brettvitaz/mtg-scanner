@@ -1,4 +1,61 @@
-# Debug-only offline Station recognition spike
+# Debug-only offline Station recognition
+
+## Current design (December 29, 2026)
+
+Brett asked on December 29, 2026 for local recognition on the phone that identifies
+the exact printing of all but the hardest cards. This section supersedes the earlier
+spike's "never new catalog data" limit and its name and footer rules. It does not
+supersede "do not install on a phone": that still needs Brett's approval.
+
+1. CLIP image search over 105,526 English paper printings (106,985 reference images).
+   The earlier index lacked about 9,000 reference images.
+2. Vision reads the whole card, an enlarged title and an enlarged footer.
+3. `OfflineChooser` picks the name from fuzzy title matches and image similarity, then
+   scores every printing of that name on image similarity, set code, collector number,
+   copyright year and artist. Partial or misread text still counts.
+4. When the chosen printing has a List twin, `OfflineListMark` looks for the planeswalker
+   mark in the lower left corner. If the crop cuts that corner off, the result is unsure.
+5. A result is a "Local match" only when the evidence clearly separates one printing.
+   Otherwise it is a "Local best guess" to check.
+
+Comparing set symbols with aligned reference images was tried and left out. It decided
+1 of 600 cards and would have needed reference images on the phone.
+
+### Measured on a Mac, with saved Station scans
+
+Claude judged every disagreement with the saved API answers by eye, with the pick visible,
+so not blind. The rules were tuned on 1,200 other scans.
+
+| 600 scans not used for tuning | Exact printing right | Confident | Confident but wrong |
+| --- | --- | --- | --- |
+| Earlier rules and index | 504 | not reported | not reported |
+| Current app code | 587 | 553 | 0 |
+
+- Four scans were badly framed, one was a Pokémon card and one was an empty tray.
+- The List check was simplified after its first version had been scored on these 600 scans.
+  Its threshold came only from the 1,200, but this is no longer a fully unseen result.
+- The Swift code and the Python reference picked the same printing on all 1,800 scans.
+- Median time per card on the Mac was about 0.5 seconds, nearly all of it reading text.
+
+Not measured: accuracy, speed, heat or battery on an iPhone, foil cards as a group, and
+cards in other languages, which the index does not contain.
+
+### Phone test
+
+Build Debug with `SWIFT_OPTIMIZATION_LEVEL=-O`, because unoptimized Swift would make the
+timing meaningless. With the toggle on, each Station scan is written to
+`Documents/OfflineRecognitionRuns` in the app's container as a JPEG and a JSON file with the
+pick, the evidence, the text and the seconds spent in each stage. Nothing is uploaded.
+
+### Verification
+
+Lint passed, as did unsigned Debug and Release device builds and compilation of every test
+target. The 22 offline engine and chooser tests passed on the Mac. The simulator tests,
+including the queue, Settings and staged-bundle tests, have not been run on this version:
+Xcode 27.3's first-launch setup is pending. The Release app contains no offline assets,
+engine symbols or toggle label.
+
+## Original spike record
 
 Brett approved a separate linked worktree and the proposed debug-only integration. This worktree starts at cached origin/main 0ad1b14 (fetch could not resolve GitHub). Do not copy dirty changes, alter capture/crop, install on a phone, or ship this behavior.
 
@@ -19,7 +76,7 @@ open apps/ios/MTGScanner.xcworkspace
 ```
 
 The staging command refuses to overwrite an existing stage. It never downloads
-anything. The stage contains about 591 MB of model, vectors and metadata, plus
+anything. The stage contains about 563 MB of model, vectors and metadata, plus
 the ignored arm64 device/simulator decoder XCFramework. No scan photos or
 derived query fixtures are packaged. Start a fresh Xcode build after staging,
 using Debug and an arm64 simulator or device build destination. A clean checkout

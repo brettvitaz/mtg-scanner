@@ -3,35 +3,20 @@
   import Foundation
   import Vision
 
-  struct OfflineEvidence {
-    let name: String?
-    let pair: [String]?
-  }
-
   enum OfflineVision {
-    static func evidence(
-      jpeg: Data, pixels: OfflinePixels, top: [OfflineCatalogRow], routing: OfflineRouting
-    ) throws -> OfflineEvidence {
-      let words = Array(Set(top.flatMap { [$0.name] + $0.name.components(separatedBy: " // ") }))
-        .sorted()
-      let original = try recognize(VNImageRequestHandler(data: jpeg, options: [:]), words: words)
-      var name = try routing.title(original)
-      var pair = OfflineFooter.parse(original, validSets: routing.validSets)
-      if name == nil {
-        let title = try cropLines(pixels, rectangle: [0.04, 0.025, 0.78, 0.16], words: words)
-        name = try routing.title(title)
-      }
-      if pair == nil {
-        let footer = try cropLines(pixels, rectangle: [0.015, 0.84, 0.57, 1], words: words)
-        pair = OfflineFooter.parse(footer, validSets: routing.validSets)
-      }
-      return OfflineEvidence(name: name, pair: pair)
+    static let titleRegion = [0.04, 0.025, 0.78, 0.16]
+    static let footerRegion = [0.015, 0.84, 0.57, 1]
+
+    /// `words` are offered to the recognizer as likely names.
+    static func lines(jpeg: Data, words: [String]) throws -> [OfflineTextLine] {
+      try recognize(VNImageRequestHandler(data: jpeg, options: [:]), words: words)
     }
 
-    private static func cropLines(
-      _ pixels: OfflinePixels, rectangle: [Double], words: [String]
+    /// Reads an enlarged region and returns its lines in whole-card coordinates.
+    static func lines(
+      in region: [Double], of pixels: OfflinePixels, words: [String]
     ) throws -> [OfflineTextLine] {
-      guard let (crop, actual) = try pixels.optionalOCRCrop(rectangle) else { return [] }
+      guard let (crop, actual) = try pixels.optionalOCRCrop(region) else { return [] }
       let lines = try recognize(
         VNImageRequestHandler(cgImage: crop.image(), options: [:]), words: words)
       return lines.map {

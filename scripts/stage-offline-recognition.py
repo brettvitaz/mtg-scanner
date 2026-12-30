@@ -14,15 +14,18 @@ RUN = "integrated-native-clean20-20261119"
 CODEC = "jpeg-shared-20261117"
 UPSTREAM = f"{CODEC}/libjpeg-turbo-3.2.1"
 MODEL = "coreml-conversion-20261116/clip-image-fp32.mlpackage"
-ASSETS = {
-    "base.f32": "ba3f7646e889f686f7731a9e331ac8975c2bba0487508f00e2f12542bbca71fb",
-    "faces.f32": "69f2c3426caac7989f903667f6d300b9746fb4dc8789be79f4a5de707a9c9fd7",
-    "catalog.json": "6e4b77bab72922e7291425713606269709dd90e982b4704bd3e8c2eb862ec1a5",
-    "metadata.json": "c8a9257574ada4d4235b0a2589f5b9209969661bdeda67a83903b621a2fc587b",
-    "unicode.json": "6b9a76306caa69248a8abca62349d48cc71067f9d94f26a689335a356c7e7cb3",
+CATALOG = "unseen-eval-20261230"
+COPIED = {
+    "vectors.f32": f"{CATALOG}/refs.f32",
+    "list-mark.json": f"{CATALOG}/list-mark.json",
+    "unicode.json": f"{RUN}/unicode.json",
 }
-EXTRA = {
-    f"{RUN}/config.json": "901e36467563cb2244ae7c69a2f583e38284218cccfe7f306022bbb8ccd26827",
+PINS = {
+    f"{CATALOG}/refs.f32": "7b620c1a2d81168ffd79371ab8ae493d8627e3c37fc813995781d53e00958c37",
+    f"{CATALOG}/refs.json": "3fad702a46482d53b98cbe07accb784abc3fe767b004e2d943a274b88cbb3c2a",
+    f"{CATALOG}/paper-catalog.json": "34d2b2cfbae7b7cdfbd597c5d6838275ef76fcf09321476a62636f2b6fe3bade",
+    f"{CATALOG}/list-mark.json": "1b9ac56f2ae6344e30bfca23159ac1d3cb1e928d3e87277b184e229c0ea4811f",
+    f"{RUN}/unicode.json": "6b9a76306caa69248a8abca62349d48cc71067f9d94f26a689335a356c7e7cb3",
     f"{MODEL}/Manifest.json": "36815b95e47ae8bcdedb70b5ea54d6e4842287e6aae34df5d4f2d11f13aabdbc",
     f"{MODEL}/Data/com.apple.CoreML/model.mlmodel": "ddde4ea092b8be26f105b16487d9bbc7ab363b3f8198d555c95b5dc38514b356",
     f"{MODEL}/Data/com.apple.CoreML/weights/weight.bin": "5225cffb90f81f5396568ccefec2b64529e7d87629ee0e0e317ad4916d44d91e",
@@ -32,7 +35,10 @@ EXTRA = {
     f"{CODEC}/build-iphoneos-v2/libturbojpeg.a": "15f18e4dbbbe255c1d7561407a0ad3efc88d79281586307e9d7b57b5fce2e9c7",
     f"{CODEC}/build-iphonesimulator-v2/libturbojpeg.a": "2bc814f43aa6de94e2bace3e7981911b2aab349fa15f448be7500234a6e0e3a2",
 }
-CONFIG_FIELDS = ("n", "d", "f", "parent_ids", "face_parent_indices", "ids", "top_k")
+DIMENSIONS = 512
+ODD_LAYOUTS = {
+    "planar", "vanguard", "scheme", "emblem", "art_series", "front_card", "double_faced_token",
+}
 
 
 def digest(path: Path) -> str:
@@ -40,25 +46,45 @@ def digest(path: Path) -> str:
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def put_json(path: Path, data: dict) -> None:
+def put_json(path: Path, data: dict | list) -> None:
     path.write_text(json.dumps(data, sort_keys=True, separators=(",", ":")) + "\n")
 
 
-def asset_source(name: str) -> str:
-    directory = "swift-retrieval-parity-20261118" if name.endswith(".f32") else RUN
-    return f"{directory}/{name}"
-
-
 def verify_inputs(research: Path) -> None:
-    pins = EXTRA | {asset_source(name): checksum for name, checksum in ASSETS.items()}
-    for name, checksum in pins.items():
+    for name, checksum in PINS.items():
         path = research / name
         if path.is_symlink() or not path.is_file() or digest(path) != checksum:
             raise ValueError(f"Missing or changed pinned input: {name}")
 
 
+def catalog_row(card: dict) -> dict:
+    """The fields the app compares with a scan; see OfflineCatalogRow."""
+    return {
+        "id": card["id"],
+        "name": card["name"],
+        "set": card["set"],
+        "collector_number": card["collector_number"],
+        "artist": card["artist"] or "",
+        "year": int(card["released_at"][:4]),
+        "promo": bool(card["promo"]) or card["set_type"] == "promo",
+        "odd": card["layout"] in ODD_LAYOUTS or bool(card["oversized"])
+        or card["set_type"] == "memorabilia" or card["set"] == "unk",
+    }
+
+
+def write_catalog(research: Path, bundle: Path) -> None:
+    """One catalog row per printing, and the row that owns each reference vector."""
+    cards = {card["id"]: card for card in json.loads((research / CATALOG / "paper-catalog.json").read_text())}
+    owners = [reference[0] for reference in json.loads((research / CATALOG / "refs.json").read_text())]
+    positions = {card_id: index for index, card_id in enumerate(dict.fromkeys(owners))}
+    put_json(bundle / "catalog.json", [catalog_row(cards[card_id]) for card_id in positions])
+    put_json(bundle / "index.json", {
+        "dimensions": DIMENSIONS, "vector_owners": [positions[owner] for owner in owners],
+    })
+
+
 def copy_model(research: Path, scratch: Path, bundle: Path) -> None:
-    for name in EXTRA:
+    for name in PINS:
         if name.startswith(MODEL + "/"):
             relative = Path(name).relative_to(MODEL)
             target = scratch / "clip-image-fp32.mlpackage" / relative
@@ -75,10 +101,9 @@ def copy_model(research: Path, scratch: Path, bundle: Path) -> None:
 def create_bundle(research: Path, scratch: Path) -> Path:
     bundle = scratch / "OfflineRecognition"
     bundle.mkdir()
-    for name in ASSETS:
-        shutil.copyfile(research / asset_source(name), bundle / name)
-    config = json.loads((research / RUN / "config.json").read_text())
-    put_json(bundle / "config.json", {field: config[field] for field in CONFIG_FIELDS})
+    for name, source in COPIED.items():
+        shutil.copyfile(research / source, bundle / name)
+    write_catalog(research, bundle)
     for notice in ("LICENSE.md", "README.ijg"):
         shutil.copyfile(research / UPSTREAM / notice, bundle / f"libjpeg-turbo-{notice}")
     copy_model(research, scratch, bundle)
@@ -124,21 +149,22 @@ def main() -> None:
     research = parser.parse_args().research_root.resolve(strict=True)
     output = ROOT / "tmp/offline-recognition"
     library = ROOT / "apps/ios/MTGScannerKit/.offline-assets"
-    for target in (output / "OfflineRecognition", library / "TurboJPEG.xcframework"):
-        if target.exists() or target.is_symlink():
-            parser.error(f"Refusing to overwrite existing stage: {target}")
+    bundle_target = output / "OfflineRecognition"
+    library_target = library / "TurboJPEG.xcframework"
+    if bundle_target.exists() or bundle_target.is_symlink():
+        parser.error(f"Refusing to overwrite existing stage: {bundle_target}")
+    for target in (bundle_target, library_target):
         if target.resolve() != target:
             parser.error(f"Refusing symlinked output path: {target}")
     verify_inputs(research)
     output.mkdir(parents=True, exist_ok=True)
     library.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix=".staging-", dir=output) as bundle_tmp:
-        with tempfile.TemporaryDirectory(prefix=".staging-", dir=library) as library_tmp:
-            bundle = create_bundle(research, Path(bundle_tmp))
-            xcframework = create_xcframework(research, Path(library_tmp))
-            bundle.rename(output / bundle.name)
-            xcframework.rename(library / xcframework.name)
-    print(f"Staged {output / bundle.name}\nStaged {library / xcframework.name}")
+    if not library_target.exists():
+        with tempfile.TemporaryDirectory(prefix=".staging-", dir=library) as scratch:
+            create_xcframework(research, Path(scratch)).rename(library_target)
+    with tempfile.TemporaryDirectory(prefix=".staging-", dir=output) as scratch:
+        create_bundle(research, Path(scratch)).rename(bundle_target)
+    print(f"Staged {bundle_target}\nUsing {library_target}")
 
 
 if __name__ == "__main__":

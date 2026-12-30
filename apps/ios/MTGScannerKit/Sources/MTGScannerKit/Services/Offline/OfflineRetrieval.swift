@@ -8,24 +8,23 @@
   }
 
   enum OfflineRetrieval {
+    private static let resultCount = 20
+
+    /// Scores every printing by its closest reference image; two-faced cards have several.
     static func search(_ query: [Float], assets: OfflineAssets) throws -> OfflineSearchResult {
-      let config = assets.configuration
-      guard query.count == config.d, query.allSatisfy(\.isFinite) else {
+      let index = assets.index
+      guard query.count == index.dimensions, query.allSatisfy(\.isFinite) else {
         throw OfflineError.invalidTensor
       }
-      var scores = try multiply(assets.base, rows: config.n, query: query)
-      let faceScores = try multiply(assets.faces, rows: config.f, query: query)
-      scores += [Float](repeating: -.infinity, count: config.parentIDs.count)
-      for index in faceScores.indices {
-        let parent = config.n + config.faceParentIndices[index]
-        scores[parent] = max(scores[parent], faceScores[index])
+      let vectorScores = try multiply(assets.vectors, rows: index.vectorOwners.count, query: query)
+      guard vectorScores.allSatisfy(\.isFinite) else { throw OfflineError.invalidTensor }
+      var scores = [Float](repeating: -.infinity, count: assets.catalog.count)
+      for (vector, owner) in index.vectorOwners.enumerated() {
+        scores[owner] = max(scores[owner], vectorScores[vector])
       }
-      guard scores.allSatisfy(\.isFinite) else { throw OfflineError.invalidTensor }
-      let indices = best(scores, count: config.topK)
-      let top = indices.compactMap { assets.byID[config.ids[$0]] }
-      guard top.count == config.topK else { throw OfflineError.invalidAssets }
       return OfflineSearchResult(
-        top: top, scores: Dictionary(uniqueKeysWithValues: zip(config.ids, scores)))
+        top: best(scores, count: resultCount).map { assets.catalog[$0] },
+        scores: Dictionary(uniqueKeysWithValues: zip(assets.catalog.map(\.id), scores)))
     }
 
     private static func multiply(_ data: Data, rows: Int, query: [Float]) throws -> [Float] {

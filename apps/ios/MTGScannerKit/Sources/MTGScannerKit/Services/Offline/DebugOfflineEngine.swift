@@ -4,17 +4,28 @@
 
   actor DebugOfflineEngine {
     private let worker: OfflineWorker
+    private let log: OfflineRunLog?
     private let queue = DispatchQueue(
       label: "com.mtgscanner.debug-offline-recognition", qos: .userInitiated)
 
-    init(bundle: Bundle = .main) {
+    init(bundle: Bundle = .main, log: OfflineRunLog? = .standard) {
       worker = OfflineWorker(root: bundle.resourceURL?.appendingPathComponent("OfflineRecognition"))
+      self.log = log
     }
 
     func recognize(_ jpeg: Data) throws -> RecognizedCard {
       try Task.checkCancellation()
-      return try queue.sync { try worker.recognize(jpeg) }
+      let result = try queue.sync { try worker.recognize(jpeg) }
+      log?.record(result, jpeg: jpeg)
+      return result.choice.row.recognizedCard(confident: result.choice.confident)
     }
+  }
+
+  struct OfflineRecognition: Sendable {
+    let choice: OfflineChoice
+    let text: OfflineText
+    /// Seconds spent in each stage. `load` is nonzero only for the first card after launch.
+    let seconds: [String: Double]
   }
 
   // Access is confined to DebugOfflineEngine's private serial queue, never the main thread.
@@ -24,32 +35,67 @@
 
     init(root: URL?) { self.root = root }
 
-    func recognize(_ jpeg: Data) throws -> RecognizedCard {
-      if resources == nil {
-        guard let root else { throw OfflineError.missingAssets }
-        resources = try OfflineResources(root: root)
+    func recognize(_ jpeg: Data) throws -> OfflineRecognition {
+      var timer = OfflineStageTimer()
+      let resources = try timer.measure("load") { try loadedResources() }
+      let pixels = try timer.measure("decode") { try OfflinePixels.decode(jpeg) }
+      let query = try timer.measure("encode") { try resources.encode(pixels.tensor()) }
+      let search = try timer.measure("search") {
+        try OfflineRetrieval.search(query, assets: resources.assets)
       }
-      guard let resources else { throw OfflineError.missingAssets }
-      let pixels = try OfflinePixels.decode(jpeg)
-      let query = try resources.encode(pixels.tensor())
-      let search = try OfflineRetrieval.search(query, assets: resources.assets)
-      let evidence = try OfflineVision.evidence(
-        jpeg: jpeg, pixels: pixels, top: search.top, routing: resources.routing
-      )
-      let chosen = try resources.routing.choose(
-        name: evidence.name, pair: evidence.pair, search: search)
-      return chosen.recognizedCard()
+      let text = try readText(jpeg, pixels: pixels, top: search.top, timer: &timer)
+      let choice = try timer.measure("choose") {
+        try resources.chooser.choose(search: search, text: text) { try resources.listMark.score(pixels) }
+      }
+      return OfflineRecognition(choice: choice, text: text, seconds: timer.seconds)
+    }
+
+    private func readText(
+      _ jpeg: Data, pixels: OfflinePixels, top: [OfflineCatalogRow], timer: inout OfflineStageTimer
+    ) throws -> OfflineText {
+      let words = Set(top.flatMap(\.aliases)).sorted()
+      return OfflineText(
+        full: try timer.measure("textCard") { try OfflineVision.lines(jpeg: jpeg, words: words) },
+        title: try timer.measure("textTitle") {
+          try OfflineVision.lines(in: OfflineVision.titleRegion, of: pixels, words: words)
+        },
+        footer: try timer.measure("textFooter") {
+          try OfflineVision.lines(in: OfflineVision.footerRegion, of: pixels, words: words)
+        })
+    }
+
+    private func loadedResources() throws -> OfflineResources {
+      if let resources { return resources }
+      guard let root else { throw OfflineError.missingAssets }
+      let loaded = try OfflineResources(root: root)
+      resources = loaded
+      return loaded
+    }
+  }
+
+  private struct OfflineStageTimer {
+    private(set) var seconds = [String: Double]()
+
+    mutating func measure<T>(_ stage: String, _ work: () throws -> T) rethrows -> T {
+      let start = ContinuousClock.now
+      let result = try work()
+      seconds[stage] = (ContinuousClock.now - start) / .seconds(1)
+      return result
     }
   }
 
   private final class OfflineResources {
     let assets: OfflineAssets
-    let routing: OfflineRouting
+    let chooser: OfflineChooser
+    let listMark: OfflineListMark
     private let model: MLModel
 
     init(root: URL) throws {
       assets = try OfflineAssets(root: root)
-      routing = try OfflineRouting(assets: assets)
+      let normalizer = try OfflineNormalizer(url: root.appendingPathComponent("unicode.json"))
+      chooser = OfflineChooser(catalog: assets.catalog, normalizer: normalizer)
+      listMark = try OfflineListMark(
+        template: OfflineAssets.load(OfflineListMark.Template.self, "list-mark.json", root))
       let configuration = MLModelConfiguration()
       configuration.computeUnits = .cpuOnly
       model = try MLModel(

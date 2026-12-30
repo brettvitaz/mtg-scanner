@@ -143,6 +143,9 @@ struct CardListOperationFooter: View {
                         systemImage: "exclamationmark.triangle"
                     )
                     .font(.subheadline)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(Color(.systemBackground), in: Capsule())
                 }
                 Button(viewModel.plan?.buttonTitle ?? "Apply") {
                     viewModel.apply(context: modelContext, commit: modelContext.save)
@@ -155,6 +158,5 @@ struct CardListOperationFooter: View {
         .controlSize(.large)
         .frame(maxWidth: .infinity)
         .padding()
-        .background(.bar)
     }
 }

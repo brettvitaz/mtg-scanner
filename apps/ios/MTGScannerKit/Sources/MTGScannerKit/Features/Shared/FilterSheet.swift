@@ -71,7 +71,7 @@ struct FilterSheet: View {
             if focusedPrice != nil {
                 HStack { keyboardButtons }
                     .padding(.horizontal)
-                    .background(.bar)
+                    .background(.bar, ignoresSafeAreaEdges: .bottom)
             }
         }
         .navigationTitle("Filter")

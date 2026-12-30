@@ -23,35 +23,44 @@ struct ZoomPresetControl: View {
     private func anchorButton(_ anchor: Int) -> some View {
         let active = anchor == Self.family(currentZoom)
         let next = Self.destination(anchor: anchor, current: currentZoom)
-        return Button { onSelect(next) } label: {
-            Text(active ? Self.label(currentZoom) : Self.label(CGFloat(anchor)))
-                .font(.subheadline.weight(active ? .semibold : .medium))
-                .monospacedDigit()
-                .foregroundStyle(active ? Color.yellow : Color.white)
-                // A crisp outline preserves unbacked numerals over bright live imagery.
-                .shadow(color: .black, radius: 0, x: 1)
-                .shadow(color: .black, radius: 0, x: -1)
-                .shadow(color: .black, radius: 0, y: 1)
-                .shadow(color: .black, radius: 0, y: -1)
-                .fixedSize()
-                .padding(.horizontal, 4)
-                .frame(minWidth: 44, minHeight: rowHeight)
-                .contentShape(Rectangle())
-                .background {
-                    if active { Color.clear.captureControlSurface(in: Capsule()) }
-                }
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("capture-zoom-\(anchor)")
-        .accessibilityLabel("\(anchor)× zoom family")
-        .accessibilityValue(active ? Self.label(currentZoom) : Self.label(CGFloat(anchor)))
-        .accessibilityHint("Select \(Self.label(next))")
-        .accessibilityAddTraits(active ? .isSelected : [])
-        .accessibilityAction(named: "Select \(anchor)×") { onSelect(CGFloat(anchor)) }
-        .accessibilityAction(named: "Select \(anchor).5×") { onSelect(CGFloat(anchor) + 0.5) }
-        .accessibilityAdjustableAction { direction in
-            onSelect(currentZoom + (direction == .increment ? 0.1 : -0.1))
-        }
+        let value = active ? Self.label(currentZoom) : Self.label(CGFloat(anchor))
+        let traits: AccessibilityTraits = active ? .isSelected : []
+        let button = Button { onSelect(next) } label: { anchorLabel(value, active: active) }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("capture-zoom-\(anchor)")
+            .accessibilityLabel("\(anchor)× zoom family")
+            .accessibilityValue(value)
+            .accessibilityHint("Select \(Self.label(next))")
+            .accessibilityAddTraits(traits)
+        return button
+            .accessibilityAction(named: "Select \(anchor)×") { onSelect(CGFloat(anchor)) }
+            .accessibilityAction(named: "Select \(anchor).5×") { onSelect(CGFloat(anchor) + 0.5) }
+            .accessibilityAdjustableAction { direction in
+                onSelect(currentZoom + (direction == .increment ? 0.1 : -0.1))
+            }
+    }
+
+    private func anchorLabel(_ value: String, active: Bool) -> some View {
+        outlinedText(value, active: active)
+            .fixedSize()
+            .padding(.horizontal, 4)
+            .frame(minWidth: 44, minHeight: rowHeight)
+            .contentShape(Rectangle())
+            .background {
+                if active { Color.clear.captureControlSurface(in: Capsule()) }
+            }
+    }
+
+    private func outlinedText(_ value: String, active: Bool) -> some View {
+        Text(value)
+            .font(.subheadline.weight(active ? .semibold : .medium))
+            .monospacedDigit()
+            .foregroundStyle(active ? Color.yellow : Color.white)
+            // A crisp outline preserves unbacked numerals over bright live imagery.
+            .shadow(color: .black, radius: 0, x: 1)
+            .shadow(color: .black, radius: 0, x: -1)
+            .shadow(color: .black, radius: 0, y: 1)
+            .shadow(color: .black, radius: 0, y: -1)
     }
 
     private func horizontalOffset(_ anchor: Int) -> CGFloat {

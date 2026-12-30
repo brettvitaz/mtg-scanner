@@ -11,6 +11,7 @@ struct CardSelectionActionBar: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let isEmpty: Bool
     let onTransfer: (CardTransferOperation) -> Void
+    let onSend: () -> Void
     var onToggleFoil: (() -> Void)?
     let onDelete: () -> Void
 
@@ -20,13 +21,16 @@ struct CardSelectionActionBar: View {
         layout {
             action("Copy…", symbol: "doc.on.doc") { onTransfer(.copy) }
             action("Move…", symbol: "folder") { onTransfer(.move) }
+            action("Send…", symbol: "paperplane", perform: onSend)
+                .accessibilityLabel("Send to Card Kingdom")
             if let onToggleFoil { action("Toggle Foil", symbol: "sparkles", perform: onToggleFoil) }
             action("Delete", symbol: "trash", role: .destructive, perform: onDelete)
         }
         .disabled(isEmpty)
         .padding(.horizontal)
         .padding(.vertical, 8)
-        .background(.bar)
+        // Matches the list behind it, so no band shows beside the iPhone Duo's side bar.
+        .background(Color.dsBackground)
     }
 
     private func action(

@@ -130,7 +130,12 @@ finish were unchanged on 4,877 saved scans; two more saved batches stopped on a 
 
 After the normal-card, picture and price changes: 801 unit tests ran on both versions with no
 failures and 3 skipped. The app-hosted tests passed on both, and lint, the Debug device build and
-the Release build succeeded. This build has not been installed on the phone.
+the Release build succeeded. That build was not installed by itself.
+
+Combined with the Card Kingdom send list, 813 unit tests ran on both versions with no failures and
+3 skipped, and the app-hosted tests and the send page UI test passed. A card with an uncertain
+printing is sent by name only. This build was installed on the phone on December 30, 2026: every
+saved card was kept, and 105 earlier local results were completed.
 
 ## Original spike record
 

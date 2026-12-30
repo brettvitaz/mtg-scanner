@@ -41,7 +41,7 @@ public struct ResultsView: View {
     @State private var showFinishSaveError = false
 
     private var undoIsBlocked: Bool {
-        selection.transferRequest != nil || showDeleteConfirmation
+        selection.transferRequest != nil || selection.sendRequest != nil || showDeleteConfirmation
         || contextDeleteItem != nil || exportFile != nil || showFilterSheet
         || !appModel.resultsNavigationPath.isEmpty
     }
@@ -73,6 +73,9 @@ public struct ResultsView: View {
             .navigationDestination(for: RecognizedCard.self) { card in
                 CardDetailView(card: card, resultScope: true)
                     .environment(appModel)
+            }
+            .navigationDestination(item: $selection.sendRequest) { request in
+                CardKingdomSendView(list: request.list)
             }
         }
         .sheet(item: $selection.transferRequest) { request in
@@ -253,6 +256,7 @@ extension ResultsView {
                     items: inboxItems.filter { selection.selectedItems.contains($0.id) }, operation: $0, isBulk: true
                 )
             },
+            onSend: { selection.sendSelected(from: inboxItems) },
             onToggleFoil: toggleSelectedFoil,
             onDelete: { showDeleteConfirmation = true }
         ))

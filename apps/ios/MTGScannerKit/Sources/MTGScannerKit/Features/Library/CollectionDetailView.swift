@@ -28,7 +28,7 @@ struct CollectionDetailView: View {
     private var isDeleted: Bool { collection.isDeleted || collection.modelContext == nil }
 
     private var undoIsBlocked: Bool {
-        selection.transferRequest != nil || showDeleteConfirmation
+        selection.transferRequest != nil || selection.sendRequest != nil || showDeleteConfirmation
         || contextDeleteItem != nil || exportFile != nil || showFilterSheet
         || showAddCard || showCSVImport || showListOperation || selectedCard != nil || isDeleted
     }
@@ -87,6 +87,9 @@ struct CollectionDetailView: View {
             Button("Cancel", role: .cancel) { contextDeleteItem = nil }
         } message: {
             Text("This card will be removed from the collection.")
+        }
+        .navigationDestination(item: $selection.sendRequest) { request in
+            CardKingdomSendView(list: request.list)
         }
         .sheet(item: $exportFile) { item in
             ShareSheet(activityItem: item)
@@ -166,6 +169,7 @@ struct CollectionDetailView: View {
                     operation: $0, isBulk: true
                 )
             },
+            onSend: { selection.sendSelected(from: collection.items) },
             onDelete: { showDeleteConfirmation = true }
         )
     }

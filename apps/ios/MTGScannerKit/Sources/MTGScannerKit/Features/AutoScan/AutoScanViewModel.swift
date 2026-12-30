@@ -309,6 +309,7 @@ final class AutoScanViewModel {
             releaseCapture(operationID)
             return
         }
+        let offlineStation = stationUsesOfflineRecognition
         let result = await captureResult()
         guard acceptsCapture(from: sessionID) else {
             releaseCapture(operationID)
@@ -316,7 +317,7 @@ final class AutoScanViewModel {
         }
         switch result {
         case .success(let payload):
-            await processAutoCapturedPayload(payload, sessionID: sessionID)
+            await processAutoCapturedPayload(payload, sessionID: sessionID, offlineStation: offlineStation)
             let completedInSession = sessionID == scanSessionID
             // Acknowledge on the real tracker queue before releasing the accepted operation.
             await presenceTracker.finishRearming()
@@ -347,25 +348,6 @@ final class AutoScanViewModel {
             return await capturePhoto().map { .success($0) } ?? .failure(.unavailable)
         }
         return await captureCoordinator?.captureFocusedPhoto(focusPoint: captureFocusPoint) ?? .failure(.unavailable)
-    }
-
-    func processAutoCapturedPayload(_ payload: RecognitionImagePayload) async {
-        await processAutoCapturedPayload(payload, sessionID: scanSessionID)
-    }
-
-    private func processAutoCapturedPayload(_ payload: RecognitionImagePayload, sessionID: UUID) async {
-#if DEBUG
-        await saveRawCaptureIfEnabled(payload)
-#endif
-        guard acceptsCapture(from: sessionID) else { return }
-        let result = await cropCapturedPayload(payload)
-        guard acceptsCapture(from: sessionID) else { return }
-        enqueueAfterCapture(payload: payload, cropped: result.image)
-        guard sessionID == scanSessionID else { return }
-        lastCroppedImage = result.image
-        if isActive { acknowledgeCapture(boundingBox: result.boundingBox) }
-        captureState = .watching
-        statusMessage = isActive ? "Captured! Watching for next card…" : "Captured! Tap Start to begin auto scan."
     }
 
     private func acceptsCapture(from sessionID: UUID) -> Bool {
@@ -408,6 +390,32 @@ extension AutoScanViewModel {
         guard isActive else { return .stopped }
         if captureState == .settling { return .settling }
         return isTrackerReady ? .ready : .preparing
+    }
+}
+
+// MARK: - Station recognition preparation
+extension AutoScanViewModel {
+    func processAutoCapturedPayload(_ payload: RecognitionImagePayload) async {
+        await processAutoCapturedPayload(
+            payload, sessionID: scanSessionID, offlineStation: stationUsesOfflineRecognition
+        )
+    }
+
+    private func processAutoCapturedPayload(
+        _ payload: RecognitionImagePayload, sessionID: UUID, offlineStation: Bool
+    ) async {
+#if DEBUG
+        await saveRawCaptureIfEnabled(payload)
+#endif
+        guard acceptsCapture(from: sessionID) else { return }
+        let result = await cropCapturedPayload(payload)
+        guard acceptsCapture(from: sessionID) else { return }
+        enqueueAfterCapture(payload: payload, cropped: result.image, offlineStation: offlineStation)
+        guard sessionID == scanSessionID else { return }
+        lastCroppedImage = result.image
+        if isActive { acknowledgeCapture(boundingBox: result.boundingBox) }
+        captureState = .watching
+        statusMessage = isActive ? "Captured! Watching for next card…" : "Captured! Tap Start to begin auto scan."
     }
 }
 
@@ -501,17 +509,20 @@ private extension AutoScanViewModel {
         return CropResult(image: cropped, boundingBox: box)
     }
 
-    func enqueueAfterCapture(payload: RecognitionImagePayload, cropped: UIImage?) {
-        if let cropped,
-           let cropPayload = RecognitionImagePayload.generatedJPEG(from: cropped) {
-            recognitionQueue.enqueue(
-                payload: cropPayload, isCropped: true, apiBaseURL: apiBaseURL, modelContext: modelContext
-            )
-        } else {
-            recognitionQueue.enqueue(
-                payload: payload, isCropped: false, apiBaseURL: apiBaseURL, modelContext: modelContext
-            )
-        }
+    var stationUsesOfflineRecognition: Bool {
+#if DEBUG
+        appModel?.debugOfflineStationRecognition ?? false
+#else
+        false
+#endif
+    }
+
+    func enqueueAfterCapture(payload: RecognitionImagePayload, cropped: UIImage?, offlineStation: Bool) {
+        let crop = cropped.flatMap(RecognitionImagePayload.generatedJPEG(from:))
+        recognitionQueue.enqueue(
+            payload: crop ?? payload, isCropped: crop != nil, apiBaseURL: apiBaseURL,
+            modelContext: modelContext, offlineStation: offlineStation
+        )
     }
 }
 

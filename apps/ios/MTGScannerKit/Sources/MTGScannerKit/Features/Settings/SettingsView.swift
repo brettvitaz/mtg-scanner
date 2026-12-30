@@ -105,6 +105,13 @@ private struct SettingsForm: View {
     @ViewBuilder
     private var diagnosticsSection: some View {
         Section("Diagnostics") {
+            Toggle("Offline Station Recognition", isOn: $appModel.debugOfflineStationRecognition)
+                .accessibilityIdentifier("debug-offline-station-recognition")
+            Text("Station images aren’t sent to the recognition API. Review each guess in Results. "
+                 + "If local recognition is unavailable, the image is kept for manual correction.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+
             Toggle("Save Raw Captures to Photos", isOn: $appModel.debugSaveRawCapturesToPhotoLibrary)
 
             Text("Saves the original camera JPEG before crop or recognition for crop diagnosis.")

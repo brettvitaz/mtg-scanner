@@ -53,6 +53,41 @@ final class CardFinishTests: XCTestCase {
         capture("relaunched-detail")
     }
 
+    func testOfflineStationToggleStartsOffAndPersistsAfterRelaunch() {
+        addTeardownBlock { @MainActor [app, runID] in
+            app.terminate()
+            app.launchEnvironment["UI_TEST_RUN_ID"] = runID
+            app.launchEnvironment["UI_TEST_MODE"] = "cleanup"
+            app.launch()
+            XCTAssertTrue(app.staticTexts["ui-test-cleanup"].waitForExistence(timeout: 10))
+            app.terminate()
+        }
+        launch(mode: "fresh")
+        let toggle = openOfflineRecognitionToggle()
+        XCTAssertEqual(toggle.value as? String, "0")
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '1'"), object: toggle)
+        XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 5), .completed)
+        capture("offline-station-recognition-opt-in")
+
+        app.terminate()
+        launch(mode: "resume")
+        XCTAssertEqual(openOfflineRecognitionToggle().value as? String, "1")
+        capture("offline-station-recognition-relaunched")
+    }
+
+    private func openOfflineRecognitionToggle() -> XCUIElement {
+        let settings = app.buttons["ui-test-settings"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 10))
+        settings.tap()
+        let toggle = app.switches["debug-offline-station-recognition"]
+        for _ in 0..<6 where !toggle.isHittable {
+            app.swipeUp()
+        }
+        XCTAssertTrue(toggle.isHittable)
+        return toggle
+    }
+
     private func launch(mode: String) {
         app.launchEnvironment["UI_TEST_RUN_ID"] = runID
         app.launchEnvironment["UI_TEST_MODE"] = mode

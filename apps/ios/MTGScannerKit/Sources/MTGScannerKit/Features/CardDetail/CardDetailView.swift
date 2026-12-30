@@ -97,7 +97,15 @@ struct CardDetailView: View {
             HStack {
                 Text(viewModel.displayTitle).font(.title2.bold())
                 Spacer()
+#if DEBUG
+                if isOfflineReview {
+                    Text("Local guess").font(.caption).foregroundStyle(.secondary)
+                } else {
+                    ConfidenceTag(value: viewModel.card.confidence)
+                }
+#else
                 ConfidenceTag(value: viewModel.card.confidence)
+#endif
             }
             if let manaCost = viewModel.displayManaCost {
                 Text(manaCost).font(.subheadline.monospaced()).foregroundStyle(.secondary)
@@ -110,14 +118,25 @@ struct CardDetailView: View {
             if !viewModel.displayCollectorNumber.isEmpty {
                 Text("#\(viewModel.displayCollectorNumber)").font(.subheadline).foregroundStyle(.secondary)
             }
-            LabeledContent("Finish", value: viewModel.editFoil ? "Foil" : "Non-foil")
+            LabeledContent("Finish", value: finishLabel)
                 .font(.subheadline)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Finish")
-                .accessibilityValue(viewModel.editFoil ? "Foil" : "Non-foil")
+                .accessibilityValue(finishLabel)
                 .accessibilityIdentifier("card-detail-finish")
         }
         .accessibilityElement(children: .contain)
+    }
+
+#if DEBUG
+    private var isOfflineReview: Bool { resultScope && storedItem?.isOfflineStationReview == true }
+#endif
+
+    private var finishLabel: String {
+#if DEBUG
+        if isOfflineReview { return viewModel.editFoil ? "Foil (review)" : "Non-foil (review)" }
+#endif
+        return viewModel.editFoil ? "Foil" : "Non-foil"
     }
 
     private var editionRow: some View {

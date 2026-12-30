@@ -13,13 +13,17 @@ public struct UITestRootView: View {
 
     public var body: some View {
         NavigationStack {
-            List(items) { item in
-                NavigationLink {
-                    CardDetailView(card: item.toRecognizedCard())
-                } label: {
-                    Text(item.title)
+            List {
+                ForEach(items) { item in
+                    NavigationLink {
+                        CardDetailView(card: item.toRecognizedCard())
+                    } label: {
+                        Text(item.title)
+                    }
+                    .accessibilityIdentifier("ui-test-saved-card")
                 }
-                .accessibilityIdentifier("ui-test-saved-card")
+                NavigationLink("Settings") { SettingsView() }
+                    .accessibilityIdentifier("ui-test-settings")
             }
             .navigationTitle("Saved Cards")
         }

@@ -42,6 +42,21 @@ extension CollectionItem {
         }
     }
 
+#if DEBUG
+    private static let offlineStationEvidence = Data("offline-station-review-v1".utf8)
+
+    var isOfflineStationReview: Bool { originalRecognition == Self.offlineStationEvidence }
+
+    func attachOfflineResultEvidence(payload: RecognitionImagePayload) {
+        resultScanJPEG = payload.contentType == "image/jpeg"
+            ? payload.uploadData
+            : ResultScanEvidence.prepare(image: payload.displayImage)
+        // The marker uses the existing evidence field without a store migration.
+        // It is not a RecognizedCard snapshot and cannot enable correction feedback.
+        originalRecognition = Self.offlineStationEvidence
+    }
+#endif
+
     func clearResultEvidence() {
         resultScanJPEG = nil
         originalRecognition = nil

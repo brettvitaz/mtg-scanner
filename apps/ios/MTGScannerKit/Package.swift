@@ -1,6 +1,18 @@
 // swift-tools-version: 6.1
 
+import Foundation
 import PackageDescription
+
+// A clean checkout does not require the optional locally staged decoder.
+let turboJPEGPath = ".offline-assets/TurboJPEG.xcframework"
+let packageDirectory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+let hasOfflineDecoder = FileManager.default.fileExists(
+    atPath: packageDirectory.appendingPathComponent(turboJPEGPath + "/Info.plist").path
+)
+let offlineDecoderTargets: [Target] = hasOfflineDecoder ? [
+    .binaryTarget(name: "TurboJPEG", path: turboJPEGPath),
+    .target(name: "SharedJPEG", dependencies: ["TurboJPEG"], publicHeadersPath: "include")
+] : []
 
 let package = Package(
     name: "MTGScannerKit",
@@ -23,6 +35,7 @@ let package = Package(
     targets: [
         .target(
             name: "MTGScannerKit",
+            dependencies: hasOfflineDecoder ? ["SharedJPEG"] : [],
             path: "Sources/MTGScannerKit",
             resources: [
                 .process("Resources")
@@ -47,5 +60,5 @@ let package = Package(
                 .process("CropEvaluationFixtures")
             ]
         )
-    ]
+    ] + offlineDecoderTargets
 )

@@ -22,6 +22,9 @@ public final class AppModel {
         didSet { persistOnDeviceCrop() }
     }
 #if DEBUG
+    var debugOfflineStationRecognition: Bool {
+        didSet { preferences.set(debugOfflineStationRecognition, forKey: debugOfflineStationRecognitionKey) }
+    }
     var debugSaveRawCapturesToPhotoLibrary: Bool {
         didSet { preferences.set(debugSaveRawCapturesToPhotoLibrary, forKey: debugSaveRawCapturesKey) }
     }
@@ -72,6 +75,7 @@ public final class AppModel {
     private let apiBaseURLStoreKey = "api_base_url"
     private let onDeviceCropStoreKey = "on_device_crop_enabled"
 #if DEBUG
+    private let debugOfflineStationRecognitionKey = "debug_offline_station_recognition"
     private let debugSaveRawCapturesKey = "debug_save_raw_captures_to_photo_library"
 #endif
     private let autoScanCaptureDelayKey = "auto_scan_capture_delay"
@@ -96,6 +100,7 @@ public final class AppModel {
         self.apiBaseURL = preferences.string(forKey: apiBaseURLStoreKey) ?? AppConfig.defaultAPIBaseURL
         self.onDeviceCropEnabled = preferences.object(forKey: onDeviceCropStoreKey) as? Bool ?? true
 #if DEBUG
+        self.debugOfflineStationRecognition = preferences.bool(forKey: debugOfflineStationRecognitionKey)
         self.debugSaveRawCapturesToPhotoLibrary =
             preferences.object(forKey: debugSaveRawCapturesKey) as? Bool ?? false
 #endif

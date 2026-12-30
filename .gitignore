@@ -40,3 +40,6 @@ services/api/data/ck_prices/
 
 # Pi agent background task output
 .pi/tasks/
+
+# Optional local decoder for the offline recognition debug spike
+/apps/ios/MTGScannerKit/.offline-assets/

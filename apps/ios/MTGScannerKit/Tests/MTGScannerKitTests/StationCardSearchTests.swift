@@ -27,6 +27,29 @@ final class StationCardSearchTests: XCTestCase {
         XCTAssertNil(StationCardSearch.photoBox(upright: { [] }, sideways: { [box(hole)] }))
     }
 
+    func testCardAtDefaultZoomIsLargeEnough() {
+        // Measured in the scan station: a card covers about 5.5% of the picture at 1x.
+        let small = CGRect(x: 0.46, y: 0.37, width: 0.207, height: 0.261)
+        XCTAssertEqual(StationCardSearch.liveBoxes(zoom: 1, upright: { [] }, sideways: { [box(small)] }).count, 1)
+        XCTAssertNotNil(StationCardSearch.photoBox(zoom: 1, upright: { [] }, sideways: { [box(small)] }))
+    }
+
+    func testStationFloorHoleStaysTooSmallWhenZoomMakesItLarger() {
+        // The largest the hole measured at each zoom, as a share of the picture.
+        for (zoom, area) in [(1, 0.022), (1.333, 0.035), (2, 0.05)] {
+            let hole = CGRect(x: 0.4, y: 0.4, width: 0.2, height: area / 0.2)
+            XCTAssertTrue(
+                StationCardSearch.liveBoxes(zoom: zoom, upright: { [] }, sideways: { [box(hole)] }).isEmpty,
+                "zoom \(zoom)"
+            )
+        }
+    }
+
+    func testMinimumSizeStopsGrowingSoAZoomedInDistantCardStillCounts() {
+        let distant = CGRect(x: 0.4, y: 0.3, width: 0.2, height: 0.35)
+        XCTAssertEqual(StationCardSearch.liveBoxes(zoom: 4, upright: { [] }, sideways: { [box(distant)] }).count, 1)
+    }
+
     func testPhotoPrefersTheUprightCardAndKeepsSmallOnesForManualCapture() {
         let hole = stationFloorHole
         XCTAssertEqual(StationCardSearch.photoBox(upright: { [box(hole)] }, sideways: { [box(self.card)] }), hole)

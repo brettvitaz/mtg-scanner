@@ -240,6 +240,7 @@ struct ScanView: View {
             captureCoordinator: captureCoordinator,
             onZoomFactorChanged: { factor in
                 detectionViewModel.zoomFactor = factor
+                autoScanViewModel.zoomFactor = factor
                 if isActive && !needsZoomRestore { savedZoom = factor }
                 restoreCameraZoomIfNeeded()
             },

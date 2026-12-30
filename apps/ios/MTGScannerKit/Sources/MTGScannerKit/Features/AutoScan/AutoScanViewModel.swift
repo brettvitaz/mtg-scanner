@@ -42,6 +42,11 @@ final class AutoScanViewModel {
         didSet { presenceTracker.setZone(detectionZone) }
     }
 
+    /// The zoom the camera reports; cards look smaller at low zoom.
+    var zoomFactor: CGFloat = 1 {
+        didSet { presenceTracker.setZoomFactor(zoomFactor) }
+    }
+
     // MARK: - Child Objects
 
     let presenceTracker: CardPresenceTracker
@@ -413,7 +418,7 @@ extension AutoScanViewModel {
         guard acceptsCapture(from: sessionID) else { return true }
         let result = await cropCapturedPayload(payload)
         guard acceptsCapture(from: sessionID) else { return true }
-        if requiresCard, !(result.boundingBox.map(StationCardSearch.isCardSized) ?? false) {
+        if requiresCard, !(result.boundingBox.map { StationCardSearch.isCardSized($0, zoom: zoomFactor) } ?? false) {
             resumeWatchingWithoutScan(sessionID: sessionID)
             return false
         }

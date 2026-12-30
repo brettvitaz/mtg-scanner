@@ -39,6 +39,7 @@ final class CaptureZoomWiringTests: XCTestCase {
         for (preset, expected) in [(1.5, 1.5), (2, 2), (3, 2.4), (1, 1)] {
             control.onSelect(preset)
             try await waitForScanCount { !camera.isZoomMoving && abs(detection.zoomFactor - expected) < 0.001 }
+            XCTAssertEqual(model.zoomFactor, expected, accuracy: 0.001)
         }
         XCTAssertTrue(applied.contains { $0 > 1 && $0 < 1.5 })
         camera.applyPinch(scale: 1.73)

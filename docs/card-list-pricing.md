@@ -56,9 +56,9 @@ prices and buying quantities. Run `make ios-snapshot ROUTE=pricing-results` afte
 
 Select cards in Results, a collection, or a deck, then tap **Send…** to use them in
 Card Kingdom’s builder. Selling is the typical use, but the same list works for buying
-the cards or making a deck there. The review shows the listed buylist and retail
-totals, how many copies CK is not buying or has no known status for, and the exact
-list that will be sent. **Open Card Kingdom** opens CK’s builder in the default
+the cards or making a deck there. The review shows the buylist and retail totals, how
+many copies CK is not buying or has no known status for, and the exact list that will
+be sent. Unlike the list screens, its buylist total leaves out cards CK is not buying. **Open Card Kingdom** opens CK’s builder in the default
 browser with that list filled in. The user finishes on CK’s site; the app never submits
 an order or changes the saved cards. **Copy List** copies the same text for pasting
 elsewhere. Back returns to the list with the same cards selected.

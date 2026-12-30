@@ -160,6 +160,10 @@ page and filter UI tests, lint, the Debug device build and the Release build pas
 contains nothing offline. A build with everything except the last send page fixes was installed on the
 phone on December 30, 2026, and every saved card was unchanged.
 
+After the review fixes: 855 unit tests ran on both versions with no failures and 3 skipped, and the
+same app, interface, lint and build checks passed. On the station recordings a card replacing another
+was signalled 7 of 7 times (5 of 7 before), and no empty-station photo was newly kept.
+
 ## Original spike record
 
 Brett approved a separate linked worktree and the proposed debug-only integration. This worktree starts at cached origin/main 0ad1b14 (fetch could not resolve GitHub). Do not copy dirty changes, alter capture/crop, install on a phone, or ship this behavior.

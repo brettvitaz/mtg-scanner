@@ -74,6 +74,9 @@ public struct RootTabView: View {
         }
         .task {
             appModel.modelContext = modelContext
+#if DEBUG
+            OfflineCardDetails.completeSavedCards(in: modelContext)
+#endif
             await appModel.retryRecognitionFeedback()
         }
         .task { await appModel.updatePrices() }

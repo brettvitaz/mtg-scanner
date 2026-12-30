@@ -5,8 +5,16 @@ import Foundation
 enum CardArtwork {
     static func url(saved: String?, scryfallId: String?) -> URL? {
         if let saved, !saved.isEmpty { return URL(string: saved) }
-        guard let id = scryfallId.flatMap(UUID.init(uuidString:)) else { return nil }
-        return URL(string: "https://api.scryfall.com/cards/\(id.uuidString.lowercased())?format=image&version=normal")
+        return scryfallId.flatMap(link).flatMap(URL.init(string:))
+    }
+
+    static func link(scryfallId: String) -> String? {
+        guard let id = UUID(uuidString: scryfallId) else { return nil }
+        return "https://api.scryfall.com/cards/\(id.uuidString.lowercased())?format=image&version=normal"
+    }
+
+    static func setSymbolLink(setCode: String) -> String {
+        "https://svgs.scryfall.io/sets/\(setCode.lowercased()).svg"
     }
 }
 

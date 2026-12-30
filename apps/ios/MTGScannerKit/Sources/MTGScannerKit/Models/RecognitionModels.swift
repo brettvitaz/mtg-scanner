@@ -23,6 +23,9 @@ struct RecognitionResult: Codable {
 }
 
 struct RecognizedCard: Codable, Identifiable, Sendable {
+    /// Local results that did not settle the printing were right about this often on 600 saved scans.
+    static let uncertainConfidence = 0.7
+
     let id: UUID
     let title: String?
     let edition: String?

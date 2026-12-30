@@ -21,7 +21,9 @@ final class OfflineRecognitionBundleTests: XCTestCase {
         let result = try await DebugOfflineEngine(log: nil).recognize(data)
         XCTAssertNotNil(result.title)
         XCTAssertNil(result.foil)
-        XCTAssertNil(result.imageUrl)
+        let id = "d5f5399a-26c6-4ecd-9715-f6440f6958f1"
+        let details = try XCTUnwrap(OfflineCardDetails.Table.bundled()?.details(id: id))
+        XCTAssertEqual(details.setName, "Double Masters 2022")
     }
 }
 #endif

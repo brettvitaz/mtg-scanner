@@ -30,6 +30,17 @@
 
     let directory: URL
 
+    /// The pictures of every logged scan whose printing was unsure.
+    func unsureScans() -> Set<Data> {
+      struct Result: Decodable { let confident: Bool }
+      let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
+      let unsure = files.filter { file in
+        guard file.pathExtension == "json", let data = try? Data(contentsOf: file) else { return false }
+        return (try? JSONDecoder().decode(Result.self, from: data))?.confident == false
+      }
+      return Set(unsure.compactMap { try? Data(contentsOf: $0.deletingPathExtension().appendingPathExtension("jpg")) })
+    }
+
     /// Writes `<time>-<id>.jpg` and `.json`. A failed write never affects the scan.
     func record(_ result: OfflineRecognition, jpeg: Data) {
       let choice = result.choice

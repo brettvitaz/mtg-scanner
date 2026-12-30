@@ -26,13 +26,21 @@
       return faces.count > 1 ? [name] + faces : [name]
     }
 
-    func recognizedCard(confident: Bool, foil: Bool?) -> RecognizedCard {
+    func recognizedCard(confident: Bool, foil: Bool?, details: OfflineCardDetails?) -> RecognizedCard {
       RecognizedCard(
-        title: name, collectorNumber: collectorNumber, foil: foil,
+        title: name, edition: details?.setName, collectorNumber: collectorNumber, foil: foil,
+        confidence: confident ? Self.sureConfidence : RecognizedCard.uncertainConfidence,
         notes: Self.notes(confident: confident, finishKnown: foil != nil),
-        setCode: set, scryfallId: id
+        setCode: details?.setCode ?? set.uppercased(), rarity: details?.rarity, typeLine: details?.typeLine,
+        oracleText: details?.oracleText, manaCost: details?.manaCost, power: details?.power,
+        toughness: details?.toughness, loyalty: details?.loyalty, defense: details?.defense, scryfallId: id,
+        imageUrl: CardArtwork.link(scryfallId: id), setSymbolUrl: CardArtwork.setSymbolLink(setCode: set),
+        cardKingdomUrl: details?.cardKingdomLink(foil: foil ?? false),
+        cardKingdomFoilUrl: details?.cardKingdomFoilUrl, colorIdentity: details?.colorIdentity
       )
     }
+
+    private static let sureConfidence = 0.99
 
     private static func notes(confident: Bool, finishKnown: Bool) -> String {
       switch (confident, finishKnown) {

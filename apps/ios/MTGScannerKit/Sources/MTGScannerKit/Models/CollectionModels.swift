@@ -29,6 +29,8 @@ public final class CollectionItem {
     public var quantity: Int
     @Attribute(.externalStorage) public var resultScanJPEG: Data?
     public var originalRecognition: Data?
+    /// True when recognition could not settle the printing. Editing the card clears it.
+    public var isPrintingUncertain: Bool = false
 
     @Relationship(inverse: \CardCollection.items)
     public var collection: CardCollection?
@@ -99,7 +101,7 @@ public final class CollectionItem {
             edition: edition,
             collectorNumber: collectorNumber,
             foil: foil,
-            confidence: 1.0,
+            confidence: isPrintingUncertain ? RecognizedCard.uncertainConfidence : 1.0,
             setCode: setCode,
             rarity: rarity,
             typeLine: typeLine,
@@ -166,7 +168,7 @@ public final class CollectionItem {
 
     /// Create a copy of this item (for operations that need a standalone duplicate).
     func duplicate() -> CollectionItem {
-        CollectionItem(
+        let copy = CollectionItem(
             title: title,
             edition: edition,
             setCode: setCode,
@@ -190,6 +192,8 @@ public final class CollectionItem {
             qtyBuying: qtyBuying,
             quantity: quantity
         )
+        copy.isPrintingUncertain = isPrintingUncertain
+        return copy
     }
 }
 

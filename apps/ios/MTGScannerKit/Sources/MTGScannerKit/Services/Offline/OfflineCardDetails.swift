@@ -1,0 +1,107 @@
+#if DEBUG
+  import Foundation
+  import SwiftData
+
+  /// What the server adds to a recognized card, kept in the app so that local results are saved the same way.
+  struct OfflineCardDetails: Sendable {
+    let setCode: String?
+    let setName: String?
+    let rarity: String?
+    let typeLine: String?
+    let oracleText: String?
+    let manaCost: String?
+    let power: String?
+    let toughness: String?
+    let loyalty: String?
+    let defense: String?
+    let colorIdentity: String?
+    let cardKingdomUrl: String?
+    let cardKingdomFoilUrl: String?
+
+    func cardKingdomLink(foil: Bool) -> String? {
+      foil ? cardKingdomFoilUrl ?? cardKingdomUrl : cardKingdomUrl
+    }
+
+    final class Table {
+      static let fileName = "details.sqlite"
+
+      private let file: SQLiteFile
+
+      init(url: URL) throws { file = try SQLiteFile(url: url, readOnly: true) }
+
+      static func bundled(_ bundle: Bundle = .main) -> Table? {
+        guard let url = bundle.url(forResource: "OfflineRecognition/\(fileName)", withExtension: nil) else {
+          return nil
+        }
+        return try? Table(url: url)
+      }
+
+      func details(id: String) -> OfflineCardDetails? {
+        let columns = """
+          set_code, set_name, rarity, type_line, oracle_text, mana_cost, power, toughness, loyalty, defense,
+          color_identity, card_kingdom_url, card_kingdom_foil_url
+          """
+        return try? file.rows("SELECT \(columns) FROM details WHERE id = ?", [id.lowercased()]) { row in
+          OfflineCardDetails(
+            setCode: row.text(0), setName: row.text(1), rarity: row.text(2), typeLine: row.text(3),
+            oracleText: row.text(4), manaCost: row.text(5), power: row.text(6), toughness: row.text(7),
+            loyalty: row.text(8), defense: row.text(9), colorIdentity: row.text(10),
+            cardKingdomUrl: row.text(11), cardKingdomFoilUrl: row.text(12))
+        }.first
+      }
+    }
+
+    // MARK: - Cards saved by earlier builds
+
+    @MainActor
+    static func completeSavedCards(in context: ModelContext) {
+      guard let table = Table.bundled() else { return }
+      do {
+        try completeSavedCards(in: context, from: table, log: .standard)
+      } catch {
+        print("[Offline details] Could not complete saved cards: \(error)")
+      }
+    }
+
+    /// Earlier builds saved local results without a set name or details. Fills in only what is
+    /// missing, so quantities, prices, finishes and the person's own edits stay as they are.
+    @MainActor
+    @discardableResult
+    static func completeSavedCards(
+      in context: ModelContext, from table: Table, log: OfflineRunLog?
+    ) throws -> Int {
+      let query = FetchDescriptor<CollectionItem>(
+        predicate: #Predicate { $0.edition == "Unknown" && $0.scryfallId != nil })
+      let items = try context.fetch(query)
+      let unsureScans = items.isEmpty ? [] : log?.unsureScans() ?? []
+      var completed = 0
+      for item in items {
+        guard let details = item.scryfallId.flatMap(table.details), let setName = details.setName else { continue }
+        item.edition = setName
+        item.complete(with: details)
+        if let scan = item.resultScanJPEG { item.isPrintingUncertain = unsureScans.contains(scan) }
+        completed += 1
+      }
+      if completed > 0 { try context.save() }
+      return completed
+    }
+  }
+
+  extension CollectionItem {
+    fileprivate func complete(with details: OfflineCardDetails) {
+      setCode = details.setCode ?? setCode
+      rarity = rarity ?? details.rarity
+      typeLine = typeLine ?? details.typeLine
+      oracleText = oracleText ?? details.oracleText
+      manaCost = manaCost ?? details.manaCost
+      power = power ?? details.power
+      toughness = toughness ?? details.toughness
+      loyalty = loyalty ?? details.loyalty
+      defense = defense ?? details.defense
+      colorIdentity = colorIdentity ?? details.colorIdentity
+      cardKingdomUrl = cardKingdomUrl ?? details.cardKingdomLink(foil: foil)
+      imageUrl = imageUrl ?? scryfallId.flatMap(CardArtwork.link)
+      setSymbolUrl = setSymbolUrl ?? setCode.map(CardArtwork.setSymbolLink)
+    }
+  }
+#endif

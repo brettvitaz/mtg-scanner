@@ -29,6 +29,7 @@
     let seconds: [String: Double]
     /// How closely this picture matches the last kept one of the same name.
     let repeatMatch: OfflineSameScan.Match?
+    let details: OfflineCardDetails?
 
     var isRepeat: Bool { repeatMatch?.isSame ?? false }
 
@@ -43,7 +44,8 @@
         if isRepeat { throw OfflineError.repeatedScan }
       }
       switch choice.verdict {
-      case .match, .covered: return choice.row.recognizedCard(confident: choice.confident, foil: choice.foil)
+      case .match, .covered:
+        return choice.row.recognizedCard(confident: choice.confident, foil: choice.foil, details: details)
       case .unlisted:
         return RecognizedCard(
           title: choice.row.name, foil: choice.foil, notes: "Not in the card data. Check the card.")
@@ -74,7 +76,8 @@
       }
       let scan = timer.measure("shrink") { try? OfflineSameScan(pixels) }
       let match = timer.measure("compare") { lastScan.match(name: choice.row.name, scan: scan) }
-      let result = OfflineRecognition(choice: choice, text: text, seconds: timer.seconds, repeatMatch: match)
+      let result = OfflineRecognition(choice: choice, text: text, seconds: timer.seconds, repeatMatch: match,
+        details: resources.details.details(id: choice.row.id))
       if result.isKept(automatic: automatic) { lastScan.keep(name: choice.row.name, scan: scan) }
       return result
     }
@@ -117,6 +120,7 @@
     let assets: OfflineAssets
     let chooser: OfflineChooser
     let listMark: OfflineListMark
+    let details: OfflineCardDetails.Table
     private let model: MLModel
 
     init(root: URL) throws {
@@ -125,6 +129,7 @@
       chooser = OfflineChooser(catalog: assets.catalog, normalizer: normalizer)
       listMark = try OfflineListMark(
         template: OfflineAssets.load(OfflineListMark.Template.self, "list-mark.json", root))
+      details = try OfflineCardDetails.Table(url: root.appendingPathComponent(OfflineCardDetails.Table.fileName))
       let configuration = MLModelConfiguration()
       configuration.computeUnits = .cpuOnly
       model = try MLModel(

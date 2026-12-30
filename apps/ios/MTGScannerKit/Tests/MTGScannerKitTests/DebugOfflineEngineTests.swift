@@ -8,24 +8,21 @@
       let row = OfflineCatalogRow(
         id: "example", name: "Card", set: "abc", collectorNumber: "7", artist: "", year: 2020,
         promo: false, odd: false, foil: nil)
-      let result = row.recognizedCard(confident: true, foil: nil)
+      let result = row.recognizedCard(confident: true, foil: nil, details: nil)
       XCTAssertEqual(result.title, "Card")
       XCTAssertEqual(result.scryfallId, "example")
-      XCTAssertEqual(result.confidence, 0)
       XCTAssertNil(result.foil)
-      XCTAssertNil(result.imageUrl)
-      XCTAssertNil(result.setSymbolUrl)
-      XCTAssertNotEqual(result.notes, row.recognizedCard(confident: false, foil: nil).notes)
+      XCTAssertNotEqual(result.notes, row.recognizedCard(confident: false, foil: nil, details: nil).notes)
     }
 
     func testKnownFinishReachesTheResultAndIsNotFlaggedForReview() {
       let row = OfflineCatalogRow(
         id: "example", name: "Card", set: "abc", collectorNumber: "7", artist: "", year: 2020,
         promo: false, odd: false, foil: nil)
-      let foil = row.recognizedCard(confident: true, foil: true)
+      let foil = row.recognizedCard(confident: true, foil: true, details: nil)
       XCTAssertEqual(foil.foil, true)
       XCTAssertEqual(foil.notes, "Local match.")
-      XCTAssertEqual(row.recognizedCard(confident: true, foil: false).foil, false)
+      XCTAssertEqual(row.recognizedCard(confident: true, foil: false, details: nil).foil, false)
     }
 
     func testAutomaticCapturesDropWhatCannotBeANewCard() throws {
@@ -61,7 +58,7 @@
         promo: false, odd: false, foil: nil)
       let choice = OfflineChoice(
         row: row, confident: false, nameScore: 1, printingMargin: 0, listMark: nil, foil: nil, verdict: verdict)
-      return OfflineRecognition(choice: choice, text: OfflineText(), seconds: [:], repeatMatch: match)
+      return OfflineRecognition(choice: choice, text: OfflineText(), seconds: [:], repeatMatch: match, details: nil)
     }
 
     func testMissingAssetsFailClosed() throws {
@@ -114,7 +111,7 @@
       OfflineRunLog(directory: directory).record(
         OfflineRecognition(
           choice: choice, text: OfflineText(), seconds: ["encode": 0.5],
-          repeatMatch: OfflineSameScan.Match(card: 0.99, edge: 0.5)), jpeg: Data([1, 2]))
+          repeatMatch: OfflineSameScan.Match(card: 0.99, edge: 0.5), details: nil), jpeg: Data([1, 2]))
       let files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
       let image = try XCTUnwrap(files.first { $0.pathExtension == "jpg" })
       XCTAssertEqual(try Data(contentsOf: image), Data([1, 2]))

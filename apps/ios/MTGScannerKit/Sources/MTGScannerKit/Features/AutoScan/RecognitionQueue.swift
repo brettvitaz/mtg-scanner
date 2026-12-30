@@ -207,6 +207,7 @@ final class RecognitionQueue {
         if let context = job.modelContext {
             let item = CollectionItem(from: card)
             item.attachOfflineResultEvidence(payload: job.payload)
+            item.isPrintingUncertain = card.confidence <= RecognizedCard.uncertainConfidence
             item.addedAt = job.capturedAt
             context.insert(item)
             onCardIdentified?(card)

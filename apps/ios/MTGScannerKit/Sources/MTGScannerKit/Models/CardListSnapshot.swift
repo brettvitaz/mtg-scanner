@@ -10,6 +10,7 @@ struct CardItemSnapshot: Equatable, Identifiable {
     var quantity: Int
     let resultScanJPEG: Data?
     let originalRecognition: Data?
+    let isPrintingUncertain: Bool
 
     init(_ item: CollectionItem) {
         id = item.id
@@ -21,6 +22,7 @@ struct CardItemSnapshot: Equatable, Identifiable {
         quantity = item.quantity
         resultScanJPEG = item.resultScanJPEG
         originalRecognition = item.originalRecognition
+        isPrintingUncertain = item.isPrintingUncertain
     }
 
     func matches(_ other: Self) -> Bool {
@@ -49,7 +51,8 @@ struct CardItemSnapshot: Equatable, Identifiable {
         lhs.id == rhs.id && lhs.quantity == rhs.quantity && lhs.addedAt == rhs.addedAt
             && lhs.card.foil == rhs.card.foil && lhs.printingMetadata == rhs.printingMetadata
             && lhs.resultScanJPEG == rhs.resultScanJPEG && lhs.originalRecognition == rhs.originalRecognition
-            && lhs.priceRetail == rhs.priceRetail && lhs.priceBuy == rhs.priceBuy && lhs.qtyBuying == rhs.qtyBuying
+            && lhs.isPrintingUncertain == rhs.isPrintingUncertain && lhs.priceRetail == rhs.priceRetail
+            && lhs.priceBuy == rhs.priceBuy && lhs.qtyBuying == rhs.qtyBuying
     }
 
     func restoreValues(on item: CollectionItem) {
@@ -62,6 +65,7 @@ struct CardItemSnapshot: Equatable, Identifiable {
         item.quantity = quantity
         item.resultScanJPEG = resultScanJPEG
         item.originalRecognition = originalRecognition
+        item.isPrintingUncertain = isPrintingUncertain
     }
 
     func makeItem() -> CollectionItem {

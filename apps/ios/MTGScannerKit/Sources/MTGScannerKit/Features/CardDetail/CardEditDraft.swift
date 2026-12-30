@@ -90,6 +90,7 @@ extension CollectionItem {
         setSymbolUrl = printing.setSymbolUrl
         cardKingdomUrl = foil ? (printing.cardKingdomFoilUrl ?? printing.cardKingdomUrl) : printing.cardKingdomUrl
         colorIdentity = printing.colorIdentity
+        isPrintingUncertain = false
         applyRules(from: printing)
         if !request.matches(self) {
             clearPrices()

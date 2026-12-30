@@ -53,14 +53,14 @@ final class OfflineRecognitionQueueTests: XCTestCase {
         let container = try makeContainer()
         let queue = makeQueue { data, _ in
             XCTAssertEqual(data, jpeg.uploadData)
-            return RecognizedCard(title: "Lightning Bolt")
+            return RecognizedCard(title: "Lightning Bolt", confidence: 0.7)
         }
         queue.enqueue(payload: jpeg, isCropped: true, apiBaseURL: "", modelContext: container.mainContext,
                       offlineStation: true)
         let item = try await result(queue, container)
         XCTAssertEqual(item.title, "Lightning Bolt")
         XCTAssertEqual(item.resultScanJPEG, jpeg.uploadData)
-        XCTAssertTrue(item.isOfflineStationReview)
+        XCTAssertTrue(item.isPrintingUncertain)
         XCTAssertNil(item.collection)
         XCTAssertNil(item.deck)
     }

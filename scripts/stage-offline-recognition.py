@@ -5,6 +5,7 @@ import hashlib
 import json
 import plistlib
 import shutil
+import sqlite3
 import subprocess
 import tempfile
 from pathlib import Path
@@ -24,6 +25,7 @@ PINS = {
     f"{CATALOG}/refs.f32": "7b620c1a2d81168ffd79371ab8ae493d8627e3c37fc813995781d53e00958c37",
     f"{CATALOG}/refs.json": "3fad702a46482d53b98cbe07accb784abc3fe767b004e2d943a274b88cbb3c2a",
     f"{CATALOG}/paper-catalog.json": "34d2b2cfbae7b7cdfbd597c5d6838275ef76fcf09321476a62636f2b6fe3bade",
+    f"{CATALOG}/card-details.json": "5c819fdbdb817c8f950c07835eec9849fea98ee0608b6fb08a05a8bdc20b1263",
     f"{CATALOG}/list-mark.json": "1b9ac56f2ae6344e30bfca23159ac1d3cb1e928d3e87277b184e229c0ea4811f",
     f"{RUN}/unicode.json": "6b9a76306caa69248a8abca62349d48cc71067f9d94f26a689335a356c7e7cb3",
     f"{MODEL}/Manifest.json": "36815b95e47ae8bcdedb70b5ea54d6e4842287e6aae34df5d4f2d11f13aabdbc",
@@ -39,6 +41,12 @@ DIMENSIONS = 512
 ODD_LAYOUTS = {
     "planar", "vanguard", "scheme", "emblem", "art_series", "front_card", "double_faced_token",
 }
+
+
+DETAILS = (
+    "set_code", "set_name", "rarity", "type_line", "oracle_text", "mana_cost", "power", "toughness",
+    "loyalty", "defense", "color_identity", "card_kingdom_url", "card_kingdom_foil_url",
+)
 
 
 def digest(path: Path) -> str:
@@ -87,6 +95,20 @@ def write_catalog(research: Path, bundle: Path) -> None:
     })
 
 
+def write_details(research: Path, bundle: Path) -> None:
+    """The card details that the API would add to a recognized card; see OfflineCardDetails."""
+    cards = json.loads((research / CATALOG / "card-details.json").read_text())
+    database = sqlite3.connect(bundle / "details.sqlite")
+    columns = ", ".join(f"{name} TEXT" for name in DETAILS)
+    database.execute(f"CREATE TABLE details (id TEXT PRIMARY KEY, {columns}) WITHOUT ROWID")
+    database.executemany(
+        f"INSERT INTO details VALUES ({', '.join('?' * (len(DETAILS) + 1))})",
+        ([card["scryfall_id"], *(card.get(name) for name in DETAILS)] for card in cards),
+    )
+    database.commit()
+    database.close()
+
+
 def copy_model(research: Path, scratch: Path, bundle: Path) -> None:
     for name in PINS:
         if name.startswith(MODEL + "/"):
@@ -108,6 +130,7 @@ def create_bundle(research: Path, scratch: Path) -> Path:
     for name, source in COPIED.items():
         shutil.copyfile(research / source, bundle / name)
     write_catalog(research, bundle)
+    write_details(research, bundle)
     for notice in ("LICENSE.md", "README.ijg"):
         shutil.copyfile(research / UPSTREAM / notice, bundle / f"libjpeg-turbo-{notice}")
     copy_model(research, scratch, bundle)

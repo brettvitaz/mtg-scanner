@@ -13,7 +13,7 @@ struct CardKingdomBuilderScreen: View {
             }
         }
         .overlay {
-            if let message = state.errorMessage {
+            if !state.hasLoaded, let message = state.errorMessage {
                 ContentUnavailableView(
                     "Card Kingdom didn’t open", systemImage: "wifi.exclamationmark",
                     description: Text("\(message)\n\nGo back to try again or copy the list.")
@@ -22,6 +22,11 @@ struct CardKingdomBuilderScreen: View {
             } else if state.isLoading {
                 ProgressView()
             }
+        }
+        .alert("Page didn’t load", isPresented: $state.showsLoadAlert) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(state.errorMessage ?? "")
         }
         .navigationTitle("Card Kingdom")
         .navigationBarTitleDisplayMode(.inline)
@@ -34,19 +39,26 @@ struct CardKingdomBuilderScreen: View {
 final class CardKingdomPageState {
     private(set) var isLoading = true
     private(set) var errorMessage: String?
+    /// Once a page has loaded, a later failure leaves it usable, so it only gets an alert.
+    private(set) var hasLoaded = false
+    var showsLoadAlert = false
 
     func started() {
         isLoading = true
         errorMessage = nil
     }
 
-    func finished() { isLoading = false }
+    func finished() {
+        isLoading = false
+        hasLoaded = true
+    }
 
     func failed(_ error: Error) {
         isLoading = false
         // A newer navigation replacing this one is not a failure.
         guard (error as? URLError)?.code != .cancelled else { return }
         errorMessage = error.localizedDescription
+        showsLoadAlert = hasLoaded
     }
 }
 

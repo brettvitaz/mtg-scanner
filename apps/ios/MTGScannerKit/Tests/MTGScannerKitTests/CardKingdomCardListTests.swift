@@ -101,24 +101,52 @@ final class CardKingdomCardListTests: XCTestCase {
         XCTAssertNil(CardKingdomBuilderRequest.link(lines: [String(repeating: "a", count: room + 1)]))
     }
 
-    func testOpenButtonSendsShortListToBrowserAndKeepsLongListInApp() throws {
+    func testOpenButtonSendsShortListToBrowser() throws {
+        let den = CollectionItem(title: "Ancient Den", edition: "", setCode: "MRD", collectorNumber: "278")
+        let result = try tapOpen(items: [den], browserResult: .handled)
+        // Exact printing is the default format.
+        XCTAssertEqual(result.opened.map(\.absoluteString),
+                       ["https://www.cardkingdom.com/builder?c=1%20Ancient%20Den%20%5BMRD%5D%20278"])
+        XCTAssertFalse(result.opener.showsInAppPage)
+    }
+
+    func testOpenButtonShowsLongListInApp() throws {
+        let many = (1...500).map { CollectionItem(title: "Long card name \($0)", edition: "") }
+        let view = CardKingdomSendView(list: CardKingdomCardList(items: many))
+        XCTAssertNoThrow(try view.inspect().find(textWhere: { text, _ in text.contains("opens inside the app") }))
+        let result = try tapOpen(items: many, browserResult: .handled)
+        XCTAssertTrue(result.opened.isEmpty)
+        XCTAssertTrue(result.opener.showsInAppPage)
+    }
+
+    func testOpenButtonShowsListInAppWhenBrowserDoesNotOpen() async throws {
+        let result = try tapOpen(items: [CollectionItem(title: "Plains", edition: "")], browserResult: .discarded)
+        for _ in 0..<100 where !result.opener.showsInAppPage { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertTrue(result.opener.showsInAppPage)
+    }
+
+    private func tapOpen(
+        items: [CollectionItem], browserResult: OpenURLAction.Result
+    ) throws -> (opened: [URL], opener: CardKingdomBuilderOpener) {
         var opened: [URL] = []
         let browser = OpenURLAction { url in
             opened.append(url)
-            return .handled
+            return browserResult
         }
-        let den = CollectionItem(title: "Ancient Den", edition: "", setCode: "MRD", collectorNumber: "278")
-        let short = CardKingdomSendView(list: CardKingdomCardList(items: [den])).environment(\.openURL, browser)
-        try short.inspect().find(button: "Open Card Kingdom").tap()
-        // Exact printing is the default format.
-        XCTAssertEqual(opened.map(\.absoluteString),
-                       ["https://www.cardkingdom.com/builder?c=1%20Ancient%20Den%20%5BMRD%5D%20278"])
+        let opener = CardKingdomBuilderOpener()
+        let view = CardKingdomSendView(list: CardKingdomCardList(items: items), opener: opener)
+        try view.environment(\.openURL, browser).inspect().find(button: "Open Card Kingdom").tap()
+        return (opened, opener)
+    }
 
-        let many = (1...500).map { CollectionItem(title: "Long card name \($0)", edition: "") }
-        let long = CardKingdomSendView(list: CardKingdomCardList(items: many)).environment(\.openURL, browser)
-        XCTAssertNoThrow(try long.inspect().find(textWhere: { text, _ in text.contains("opens inside the app") }))
-        try long.inspect().find(button: "Open Card Kingdom").tap()
-        XCTAssertEqual(opened.count, 1)
+    func testIncompleteTotalIsMarkedPartial() throws {
+        let priced = CollectionItem(title: "Priced", edition: "", priceRetail: "$2.00", priceBuy: "$1.00")
+        let unpriced = CollectionItem(title: "Unpriced", edition: "", priceRetail: "$3.00")
+        let partial = CardKingdomSendView(list: CardKingdomCardList(items: [priced, unpriced]))
+        let marks = try partial.inspect().findAll(ViewType.Text.self, where: { try $0.string() == "Partial" })
+        XCTAssertEqual(marks.count, 1, "Only the buylist total is missing a price")
+        let complete = CardKingdomSendView(list: CardKingdomCardList(items: [priced]))
+        XCTAssertThrowsError(try complete.inspect().find(text: "Partial"))
     }
 
     func testSendRequestContainsOnlySelectedCards() throws {
@@ -139,5 +167,18 @@ final class CardKingdomCardListTests: XCTestCase {
         state.started()
         XCTAssertNil(state.errorMessage)
         XCTAssertTrue(state.isLoading)
+    }
+
+    func testLaterFailureKeepsTheLoadedPage() {
+        let state = CardKingdomPageState()
+        state.failed(URLError(.timedOut))
+        XCTAssertFalse(state.hasLoaded)
+        XCTAssertFalse(state.showsLoadAlert)
+        state.started()
+        state.finished()
+        state.started()
+        state.failed(URLError(.timedOut))
+        XCTAssertTrue(state.hasLoaded)
+        XCTAssertTrue(state.showsLoadAlert)
     }
 }

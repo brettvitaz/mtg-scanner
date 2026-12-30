@@ -190,7 +190,6 @@
 		F30000000000000000000002 /* PriceFilterFieldTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PriceFilterFieldTests.swift; sourceTree = "<group>"; };
 		F40000000000000000000003 /* OfflineRecognitionBundleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OfflineRecognitionBundleTests.swift; sourceTree = "<group>"; };
 		F50000000000000000000003 /* ZoomPresetActionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZoomPresetActionTests.swift; sourceTree = "<group>"; };
-||||||| 3c00249
 		F70000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardKingdomSendTests.swift; sourceTree = "<group>"; };
 		F20000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PriceFilterNavigationTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */

@@ -21,6 +21,11 @@ final class CardKingdomSendTests: XCTestCase {
 
         XCTAssertTrue(app.buttons["Open Card Kingdom"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Cancel"].exists)
+        XCTAssertFalse(app.buttons["Library"].exists, "Only Back should leave the page")
+        let button = app.buttons["Open Card Kingdom"].frame
+        let card = app.cells.firstMatch.frame
+        XCTAssertEqual(button.minX, card.minX, accuracy: 1)
+        XCTAssertEqual(button.maxX, card.maxX, accuracy: 1)
         attachScreenshot(of: app, named: "send-review")
         // The choice is remembered between runs, so pick each one.
         choose("Exact printing", in: app)
@@ -31,6 +36,7 @@ final class CardKingdomSendTests: XCTestCase {
         app.buttons["Back"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Exit selection mode"].waitForExistence(timeout: 5))
         XCTAssertTrue(send.isEnabled)
+        XCTAssertTrue(app.buttons["Library"].exists)
         attachScreenshot(of: app, named: "send-returned")
     }
 

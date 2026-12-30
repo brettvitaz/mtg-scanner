@@ -15,8 +15,8 @@ installing the debug build on their iPhone for this test on December 29, 2026.
    copyright year and artist. Partial or misread text still counts.
 4. When the chosen printing has a List twin, `OfflineListMark` looks for the planeswalker
    mark in the lower left corner. If the crop cuts that corner off, the result is unsure.
-5. A result is a "Local match" only when the evidence clearly separates one printing.
-   Otherwise it is a "Local best guess" to check.
+5. A result is certain only when the evidence clearly separates one printing. Otherwise the
+   card is saved with `isPrintingUncertain`, which shows as 70% until someone edits the card.
 
 Comparing set symbols with aligned reference images was tried and left out. It decided
 1 of 600 cards and would have needed reference images on the phone.
@@ -71,8 +71,8 @@ with the reference image of its pick (pick visible, so not blind).
 - **Finish:** from M15 on, a star beside the set code marks a foil. Vision read it as a star on
   112 older scans and all 7 star cards from the phone test. By eye, 2 blurred stars passed for
   dots, and one false star was body text, which the set code check drops. A confident printing
-  sold in only one finish also settles it. Otherwise the result asks for a finish review: mostly
-  older cards, whose foils carry no printed mark.
+  sold in only one finish also settles it. Otherwise the card is saved as non-foil: mostly
+  older cards, whose foils carry no printed mark, so an older foil is still saved wrongly.
 
 - **False captures:** live frames reach the card model a quarter turn from upright, which hid many
   borderless and white-bordered cards and let the empty station pass. `StationCardSearch` now looks
@@ -94,6 +94,15 @@ with the reference image of its pick (pick visible, so not blind).
 - **Camera angle:** the preview and Table photos follow the camera's own rotation coordinator,
   because an unfolded phone's screen is not aligned with its camera. Station photos stay fixed to
   the phone body. Simulators have no folding phone, so this still needs a check on the device.
+
+- **Saved like other cards:** `details.sqlite` in the bundle holds what the API would add (set name,
+  rarity, type, rules text, color identity, Card Kingdom links) for 108,367 printings; 6,304 of them
+  have no rules text. At launch, `OfflineCardDetails.completeSavedCards` fills in cards that earlier
+  builds saved as "Unknown", without touching quantity, finish, prices or edits. It marks the
+  uncertain ones from the run log. On a copy of a real library it completed all 104 such cards and
+  changed no other card.
+- **Pictures and prices without the API:** pictures come from Scryfall by card ID. Card Kingdom's
+  price list is checked daily on Wi-Fi and kept for offline use, with its age shown.
 
 Open: printings in other languages, and border color as evidence.
 
@@ -119,6 +128,10 @@ failures and 3 skipped. The app-hosted tests passed on both; one price-field tes
 the Release build succeeded, and Release still contains nothing offline. Picks, confidence and
 finish were unchanged on 4,877 saved scans; two more saved batches stopped on a Vision error.
 
+After the normal-card, picture and price changes: 801 unit tests ran on both versions with no
+failures and 3 skipped. The app-hosted tests passed on both, and lint, the Debug device build and
+the Release build succeeded. This build has not been installed on the phone.
+
 ## Original spike record
 
 Brett approved a separate linked worktree and the proposed debug-only integration. This worktree starts at cached origin/main 0ad1b14 (fetch could not resolve GitHub). Do not copy dirty changes, alter capture/crop, install on a phone, or ship this behavior.
@@ -140,8 +153,8 @@ open apps/ios/MTGScanner.xcworkspace
 ```
 
 The staging command refuses to overwrite an existing stage. It never downloads
-anything. The stage contains about 563 MB of model, vectors and metadata, plus
-the ignored arm64 device/simulator decoder XCFramework. No scan photos or
+anything. The stage contains about 563 MB of model, vectors and metadata, a 38 MB
+card details database, plus the ignored arm64 device/simulator decoder XCFramework. No scan photos or
 derived query fixtures are packaged. Start a fresh Xcode build after staging,
 using Debug and an arm64 simulator or device build destination. A clean checkout
 can still build without staging; opting in there produces an unresolved result
@@ -154,13 +167,9 @@ photo imports still use the normal API. Turning it off restores the normal
 path for new captures without changing jobs already queued. CoreML, vectors and
 metadata load lazily on first local recognition and stay cached for the queue's
 lifetime. Results retain the Station JPEG, or the source frame when cropping
-produced nothing. Recognition guesses are review candidates; a local failure
-becomes an Unknown result, not an upload. The captured image remains visible in
-Results editing. Offline results cannot enqueue correction-feedback uploads;
-the existing printings search/price features were not rewritten for offline use.
-The Results storage model still uses the legacy Bool, but offline detail labels
-mark guesses and finish as review-only. Verify finish and exact printing before
-adding to a list.
+produced nothing. A local failure becomes an Unknown result, not an upload. The captured image
+remains visible in Results editing. Offline results cannot enqueue correction-feedback uploads,
+and the printings search still uses the API. Results look like any other card.
 
 ## Boundaries
 

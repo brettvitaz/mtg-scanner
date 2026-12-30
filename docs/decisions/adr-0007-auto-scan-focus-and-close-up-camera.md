@@ -133,3 +133,16 @@ still prevent zoom from starting. Navigation and explicit Stop retain their sema
 Preview-only Station reframing is a separate design question for the user’s iPhone 17 Pro.
 Do not shift sensor-space detection/crop coordinates or alter full captured photos to
 compensate for a mount-specific low card position.
+
+## Scene interruption coordination (PR #139 review correction)
+
+Root scene visibility suspends the capture model before stopping the camera.
+An inactive/background Station retains started activity as Paused, cancels
+unaccepted settlement and invalidates its tracking generation. Accepted photo/crop
+work and recognition survive. Foreground activation resets the reference and
+requires existing warmup samples before Ready; explicit Stop/navigation still stop.
+This closes the reviewed path where a live settle timer requested a stopped camera
+and left a persistent unavailable-photo failure. Hosted production-wiring tests
+cover the deadline, stale readiness, accepted work and Stop/navigation; native
+workflow evidence and physical acceptance remain separate. See L5 in the
+[canonical capture contract](../plans/capture-rework.md).

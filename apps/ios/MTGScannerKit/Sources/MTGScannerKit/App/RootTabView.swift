@@ -15,8 +15,10 @@ public struct RootTabView: View {
         _cameraSession = State(initialValue: CameraSessionManager())
     }
 
-    init(cameraSession: CameraSessionManager) {
-        captureContent = nil
+    init(cameraSession: CameraSessionManager, captureModel: AutoScanViewModel = AutoScanViewModel(),
+         captureContent: ((DetectionMode, Bool) -> AnyView)? = nil) {
+        self.captureContent = captureContent
+        _captureModel = State(initialValue: captureModel)
         _cameraSession = State(initialValue: cameraSession)
     }
 
@@ -82,6 +84,7 @@ public struct RootTabView: View {
     }
     private func updateCameraVisibility() {
         let captureSelected = appModel.selectedTab == .table || appModel.selectedTab == .station
+        captureModel.setSceneActive(scenePhase == .active)
         cameraSession.setCaptureVisible(captureSelected && scenePhase == .active)
     }
 

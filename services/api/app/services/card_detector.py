@@ -624,7 +624,7 @@ class CardDetector:
             if region.corners:
                 points = np.array(region.corners, dtype=np.int32).reshape((-1, 1, 2))
                 cv2.polylines(image, [points], True, color, 3)
-                anchor = tuple(points[0][0])
+                anchor = (int(points[0][0][0]), int(points[0][0][1]))
             else:
                 cv2.rectangle(image, (region.x, region.y), (region.x + region.width, region.y + region.height), color, 3)
                 anchor = (region.x, region.y)

@@ -68,12 +68,13 @@ final class AutoScanViewModel {
     private(set) var scanSessionID = UUID()
     private var captureOperationID: UUID?
     private var preservedCaptureSessionID: UUID?
+    private var isSceneActive = true
     var isZoomMoving = false {
         didSet { zoomMotionDidChange(from: oldValue) }
     }
     private var isZoomSettling = false
     private var zoomSettlementTask: Task<Void, Never>?
-    var canChangeZoom: Bool { captureOperationID == nil }
+    var canChangeZoom: Bool { captureOperationID == nil && isSceneActive }
     var canCaptureManually: Bool { canChangeZoom && !isZoomMoving }
     private var capturePhoto: (@MainActor () async -> RecognitionImagePayload?)?
     private(set) var captureFocusPoint: CGPoint?
@@ -131,7 +132,7 @@ final class AutoScanViewModel {
 
     private func setupSignalHandler() {
         presenceTracker.onReadinessChanged = { [weak self] ready, session in
-            guard let self, session == scanSessionID else { return }
+            guard let self, isSceneActive, session == scanSessionID else { return }
             isTrackerReady = ready
         }
         presenceTracker.onNewCardSignal = { [weak self] boundingBox, sessionID in
@@ -157,7 +158,7 @@ final class AutoScanViewModel {
     // MARK: - Controls
 
     func start() {
-        guard !isActive, !isZoomMoving else { return }
+        guard !isActive, !isZoomMoving, isSceneActive else { return }
         resetSession()
         isActive = true
         captureFailure = nil
@@ -168,12 +169,7 @@ final class AutoScanViewModel {
     /// Stops new captures while allowing the accepted photo and crop to finish.
     func pauseForNavigation() {
         captureCoordinator?.cancelZoom()
-        if captureOperationID == nil {
-            settleTask?.cancel()
-        } else if preservedCaptureSessionID == nil {
-            preservedCaptureSessionID = scanSessionID
-        }
-        settleTask = nil
+        preserveAcceptedCapture()
         resetScanningState()
     }
 
@@ -260,7 +256,7 @@ final class AutoScanViewModel {
     /// Sampling continues during capture preparation to learn the next baseline without
     /// delaying Ready. The tracker cannot emit another arrival until capture acknowledgement.
     func processFrame(_ sampleBuffer: CMSampleBuffer) {
-        guard isActive, !isPausedForZoom, captureFailure == nil, !isZoomMoving else { return }
+        guard isSceneActive, isActive, !isPausedForZoom, captureFailure == nil, !isZoomMoving else { return }
         presenceTracker.processFrame(sampleBuffer, allowCapture: captureState == .watching && canCaptureManually)
     }
 
@@ -385,7 +381,8 @@ extension AutoScanViewModel {
     }
 
     var stationStatus: StationStatus {
-        if !canChangeZoom { return .capturing }
+        if captureOperationID != nil { return .capturing }
+        if isActive && !isSceneActive { return .paused }
         if isPausedForZoom || captureFailure != nil { return .paused }
         guard isActive else { return .stopped }
         if captureState == .settling { return .settling }
@@ -531,7 +528,7 @@ private extension AutoScanViewModel {
     func zoomMotionDidChange(from wasMoving: Bool) {
         guard wasMoving != isZoomMoving else { return }
         cancelZoomSettlement()
-        guard !isZoomMoving, isActive else { return }
+        guard !isZoomMoving, isActive, isSceneActive else { return }
         isZoomSettling = true
         let sessionID = scanSessionID
         zoomSettlementTask = Task { [weak self] in
@@ -554,4 +551,30 @@ private extension AutoScanViewModel {
         zoomSettlementTask = nil
         isZoomSettling = false
     }
+}
+
+// MARK: - Scene lifecycle
+extension AutoScanViewModel {
+    /// Suspend authorization before the root stops the camera; resume with a new learned reference.
+    func setSceneActive(_ active: Bool) {
+        guard isSceneActive != active else { return }
+        isSceneActive = active
+        if !active {
+            captureCoordinator?.cancelZoom()
+            cancelZoomSettlement()
+            preserveAcceptedCapture()
+            captureState = .watching
+        }
+        resetSession()
+    }
+
+    private func preserveAcceptedCapture() {
+        if captureOperationID == nil {
+            settleTask?.cancel()
+        } else if preservedCaptureSessionID == nil {
+            preservedCaptureSessionID = scanSessionID
+        }
+        settleTask = nil
+    }
+
 }

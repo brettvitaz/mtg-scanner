@@ -35,6 +35,12 @@
         ? shortened : similarNames(letters).merging(shortened, uniquingKeysWith: max)
     }
 
+    /// Names spelled exactly as in the line, ignoring very short ones that turn up by accident.
+    func exactNames(_ line: String) -> Set<String> {
+      let text = normalizer.normalize(line)
+      return text.unicodeScalars.count >= 4 ? names[text] ?? [] : []
+    }
+
     /// Mana symbols are often read as one or two extra words after the name.
     private func matchesWithoutTrailingWords(_ text: String) -> [String: Double] {
       let words = text.split(separator: " ")

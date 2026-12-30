@@ -6,12 +6,14 @@
     private(set) var sets = Set<String>()
     private(set) var numbers = Set<String>()
     private(set) var years = Set<Int>()
+    /// From M15 on, a star between set code and language marks a foil and a dot a nonfoil card.
+    private(set) var foil: Bool?
     /// Normalized footer text, used to look for artist names.
     private(set) var text = ""
     /// False when the crop cuts off the area beside the collector line, where the List mark prints.
     private(set) var showsCorner = false
 
-    private static let setCode = pattern(#"^\W*([a-z0-9](?:\s?[a-z0-9]){2,4})\s*\W{0,3}\s*en\b"#)
+    private static let setCode = pattern(#"^\W*([a-z0-9](?:\s?[a-z0-9]){2,4})\s*(\W{0,3}?)\s*en\b"#)
     private static let numberOfTotal = pattern(#"(?<![\d.])([1-9]\d{0,2}|0\d{1,3})\s?/\s?(\d{2,3})(?!\d)"#)
     private static let guildKitNumber = pattern(#"^\W*(gr\d{1,2})\s?/"#)
     private static let numberFirst = pattern(#"^\W*(\d{3,4})(?:\s+[curmlspt]\b.*)?$"#)
@@ -33,9 +35,12 @@
 
     private mutating func read(_ line: OfflineTextLine, validSets: Set<String>) {
       let text = line.text.lowercased()
-      if line.x < 0.42, let code = Self.first(Self.setCode, text) {
-        let joined = code.filter { !$0.isWhitespace }
-        if validSets.contains(joined) { sets.insert(joined) }
+      if line.x < 0.42, let match = Self.matches(Self.setCode, text).first {
+        let joined = match[0].filter { !$0.isWhitespace }
+        if validSets.contains(joined) {
+          sets.insert(joined)
+          readFinish(match[1])
+        }
       }
       for match in Self.matches(Self.numberOfTotal, text) where (Int(match[1]) ?? 0) >= 40 {
         numbers.insert(Self.withoutLeadingZeros(match[0]))
@@ -49,6 +54,15 @@
       if Self.first(Self.copyright, text) != nil,
         let latest = Self.matches(Self.year, text).compactMap({ Int($0[0]) }).max() {
         years.insert(latest)
+      }
+    }
+
+    /// A blurred star can pass for a dot, but a dot is not read as a star, so any star wins.
+    private mutating func readFinish(_ separator: String) {
+      if separator.contains(where: { "*★☆".contains($0) }) {
+        foil = true
+      } else if foil == nil, separator.contains(where: { "•·-".contains($0) }) {
+        foil = false
       }
     }
 

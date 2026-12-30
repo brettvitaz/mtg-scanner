@@ -59,7 +59,7 @@ def verify_inputs(research: Path) -> None:
 
 def catalog_row(card: dict) -> dict:
     """The fields the app compares with a scan; see OfflineCatalogRow."""
-    return {
+    row = {
         "id": card["id"],
         "name": card["name"],
         "set": card["set"],
@@ -70,6 +70,10 @@ def catalog_row(card: dict) -> dict:
         "odd": card["layout"] in ODD_LAYOUTS or bool(card["oversized"])
         or card["set_type"] == "memorabilia" or card["set"] == "unk",
     }
+    # Only a printing sold in a single finish settles it; etched cards count as foil.
+    if len({finish == "nonfoil" for finish in card["finishes"]}) == 1:
+        row["foil"] = "nonfoil" not in card["finishes"]
+    return row
 
 
 def write_catalog(research: Path, bundle: Path) -> None:

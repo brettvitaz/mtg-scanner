@@ -8,6 +8,10 @@
     let nameScore: Double
     let printingMargin: Double
     let listMark: Double?
+    /// Nil when neither the printing nor the card's own marks settle the finish.
+    let foil: Bool?
+    /// True when another card shows behind this one, so the scan should be repeated.
+    let covered: Bool
   }
 
   /// Picks the name, then the printing, by adding up partial evidence from the image and the text.
@@ -78,9 +82,12 @@
       let margin = list.ranked.count > 1 ? first.score - list.ranked[1].score : 9
       let nameScore = titleScores[name] ?? 0
       let identified = matchesCode(first.row, footer) || nameScore >= 0.85
+      let confident = list.settled && margin >= Self.clearMargin && identified
       return OfflineChoice(
-        row: first.row, confident: list.settled && margin >= Self.clearMargin && identified,
-        nameScore: nameScore, printingMargin: margin, listMark: list.mark
+        row: first.row, confident: confident, nameScore: nameScore, printingMargin: margin,
+        listMark: list.mark, foil: (confident ? first.row.foil : nil) ?? footer.foil,
+        covered: OfflineLanding.isCovered(
+          text.full, titles: titles, confident: confident, similarity: bestScore)
       )
     }
 

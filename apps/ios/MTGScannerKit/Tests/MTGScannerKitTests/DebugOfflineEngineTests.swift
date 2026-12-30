@@ -4,18 +4,28 @@
   @testable import MTGScannerKit
 
   final class DebugOfflineEngineTests: XCTestCase {
-    func testResultNeverClaimsFinishOrCalibratedConfidence() {
+    func testResultLeavesAnUnknownFinishAndConfidenceUnclaimed() {
       let row = OfflineCatalogRow(
         id: "example", name: "Card", set: "abc", collectorNumber: "7", artist: "", year: 2020,
-        promo: false, odd: false)
-      let result = row.recognizedCard(confident: true)
+        promo: false, odd: false, foil: nil)
+      let result = row.recognizedCard(confident: true, foil: nil)
       XCTAssertEqual(result.title, "Card")
       XCTAssertEqual(result.scryfallId, "example")
       XCTAssertEqual(result.confidence, 0)
       XCTAssertNil(result.foil)
       XCTAssertNil(result.imageUrl)
       XCTAssertNil(result.setSymbolUrl)
-      XCTAssertNotEqual(result.notes, row.recognizedCard(confident: false).notes)
+      XCTAssertNotEqual(result.notes, row.recognizedCard(confident: false, foil: nil).notes)
+    }
+
+    func testKnownFinishReachesTheResultAndIsNotFlaggedForReview() {
+      let row = OfflineCatalogRow(
+        id: "example", name: "Card", set: "abc", collectorNumber: "7", artist: "", year: 2020,
+        promo: false, odd: false, foil: nil)
+      let foil = row.recognizedCard(confident: true, foil: true)
+      XCTAssertEqual(foil.foil, true)
+      XCTAssertEqual(foil.notes, "Local match.")
+      XCTAssertEqual(row.recognizedCard(confident: true, foil: false).foil, false)
     }
 
     func testMissingAssetsFailClosed() throws {
@@ -62,8 +72,9 @@
       defer { try? FileManager.default.removeItem(at: directory) }
       let row = OfflineCatalogRow(
         id: "example", name: "Card", set: "abc", collectorNumber: "7", artist: "", year: 2020,
-        promo: false, odd: false)
-      let choice = OfflineChoice(row: row, confident: true, nameScore: 1, printingMargin: 3, listMark: nil)
+        promo: false, odd: false, foil: nil)
+      let choice = OfflineChoice(
+        row: row, confident: true, nameScore: 1, printingMargin: 3, listMark: nil, foil: true, covered: true)
       OfflineRunLog(directory: directory).record(
         OfflineRecognition(choice: choice, text: OfflineText(), seconds: ["encode": 0.5]), jpeg: Data([1, 2]))
       let files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
@@ -73,6 +84,8 @@
         with: Data(contentsOf: image.deletingPathExtension().appendingPathExtension("json"))) as? [String: Any]
       XCTAssertEqual(entry?["id"] as? String, "example")
       XCTAssertEqual(entry?["seconds"] as? [String: Double], ["encode": 0.5])
+      XCTAssertEqual(entry?["foil"] as? Bool, true)
+      XCTAssertEqual(entry?["covered"] as? Bool, true)
     }
 
     func testBicubicResizeMatchesSyntheticPillowOracle() {

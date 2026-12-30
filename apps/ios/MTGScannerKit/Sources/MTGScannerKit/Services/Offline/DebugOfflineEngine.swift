@@ -17,7 +17,9 @@
       try Task.checkCancellation()
       let result = try queue.sync { try worker.recognize(jpeg) }
       log?.record(result, jpeg: jpeg)
-      return result.choice.row.recognizedCard(confident: result.choice.confident)
+      let choice = result.choice
+      guard !choice.covered else { throw OfflineError.coveredCard }
+      return choice.row.recognizedCard(confident: choice.confident, foil: choice.foil)
     }
   }
 

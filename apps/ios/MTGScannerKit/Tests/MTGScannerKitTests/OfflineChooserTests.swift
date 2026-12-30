@@ -39,6 +39,66 @@
       XCTAssertFalse(footer([]).showsCorner)
     }
 
+    // MARK: - Finish
+
+    func testStarBesideTheSetCodeMeansFoilAndADotMeansNonfoil() {
+      XCTAssertEqual(footer([line("M19 * EN ARTIST", y: 0.03)]).foil, true)
+      XCTAssertEqual(footer([line("M19★EN", y: 0.03)]).foil, true)
+      XCTAssertEqual(footer([line("M19 • EN", y: 0.03)]).foil, false)
+    }
+
+    func testFinishIsUnknownWithoutAClearMarkOrAKnownSet() {
+      XCTAssertNil(footer([line("M19 EN", y: 0.03)]).foil)
+      XCTAssertNil(footer([line("ZZZ * EN", y: 0.03)]).foil)
+      XCTAssertNil(footer([line("© 2001 Wizards", y: 0.03)]).foil)
+    }
+
+    func testAStarInEitherReadingOfTheFooterWins() {
+      XCTAssertEqual(footer([line("M19 • EN", y: 0.03), line("M19 * EN", y: 0.03)]).foil, true)
+      XCTAssertEqual(footer([line("M19 * EN", y: 0.03), line("M19 • EN", y: 0.03)]).foil, true)
+    }
+
+    func testAPrintingSoldInOneFinishOverridesThePrintedMark() throws {
+      let star = [line("M19 * EN", y: 0.03)]
+      let finish = { (printing: Bool?, footer: [OfflineTextLine]) in
+        let rows = [self.row("a", set: "m19", number: "1", foil: printing)]
+        return try self.choose(rows, scores: [0.9], footer: footer).foil
+      }
+      XCTAssertEqual(try finish(false, star), false)
+      XCTAssertEqual(try finish(true, []), true)
+      XCTAssertEqual(try finish(nil, star), true)
+      XCTAssertNil(try finish(nil, []))
+    }
+
+    func testAnUnsurePrintingDoesNotDecideTheFinish() throws {
+      let rows = [row("a", set: "dom", number: "10", foil: true), row("b", set: "m19", number: "20", foil: true)]
+      XCTAssertNil(try choose(rows, scores: [0.9, 0.89], footer: []).foil)
+    }
+
+    // MARK: - Landing
+
+    func testACardLyingOverAnotherIsCovered() throws {
+      XCTAssertTrue(try covered([title("storm crow", x: 0.2, y: 0.92), title("wind drake", x: 0.21, y: 0.8)]))
+    }
+
+    func testNamesPrintedInTheTypeLineOrTextBoxDoNotCoverACard() throws {
+      XCTAssertFalse(try covered([title("storm crow", x: 0.1, y: 0.92), title("wind drake", x: 0.1, y: 0.62)]))
+      XCTAssertFalse(try covered([title("storm crow", x: 0.1, y: 0.92), title("wind drake", x: 0.4, y: 0.8)]))
+    }
+
+    func testAnUnsureIndentedCardThatMatchesPoorlyIsCovered() throws {
+      XCTAssertTrue(try covered([title("storm crow", x: 0.23, y: 0.92)], score: 0.82))
+    }
+
+    func testAnIndentedTitleAloneDoesNotRejectAGoodScan() throws {
+      let indented = [title("storm crow", x: 0.23, y: 0.92)]
+      XCTAssertFalse(try covered(indented, score: 0.93))
+      let code = [line("020/280 C", y: 0.06), line("M19 • EN", y: 0.03)]
+      XCTAssertFalse(try covered(indented, score: 0.82, footer: code))
+      XCTAssertFalse(try covered([title("storm crow", x: 0.4, y: 0.92)], score: 0.82))
+      XCTAssertFalse(try covered([title("storm crow", x: 0.1, y: 0.92)], score: 0.82))
+    }
+
     // MARK: - Title
 
     func testTitleToleratesWrongLettersAndTrailingSymbols() throws {
@@ -115,6 +175,23 @@
       return try choose(rows, scores: [0.9, 0.9], footer: footer) { mark }
     }
 
+    /// Two similar printings keep the result unsure unless the footer separates them.
+    private func covered(
+      _ titles: [OfflineTextLine], score: Float = 0.93, footer: [OfflineTextLine] = []
+    ) throws -> Bool {
+      let rows = [
+        row("a", set: "m19", number: "20"), row("b", set: "dom", number: "10"),
+        row("c", name: "wind drake", set: "dom", number: "30")
+      ]
+      let search = OfflineSearchResult(top: rows, scores: ["a": score, "b": score, "c": score - 0.3])
+      return try OfflineChooser(catalog: rows, normalizer: normalizer).choose(
+        search: search, text: OfflineText(full: titles + footer), listMark: { nil }).covered
+    }
+
+    private func title(_ text: String, x: Double, y: Double) -> OfflineTextLine {
+      OfflineTextLine(text: text, confidence: 1, x: x, y: y, width: 0.2, height: 0.03)
+    }
+
     private func choose(
       _ rows: [OfflineCatalogRow], scores: [Float], top: Int = 20, title: String? = "storm crow",
       footer: [OfflineTextLine], listMark: () throws -> Double? = { nil }
@@ -137,10 +214,11 @@
     }
 
     private func row(
-      _ id: String, name: String = "storm crow", set: String, number: String, year: Int = 2018
+      _ id: String, name: String = "storm crow", set: String, number: String, year: Int = 2018, foil: Bool? = nil
     ) -> OfflineCatalogRow {
       OfflineCatalogRow(
-        id: id, name: name, set: set, collectorNumber: number, artist: "", year: year, promo: false, odd: false)
+        id: id, name: name, set: set, collectorNumber: number, artist: "", year: year, promo: false, odd: false,
+        foil: foil)
     }
   }
 

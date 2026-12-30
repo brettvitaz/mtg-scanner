@@ -82,6 +82,21 @@ final class OfflineRecognitionQueueTests: XCTestCase {
         XCTAssertEqual(item.resultScanJPEG, jpeg.uploadData)
     }
 
+    func testCoveredCardIsSkippedWithANoticeInsteadOfSaved() async throws {
+        let container = try makeContainer()
+        let queue = makeQueue { _ in throw OfflineError.coveredCard }
+        let scan = AutoScanViewModel(recognitionQueue: queue)
+        queue.enqueue(payload: try makePayload(), isCropped: true, apiBaseURL: "",
+                      modelContext: container.mainContext, offlineStation: true)
+        for _ in 0..<100 where queue.pendingCount > 0 { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertTrue(try container.mainContext.fetch(FetchDescriptor<CollectionItem>()).isEmpty)
+        XCTAssertEqual(queue.pendingCount, 0)
+        XCTAssertEqual(queue.completedCount, 0)
+        XCTAssertEqual(queue.failedCount, 0)
+        let notices = scan.identifiedCardsViewModel.recentCards.map(\.notice)
+        XCTAssertEqual(notices, ["Straighten the card and scan it again."])
+    }
+
     func testOfflineStationWithoutCropNeverUploadsFullFrame() async throws {
         let jpeg = try makePayload()
         let container = try makeContainer()

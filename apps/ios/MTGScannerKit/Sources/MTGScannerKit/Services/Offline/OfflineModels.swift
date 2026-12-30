@@ -12,9 +12,11 @@
     let promo: Bool
     /// Oversized, memorabilia, token-like and other printings that are rarely scanned.
     let odd: Bool
+    /// Set only when the printing exists in one finish: true for foil, false for nonfoil.
+    let foil: Bool?
 
     enum CodingKeys: String, CodingKey {
-      case id, name, set, artist, year, promo, odd
+      case id, name, set, artist, year, promo, odd, foil
       case collectorNumber = "collector_number"
     }
 
@@ -24,14 +26,21 @@
       return faces.count > 1 ? [name] + faces : [name]
     }
 
-    func recognizedCard(confident: Bool) -> RecognizedCard {
+    func recognizedCard(confident: Bool, foil: Bool?) -> RecognizedCard {
       RecognizedCard(
-        title: name, collectorNumber: collectorNumber,
-        notes: confident
-          ? "Local match. Review the finish."
-          : "Local best guess. Check the printing and finish.",
+        title: name, collectorNumber: collectorNumber, foil: foil,
+        notes: Self.notes(confident: confident, finishKnown: foil != nil),
         setCode: set, scryfallId: id
       )
+    }
+
+    private static func notes(confident: Bool, finishKnown: Bool) -> String {
+      switch (confident, finishKnown) {
+      case (true, true): "Local match."
+      case (true, false): "Local match. Review the finish."
+      case (false, true): "Local best guess. Check the printing."
+      case (false, false): "Local best guess. Check the printing and finish."
+      }
     }
   }
 
@@ -53,10 +62,11 @@
   }
 
   enum OfflineError: LocalizedError {
-    case missingAssets, invalidAssets, invalidImage, invalidTensor, noCandidates, roiTooLarge
+    case coveredCard, missingAssets, invalidAssets, invalidImage, invalidTensor, noCandidates, roiTooLarge
 
     var errorDescription: String? {
       switch self {
+      case .coveredCard: "The card is lying over another one."
       case .missingAssets: "Offline recognition assets are not installed in this debug build."
       case .invalidAssets: "Offline recognition assets failed validation."
       case .invalidImage: "The scan could not be decoded for offline recognition."

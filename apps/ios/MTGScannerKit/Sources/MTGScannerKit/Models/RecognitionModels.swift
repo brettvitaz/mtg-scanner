@@ -260,6 +260,8 @@ struct IdentifiedCard: Identifiable {
     let setCode: String
     let collectorNumber: String
     let createdAt: Date
+    /// Shown instead of the set and number when a scan produced no card.
+    var notice: String?
 
     init(
         id: UUID = UUID(),
@@ -275,6 +277,12 @@ struct IdentifiedCard: Identifiable {
         self.setCode = setCode
         self.collectorNumber = collectorNumber
         self.createdAt = createdAt
+    }
+
+    static func skipped(because notice: String) -> IdentifiedCard {
+        var card = IdentifiedCard(title: "Card skipped", isFoil: false, setCode: "", collectorNumber: "")
+        card.notice = notice
+        return card
     }
 
     /// Creates an IdentifiedCard from a RecognizedCard

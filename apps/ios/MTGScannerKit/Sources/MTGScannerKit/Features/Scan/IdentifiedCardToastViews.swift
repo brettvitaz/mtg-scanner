@@ -15,7 +15,7 @@ struct IdentifiedCardToastView: View {
                 .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 6) {
-                Text("\(card.setCode.uppercased()) #\(card.collectorNumber)")
+                Text(card.notice ?? "\(card.setCode.uppercased()) #\(card.collectorNumber)")
                 if card.isFoil { Label("Foil", systemImage: "sparkles") }
             }
             .font(.caption)
@@ -35,6 +35,7 @@ struct IdentifiedCardToastView: View {
     }
 
     private var accessibilityLabel: String {
+        if let notice = card.notice { return "\(card.title). \(notice)" }
         var parts = ["Recognized \(card.title)"]
         if card.isFoil { parts.append("foil") }
         parts.append("set \(card.setCode.uppercased())")

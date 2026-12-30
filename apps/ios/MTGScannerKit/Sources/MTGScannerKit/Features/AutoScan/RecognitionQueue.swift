@@ -24,6 +24,11 @@ final class RecognitionQueue {
     /// Called when a card is successfully identified. The callback receives each recognized card.
     var onCardIdentified: ((RecognizedCard) -> Void)?
 
+#if DEBUG
+    /// Called when a scan is thrown away because the card lay over another one.
+    var onCoveredCardSkipped: (() -> Void)?
+#endif
+
     // MARK: - Configuration
 
     var maxConcurrent: Int = 2
@@ -182,6 +187,11 @@ final class RecognitionQueue {
         if job.isCropped {
             do {
                 card = try await recognizeOffline(job.payload.uploadData)
+            } catch OfflineError.coveredCard {
+                guard !Task.isCancelled else { return }
+                pendingCount -= 1
+                onCoveredCardSkipped?()
+                return
             } catch {
                 offlineLog.warning("Offline recognition failed: \(String(describing: error), privacy: .private)")
                 guard !Task.isCancelled else { return }

@@ -140,15 +140,29 @@
   struct OfflineLastScan {
     private var name: String?
     private var scan: OfflineSameScan?
+    private var frame: OfflineFrame?
+    private var id = UUID()
 
     func match(name: String, scan: OfflineSameScan?) -> OfflineSameScan.Match? {
       guard name == self.name, let earlier = self.scan, let scan else { return nil }
       return scan.match(with: earlier)
     }
 
-    mutating func keep(name: String, scan: OfflineSameScan?) {
+    /// Set when the picture shows the last kept card after somebody pushed it into place.
+    func replacement(name: String, frame: OfflineFrame) -> OfflineReplacement? {
+      guard name == self.name, let reason = self.frame.flatMap({ frame.replacement(of: $0) }) else { return nil }
+      return OfflineReplacement(id: id, reason: reason)
+    }
+
+    /// Pass no frame for a capture that must never be replaced.
+    mutating func keep(name: String, scan: OfflineSameScan?, frame: OfflineFrame?, id: UUID) {
       self.name = name
       self.scan = scan
+      self.frame = frame
+      self.id = id
     }
+
+    /// Something else landed on the last kept card, so the next picture shows another one.
+    mutating func protect() { frame = nil }
   }
 #endif

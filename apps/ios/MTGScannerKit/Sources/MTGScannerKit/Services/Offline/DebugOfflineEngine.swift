@@ -14,11 +14,12 @@
     }
 
     /// Automatic captures throw an `OfflineError.isDrop` error for pictures that can't be a new card.
-    func recognize(_ jpeg: Data, automatic: Bool = false) throws -> RecognizedCard {
+    func recognize(_ jpeg: Data, automatic: Bool = false) throws -> OfflineScan {
       try Task.checkCancellation()
       let result = try queue.sync { try worker.recognize(jpeg, automatic: automatic) }
       log?.record(result, jpeg: jpeg)
-      return try result.card(automatic: automatic)
+      return OfflineScan(
+        card: try result.card(automatic: automatic), id: result.id, replaces: result.replacement?.id)
     }
   }
 
@@ -30,6 +31,9 @@
     /// How closely this picture matches the last kept one of the same name.
     let repeatMatch: OfflineSameScan.Match?
     let details: OfflineCardDetails?
+    var id = UUID()
+    /// The last kept capture, when this is a better picture of the same card.
+    var replacement: OfflineReplacement?
 
     var isRepeat: Bool { repeatMatch?.isSame ?? false }
 
@@ -76,9 +80,18 @@
       }
       let scan = timer.measure("shrink") { try? OfflineSameScan(pixels) }
       let match = timer.measure("compare") { lastScan.match(name: choice.row.name, scan: scan) }
-      let result = OfflineRecognition(choice: choice, text: text, seconds: timer.seconds, repeatMatch: match,
+      let frame = automatic ? timer.measure("frame") { OfflineFrame(pixels) } : nil
+      let replacement = timer.measure("replace") {
+        frame.flatMap { lastScan.replacement(name: choice.row.name, frame: $0) }
+      }
+      var result = OfflineRecognition(choice: choice, text: text, seconds: timer.seconds, repeatMatch: match,
         details: resources.details.details(id: choice.row.id))
-      if result.isKept(automatic: automatic) { lastScan.keep(name: choice.row.name, scan: scan) }
+      if result.isKept(automatic: automatic) {
+        result.replacement = replacement
+        lastScan.keep(name: choice.row.name, scan: scan, frame: frame, id: result.id)
+      } else if choice.verdict == .covered {
+        lastScan.protect()
+      }
       return result
     }
 

@@ -86,7 +86,16 @@ with the reference image of its pick (pick visible, so not blind).
   The limits come from 2,410 saved back-to-back pairs. A few pairs that look like neatly stacked
   copies reached 0.98, so the limit stays above them and some repeats are kept. On the 104
   phone scans it dropped one of two known repeats and no real copy (11 pairs, at most 0.71).
-  A card nudged between two good pictures counts as a new card.
+  A card nudged between two good pictures counts as a new card, unless the first one was tilted.
+- **Card pushed into place:** `OfflineFrame` compares an automatic scan with the last kept one of the
+  same name. If the earlier picture is at least 15% larger, the card was tilted toward the camera, and
+  a second copy can't lie flat over it. If a skin-colored area of at least 2% is gone, a finger was in
+  the way. The queue then replaces the saved card without announcing it again, unless more than 10
+  seconds passed, another card landed in between, or the card was edited, filed or deleted. A sure
+  printing outlives an unsure replacement. On 2,414 saved back-to-back pairs this picked 13 tilted
+  cards and 2 with fingers, all confirmed by eye. Finger examples are few, so that limit needs more
+  station use. Vision's hand pose request missed real fingers and found hands in the art.
+  A tilted card that was read under another name still leaves an extra card.
 - **Not in the card data:** an unsure result with image similarity under 0.75 claims no printing.
   With a readable title it is saved under that name for review. Without one, an automatic capture
   is dropped. Known cases: a novelty token at 0.67, empty stations at 0.66 and below, and a real

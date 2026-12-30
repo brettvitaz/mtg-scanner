@@ -32,10 +32,10 @@
     func testOnlyTheLastKeptScanOfTheSameNameIsARepeat() throws {
       var last = OfflineLastScan()
       XCTAssertNil(last.match(name: "Storm Crow", scan: try scan()))
-      last.keep(name: "Storm Crow", scan: try scan())
+      last.keep(name: "Storm Crow", scan: try scan(), frame: nil, id: UUID())
       XCTAssertEqual(last.match(name: "Storm Crow", scan: try scan())?.isSame, true)
       XCTAssertNil(last.match(name: "Wind Drake", scan: try scan()))
-      last.keep(name: "Wind Drake", scan: nil)
+      last.keep(name: "Wind Drake", scan: nil, frame: nil, id: UUID())
       XCTAssertNil(last.match(name: "Wind Drake", scan: try scan()))
     }
 

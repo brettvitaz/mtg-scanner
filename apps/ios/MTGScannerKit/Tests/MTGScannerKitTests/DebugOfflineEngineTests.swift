@@ -111,13 +111,15 @@
       OfflineRunLog(directory: directory).record(
         OfflineRecognition(
           choice: choice, text: OfflineText(), seconds: ["encode": 0.5],
-          repeatMatch: OfflineSameScan.Match(card: 0.99, edge: 0.5), details: nil), jpeg: Data([1, 2]))
+          repeatMatch: OfflineSameScan.Match(card: 0.99, edge: 0.5), details: nil,
+          replacement: OfflineReplacement(id: UUID(), reason: .hand)), jpeg: Data([1, 2]))
       let files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
       let image = try XCTUnwrap(files.first { $0.pathExtension == "jpg" })
       XCTAssertEqual(try Data(contentsOf: image), Data([1, 2]))
       let entry = try JSONSerialization.jsonObject(
         with: Data(contentsOf: image.deletingPathExtension().appendingPathExtension("json"))) as? [String: Any]
       XCTAssertEqual(entry?["id"] as? String, "example")
+      XCTAssertEqual(entry?["replaced"] as? String, "hand")
       XCTAssertEqual(entry?["seconds"] as? [String: Double], ["encode": 0.5])
       XCTAssertEqual(entry?["foil"] as? Bool, true)
       XCTAssertEqual(entry?["verdict"] as? String, "covered")

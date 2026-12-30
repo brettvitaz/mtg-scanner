@@ -155,25 +155,117 @@ final class OfflineRecognitionQueueTests: XCTestCase {
         XCTAssertEqual(item.resultScanJPEG, jpeg.uploadData)
     }
 
+    func testABetterPictureReplacesTheSavedCard() async throws {
+        let (items, queue, announced) = try await scanTwice(replacing: true)
+        XCTAssertEqual(items.map(\.collectorNumber), ["2"])
+        XCTAssertEqual(queue.completedCount, 1)
+        XCTAssertEqual(announced, 1, "The card was already announced")
+    }
+
+    func testAnotherCopyIsSavedBesideTheFirst() async throws {
+        let (items, queue, announced) = try await scanTwice(replacing: false)
+        XCTAssertEqual(items.count, 2)
+        XCTAssertEqual(queue.completedCount, 2)
+        XCTAssertEqual(announced, 2)
+    }
+
+    func testAnEditedCardIsNeverReplaced() async throws {
+        let (items, _, _) = try await scanTwice(replacing: true) { item, _ in item.foil = true }
+        XCTAssertEqual(items.count, 2)
+    }
+
+    func testAConfirmedPrintingIsNeverReplaced() async throws {
+        let (items, _, _) = try await scanTwice(replacing: true, sure: (false, true)) { item, _ in
+            item.isPrintingUncertain = false
+        }
+        XCTAssertEqual(items.count, 2)
+    }
+
+    func testAFiledCardIsNeverReplaced() async throws {
+        let (items, _, _) = try await scanTwice(replacing: true) { item, context in
+            let collection = CardCollection(name: "Binder")
+            context.insert(collection)
+            item.collection = collection
+        }
+        XCTAssertEqual(items.count, 2)
+    }
+
+    func testADeletedCardIsSavedAgain() async throws {
+        let (items, _, _) = try await scanTwice(replacing: true) { item, context in
+            context.delete(item)
+            try context.save()
+        }
+        XCTAssertEqual(items.map(\.collectorNumber), ["2"])
+    }
+
+    func testAPictureTakenMuchLaterReplacesNothing() async throws {
+        let (items, _, _) = try await scanTwice(replacing: true, gap: 11)
+        XCTAssertEqual(items.count, 2)
+    }
+
+    func testASurePrintingSurvivesAnUnsureReplacement() async throws {
+        let (items, _, _) = try await scanTwice(replacing: true, sure: (true, false))
+        let item = try XCTUnwrap(items.first)
+        XCTAssertEqual(items.count, 1)
+        XCTAssertEqual(item.collectorNumber, "1")
+        XCTAssertFalse(item.isPrintingUncertain)
+        XCTAssertEqual(item.resultScanJPEG, try makePayload(width: 25).uploadData, "The better picture is kept")
+    }
+
+    private func scanTwice(
+        replacing: Bool, sure: (Bool, Bool) = (true, true), gap: TimeInterval = 3,
+        between: (CollectionItem, ModelContext) throws -> Void = { _, _ in }
+    ) async throws -> ([CollectionItem], RecognitionQueue, Int) {
+        let container = try makeContainer(), context = container.mainContext
+        let landings = LandingSequence(), first = UUID()
+        let queue = RecognitionQueue(recognizeOffline: { _, _ in
+            let number = await landings.next()
+            let isSure = number == 1 ? sure.0 : sure.1
+            return OfflineScan(
+                card: RecognizedCard(
+                    title: "Storm Crow", collectorNumber: "\(number)",
+                    confidence: isSure ? 0.99 : RecognizedCard.uncertainConfidence),
+                id: number == 1 ? first : UUID(), replaces: number == 2 && replacing ? first : nil)
+        })
+        var announced = 0
+        queue.onCardIdentified = { _ in announced += 1 }
+        let start = Date.now
+        for scan in 0..<2 {
+            queue.enqueue(
+                payload: try makePayload(width: 24 + CGFloat(scan)), isCropped: true, apiBaseURL: "", modelContext: context,
+                offlineStation: true, automatic: true, capturedAt: start.addingTimeInterval(Double(scan) * gap))
+            for _ in 0..<300 where queue.pendingCount > 0 { try await Task.sleep(for: .milliseconds(10)) }
+            if scan == 0 {
+                try between(try XCTUnwrap(try context.fetch(FetchDescriptor<CollectionItem>()).first), context)
+            }
+        }
+        let items = try context.fetch(FetchDescriptor<CollectionItem>())
+        containers.append(container)
+        return (items, queue, announced)
+    }
+
+    /// Keeps each store alive while a test reads its items.
+    private var containers = [ModelContainer]()
+
     private func makeQueue(
         offline: @escaping @Sendable (Data, Bool) async throws -> RecognizedCard
     ) -> RecognitionQueue {
         RecognitionQueue(
             recognize: { _, _, _, _ in XCTFail("Unexpected remote single request"); return .sample },
             recognizeBatch: { _, _, _ in XCTFail("Unexpected remote batch request"); return .sample },
-            recognizeOffline: offline
+            recognizeOffline: { OfflineScan(card: try await offline($0, $1)) }
         )
     }
 
     private func makeContainer() throws -> ModelContainer {
         try ModelContainer(
-            for: CollectionItem.self, RecognitionFeedbackEvent.self,
+            for: CollectionItem.self, CardCollection.self, Deck.self, RecognitionFeedbackEvent.self,
             configurations: ModelConfiguration(isStoredInMemoryOnly: true)
         )
     }
 
-    private func makePayload() throws -> RecognitionImagePayload {
-        let image = UIGraphicsImageRenderer(size: CGSize(width: 24, height: 32)).image { _ in }
+    private func makePayload(width: CGFloat = 24) throws -> RecognitionImagePayload {
+        let image = UIGraphicsImageRenderer(size: CGSize(width: width, height: 32)).image { _ in }
         return try XCTUnwrap(RecognitionImagePayload.generatedJPEG(from: image))
     }
 

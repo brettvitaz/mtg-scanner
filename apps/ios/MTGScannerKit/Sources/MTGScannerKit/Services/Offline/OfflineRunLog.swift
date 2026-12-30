@@ -19,6 +19,7 @@
       let repeated: Bool
       let repeatCard: Double?
       let repeatEdge: Double?
+      let replaced: OfflineReplacement.Reason?
       let seconds: [String: Double]
       let thermalState: Int
       let text: OfflineText
@@ -49,6 +50,7 @@
         confident: choice.confident, nameScore: choice.nameScore, printingMargin: choice.printingMargin,
         listMark: choice.listMark, foil: choice.foil, verdict: choice.verdict,
         repeated: result.isRepeat, repeatCard: result.repeatMatch?.card, repeatEdge: result.repeatMatch?.edge,
+        replaced: result.replacement?.reason,
         seconds: result.seconds,
         thermalState: ProcessInfo.processInfo.thermalState.rawValue, text: result.text)
       let time = Int(Date.now.timeIntervalSince1970 * 1000)

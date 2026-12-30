@@ -36,7 +36,8 @@ final class RecognitionQueue {
 
     private let recognize: RecognizeFunction
 #if DEBUG
-    private let recognizeOffline: @Sendable (Data, Bool) async throws -> RecognizedCard
+    private let recognizeOffline: @Sendable (Data, Bool) async throws -> OfflineScan
+    private var lastOffline: OfflineSavedScan?
     private let offlineLog = Logger(subsystem: "MTGScanner", category: "OfflineRecognition")
 #endif
 
@@ -75,7 +76,7 @@ final class RecognitionQueue {
     init(
         recognize: @escaping RecognizeFunction = RecognitionQueue.defaultRecognize,
         recognizeBatch: @escaping RecognizeBatchFunction = RecognitionQueue.defaultRecognizeBatch,
-        recognizeOffline: (@Sendable (Data, Bool) async throws -> RecognizedCard)? = nil
+        recognizeOffline: (@Sendable (Data, Bool) async throws -> OfflineScan)? = nil
     ) {
         self.recognize = recognize
         self.recognizeBatch = recognizeBatch
@@ -100,12 +101,13 @@ final class RecognitionQueue {
         apiBaseURL: String,
         modelContext: ModelContext?,
         offlineStation: Bool = false,
-        automatic: Bool = false
+        automatic: Bool = false,
+        capturedAt: Date = Date()
     ) {
         let filename = "scan-\(UUID().uuidString.prefix(8)).\(payload.preferredFilenameExtension)"
         let job = Job(
             payload: payload, filename: filename, apiBaseURL: apiBaseURL,
-            modelContext: modelContext, isCropped: isCropped, capturedAt: Date(), offlineStation: offlineStation,
+            modelContext: modelContext, isCropped: isCropped, capturedAt: capturedAt, offlineStation: offlineStation,
             automatic: automatic
         )
         pendingJobs.append(job)
@@ -181,10 +183,10 @@ final class RecognitionQueue {
 
 #if DEBUG
     private func processOffline(job: Job) async {
-        let card: RecognizedCard
+        let scan: OfflineScan
         if job.isCropped {
             do {
-                card = try await recognizeOffline(job.payload.uploadData, job.automatic)
+                scan = try await recognizeOffline(job.payload.uploadData, job.automatic)
             } catch let error where OfflineError.isDrop(error) {
                 // The station takes another picture when a card lands or is nudged flat, so drop this one quietly.
                 guard !Task.isCancelled else { return }
@@ -193,26 +195,33 @@ final class RecognitionQueue {
             } catch {
                 offlineLog.warning("Offline recognition failed: \(String(describing: error), privacy: .private)")
                 guard !Task.isCancelled else { return }
-                finishOffline(RecognizedCard(notes: "Local recognition failed. Review the captured image."), job: job)
+                let card = RecognizedCard(notes: "Local recognition failed. Review the captured image.")
+                finishOffline(OfflineScan(card: card), job: job)
                 return
             }
         } else {
-            card = RecognizedCard(notes: "No Station crop was available. Review the captured image.")
+            scan = OfflineScan(
+                card: RecognizedCard(notes: "No Station crop was available. Review the captured image."))
         }
         guard !Task.isCancelled else { return }
-        finishOffline(card, job: job)
+        finishOffline(scan, job: job)
     }
 
-    private func finishOffline(_ card: RecognizedCard, job: Job) {
-        if let context = job.modelContext {
-            let item = CollectionItem(from: card)
-            item.attachOfflineResultEvidence(payload: job.payload)
-            item.isPrintingUncertain = card.confidence <= RecognizedCard.uncertainConfidence
-            item.addedAt = job.capturedAt
-            context.insert(item)
-            onCardIdentified?(card)
-        }
+    private func finishOffline(_ scan: OfflineScan, job: Job) {
         pendingCount -= 1
+        if let context = job.modelContext {
+            let item = CollectionItem(from: scan.card)
+            item.attachOfflineResultEvidence(payload: job.payload)
+            item.isPrintingUncertain = scan.card.confidence <= RecognizedCard.uncertainConfidence
+            item.addedAt = job.capturedAt
+            let earlier = lastOffline?.untouchedItem(replacedBy: scan, capturedAt: job.capturedAt, in: context)
+            let saved = earlier.map { $0.replaced(by: item, in: context) } ?? item
+            if earlier == nil { context.insert(item) }
+            lastOffline = OfflineSavedScan(id: scan.id, item: saved, capturedAt: job.capturedAt)
+            // A replaced card was already counted and announced.
+            guard earlier == nil else { return }
+            onCardIdentified?(scan.card)
+        }
         completedCount += 1
     }
 #endif

@@ -9,10 +9,13 @@ struct CardKingdomSellRequest: Identifiable {
 /// Reviews the selected cards, then opens Card Kingdom's builder with them filled in.
 struct CardKingdomSellSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
     @AppStorage("cardKingdomListFormat") private var format = CardKingdomListFormat.cardName
     @State private var showBuilder = false
     @State private var copied = false
     let list: CardKingdomSellList
+
+    private var link: URL? { CardKingdomBuilderRequest.link(list: list.text(format: format)) }
 
     var body: some View {
         NavigationStack {
@@ -75,8 +78,14 @@ struct CardKingdomSellSheet: View {
     }
 
     private var previewSection: some View {
-        Section("List to send") {
+        Section {
             ForEach(list.lines(format: format), id: \.self) { Text($0).font(.callout) }
+        } header: {
+            Text("List to send")
+        } footer: {
+            Text(link == nil
+                ? "This list is too long for a link, so Card Kingdom opens inside the app."
+                : "Card Kingdom opens in your browser.")
         }
     }
 
@@ -88,11 +97,21 @@ struct CardKingdomSellSheet: View {
     }
 
     private var continueButton: some View {
-        Button { showBuilder = true } label: {
+        Button(action: openBuilder) {
             Text("Open Card Kingdom").frame(maxWidth: .infinity, minHeight: 32)
         }
         .buttonStyle(.borderedProminent)
         .padding()
         .background(.bar)
+    }
+
+    private func openBuilder() {
+        guard let link else {
+            showBuilder = true
+            return
+        }
+        openURL(link) { opened in
+            if !opened { showBuilder = true }
+        }
     }
 }

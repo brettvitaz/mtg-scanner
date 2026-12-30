@@ -1,7 +1,7 @@
 import SwiftUI
 import WebKit
 
-/// Card Kingdom's own site, opened with the card list. The user reviews and submits there.
+/// Card Kingdom's site inside the app, for lists too long to open in the default browser.
 struct CardKingdomBuilderScreen: View {
     @State private var state = CardKingdomPageState()
     let list: String
@@ -9,7 +9,7 @@ struct CardKingdomBuilderScreen: View {
 
     var body: some View {
         Group {
-            if let request = CardKingdomBuilderRequest.make(list: list) {
+            if let request = CardKingdomBuilderRequest.post(list: list) {
                 CardKingdomWebView(request: request, state: state)
             }
         }

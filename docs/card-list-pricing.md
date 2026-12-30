@@ -56,13 +56,15 @@ prices and buying quantities. Run `make ios-snapshot ROUTE=pricing-results` afte
 
 Select cards in Results, a collection, or a deck, then tap **Sell…**. The review
 shows the listed buylist total, how many copies CK is not buying or has no known
-status for, and the exact list that will be sent. **Open Card Kingdom** loads CK’s
-builder in the app with that list filled in. The user checks the matches and submits
+status for, and the exact list that will be sent. **Open Card Kingdom** opens CK’s
+builder in the default browser with that list filled in. The user checks the matches and submits
 on CK’s site; the app never submits an order or changes the saved cards.
 **Copy List** copies the same text for pasting elsewhere.
 
-The list is a form POST to `https://www.cardkingdom.com/builder` in the field `c`,
-one card per line. **Match by** chooses the line format and is remembered:
+The list goes in the link, `https://www.cardkingdom.com/builder?c=…`, one card per line.
+iOS can only pass a link to the browser, not a form POST. Links over 8,000 characters
+risk being rejected by the server, so longer lists open inside the app instead, as a
+form POST with the same field. The review says which will happen. **Match by** chooses the line format and is remembered:
 
 - **Card name** (default), such as `4 Ancient Den`. Works for everyone. CK chooses
   the printing and finish, so the review tells the user to check each one.

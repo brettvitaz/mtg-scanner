@@ -1,3 +1,5 @@
+import SwiftUI
+import ViewInspector
 import XCTest
 @testable import MTGScannerKit
 
@@ -43,12 +45,42 @@ final class CardKingdomSellListTests: XCTestCase {
     }
 
     func testRequestIsFormPostThatDecodesBackToTheList() throws {
-        let request = try XCTUnwrap(CardKingdomBuilderRequest.make(list: "1 R&D + Co = 5%\n2 Lim-Dûl's Vault"))
+        let request = try XCTUnwrap(CardKingdomBuilderRequest.post(list: "1 R&D + Co = 5%\n2 Lim-Dûl's Vault"))
         XCTAssertEqual(request.url?.absoluteString, "https://www.cardkingdom.com/builder")
         XCTAssertEqual(request.httpMethod, "POST")
         XCTAssertEqual(request.value(forHTTPHeaderField: "Content-Type"), "application/x-www-form-urlencoded")
         let body = String(bytes: try XCTUnwrap(request.httpBody), encoding: .utf8)
         XCTAssertEqual(body, "c=1%20R%26D%20%2B%20Co%20%3D%205%25%0D%0A2%20Lim-D%C3%BBl%27s%20Vault")
+    }
+
+    func testLinkCarriesTheListInTheQuery() throws {
+        let link = try XCTUnwrap(CardKingdomBuilderRequest.link(list: "4 Ancient Den\n1 R&D + Co"))
+        XCTAssertEqual(link.absoluteString,
+                       "https://www.cardkingdom.com/builder?c=4%20Ancient%20Den%0D%0A1%20R%26D%20%2B%20Co")
+    }
+
+    func testLinkStopsAtTheLengthLimit() {
+        let room = CardKingdomBuilderRequest.maximumLinkLength - "https://www.cardkingdom.com/builder?c=".count
+        XCTAssertNotNil(CardKingdomBuilderRequest.link(list: String(repeating: "a", count: room)))
+        XCTAssertNil(CardKingdomBuilderRequest.link(list: String(repeating: "a", count: room + 1)))
+    }
+
+    func testOpenButtonSendsShortListToBrowserAndKeepsLongListInApp() throws {
+        var opened: [URL] = []
+        let browser = OpenURLAction { url in
+            opened.append(url)
+            return .handled
+        }
+        let den = CollectionItem(title: "Ancient Den", edition: "", quantity: 4)
+        let short = CardKingdomSellSheet(list: CardKingdomSellList(items: [den])).environment(\.openURL, browser)
+        try short.inspect().find(button: "Open Card Kingdom").tap()
+        XCTAssertEqual(opened.map(\.absoluteString), ["https://www.cardkingdom.com/builder?c=4%20Ancient%20Den"])
+
+        let many = (1...500).map { CollectionItem(title: "Long card name \($0)", edition: "") }
+        let long = CardKingdomSellSheet(list: CardKingdomSellList(items: many)).environment(\.openURL, browser)
+        XCTAssertNoThrow(try long.inspect().find(textWhere: { text, _ in text.contains("opens inside the app") }))
+        try long.inspect().find(button: "Open Card Kingdom").tap()
+        XCTAssertEqual(opened.count, 1)
     }
 
     func testSellRequestContainsOnlySelectedCards() throws {

@@ -74,7 +74,7 @@ Or via Makefile: `make ios-test`
 ```bash
 make ios-ui-test
 make ios-ui-test IOS_UI_TEST_FILTER=MTGScannerUITests/CardFinishTests/testEditFinishPersistsAfterRelaunch
-make ios-ui-test IOS_UI_TEST_DESTINATION='platform=iOS Simulator,name=iPhone 17,OS=26.4'
+make ios-ui-test IOS_UI_TEST_DESTINATION='platform=iOS Simulator,name=iPhone 17,OS=26.5'
 make ios-ui-test IOS_UI_TEST_RESULT_BUNDLE=tmp/my-ui-run.xcresult
 ```
 

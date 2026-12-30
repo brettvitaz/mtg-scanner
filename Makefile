@@ -9,9 +9,9 @@ IOS_UI_TEST_RESULT_BUNDLE ?= tmp/ios-ui-tests-$(shell date +%Y%m%d-%H%M%S)-$(she
 IOS_TEST_SCHEME ?= MTGScannerKitTests
 IOS_TEST_DESTINATION ?= id=$(IOS_TEST_SIMULATOR_ID)
 IOS_TEST_CURRENT_DEVICE ?= iPhone 17
-IOS_TEST_CURRENT_DESTINATION ?= platform=iOS Simulator,OS=26.4,name=$(IOS_TEST_CURRENT_DEVICE)
+IOS_TEST_CURRENT_DESTINATION ?= platform=iOS Simulator,OS=26.5,name=$(IOS_TEST_CURRENT_DEVICE)
 IOS_TEST_TABLET_DEVICE ?= iPad Air 11-inch (M4)
-IOS_TEST_TABLET_DESTINATION ?= platform=iOS Simulator,OS=26.4,name=$(IOS_TEST_TABLET_DEVICE)
+IOS_TEST_TABLET_DESTINATION ?= platform=iOS Simulator,OS=26.5,name=$(IOS_TEST_TABLET_DEVICE)
 
 .PHONY: bootstrap api-bootstrap api-setup api-clean api-run api-tmux api-test api-lint api-security api-update-mtgjson api-import-ck-prices api-update-pricing api-eval ios-build ios-test ios-ui-test ios-test-current ios-test-tablet ios-test-matrix ios-lint ios-snapshot ios-snapshot-all lint security tree
 

@@ -11,29 +11,56 @@ struct CardKingdomSendRequest: Identifiable, Hashable {
     func hash(into hasher: inout Hasher) { hasher.combine(id) }
 }
 
+private struct HorizontalEdges: Equatable {
+    static let space = "card-kingdom-send"
+    var left: CGFloat = 0
+    var right: CGFloat = 0
+
+    init() {}
+
+    init(_ proxy: GeometryProxy) {
+        let frame = proxy.frame(in: .named(Self.space))
+        left = frame.minX
+        right = frame.maxX
+    }
+}
+
 /// Reviews the selected cards, then opens Card Kingdom's builder with them filled in.
 struct CardKingdomSendView: View {
     @Environment(\.openURL) private var openURL
     @AppStorage("cardKingdomListFormat") private var format = CardKingdomListFormat.exactPrinting
     @State private var showBuilder = false
     @State private var copied = false
+    @State private var cardEdges: HorizontalEdges?
+    @State private var barEdges = HorizontalEdges()
     let list: CardKingdomCardList
 
     private var link: URL? { CardKingdomBuilderRequest.link(lines: list.lines(format: format)) }
 
     var body: some View {
         List {
-            summarySection
-            formatSection
-            previewSection
+            Group {
+                summarySection
+                formatSection
+                previewSection
+            }
+            .listRowBackground(rowBackground)
         }
         .navigationTitle("Send to Card Kingdom")
         .navigationBarTitleDisplayMode(.inline)
         .bottomBar { continueButton }
+        .coordinateSpace(.named(HorizontalEdges.space))
+        .toolbar(.hidden, for: .tabBar)
         .navigationDestination(isPresented: $showBuilder) {
             CardKingdomBuilderScreen(lines: list.lines(format: format))
         }
         .onChange(of: format) { copied = false }
+    }
+
+    /// The standard row color, measured so the button can line up with the cards.
+    private var rowBackground: some View {
+        Color(.secondarySystemGroupedBackground)
+            .onGeometryChange(for: HorizontalEdges.self, of: HorizontalEdges.init) { cardEdges = $0 }
     }
 
     private var summarySection: some View {
@@ -106,7 +133,12 @@ struct CardKingdomSendView: View {
             Text("Open Card Kingdom").frame(maxWidth: .infinity, minHeight: 32)
         }
         .buttonStyle(.borderedProminent)
-        .padding()
+        // List margins vary by device, and differ between the two sides on iPhone Duo.
+        .padding(.leading, cardEdges.map { $0.left - barEdges.left } ?? 16)
+        .padding(.trailing, cardEdges.map { barEdges.right - $0.right } ?? 16)
+        .padding(.vertical)
+        .frame(maxWidth: .infinity)
+        .onGeometryChange(for: HorizontalEdges.self, of: HorizontalEdges.init) { barEdges = $0 }
     }
 
     private func openBuilder() {

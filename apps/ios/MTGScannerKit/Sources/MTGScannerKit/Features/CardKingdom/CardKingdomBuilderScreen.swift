@@ -25,6 +25,7 @@ struct CardKingdomBuilderScreen: View {
         }
         .navigationTitle("Card Kingdom")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
     }
 }
 

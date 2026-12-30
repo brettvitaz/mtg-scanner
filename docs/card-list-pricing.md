@@ -61,7 +61,8 @@ many copies CK is not buying or has no known status for, and the exact list that
 be sent. Unlike the list screens, its buylist total leaves out cards CK is not buying. **Open Card Kingdom** opens CK’s builder in the default
 browser with that list filled in. The user finishes on CK’s site; the app never submits
 an order or changes the saved cards. **Copy List** copies the same text for pasting
-elsewhere. Back returns to the list with the same cards selected.
+elsewhere. The tab bar is hidden while the page is open;
+Back returns to the list with the same cards selected.
 
 The list goes in the link, `https://www.cardkingdom.com/builder?c=…`, with `||` between
 cards. Links over 8,000 characters risk being rejected by the server, so longer lists

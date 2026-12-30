@@ -33,6 +33,10 @@ final class CameraViewController: UIViewController {
     var zoomDevice: CameraZoomDevice?
 
     var camera: AutoScanCamera = .standard
+    private(set) var previewAngle: CGFloat = 90
+    lazy var makePreviewAngleSource: (CALayer) -> PreviewAngleSource? = { [sessionManager] layer in
+        sessionManager.captureDevice.map { AVCaptureDevice.RotationCoordinator(device: $0, previewLayer: layer) }
+    }
 
     // MARK: - Private
 
@@ -47,6 +51,8 @@ final class CameraViewController: UIViewController {
 
     private var previewLayer: AVCaptureVideoPreviewLayer?
     private var previewObservation: NSKeyValueObservation?
+    private var angleSource: PreviewAngleSource?
+    private var angleObservation: NSKeyValueObservation?
     private let detectionLayer = CALayer()
     private var zoomFactorAtGestureStart: CGFloat = 1.0
     private var zoomGeneration = 0
@@ -105,7 +111,6 @@ final class CameraViewController: UIViewController {
         guard let previewLayer else { return }
         view.layer.insertSublayer(previewLayer, at: 0)
         previewLayer.frame = view.bounds
-        updatePreviewOrientation()
         reportPreviewState()
     }
 
@@ -120,6 +125,7 @@ final class CameraViewController: UIViewController {
         }
         startSession { [weak self] in
             guard let self, self.isVisible else { return }
+            self.followCameraAngle()
             self.applyTorchLevel(self.desiredTorchLevel)
             self.configureExposure(self.desiredExposureBias)
             self.synchronizeZoom()
@@ -129,6 +135,7 @@ final class CameraViewController: UIViewController {
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         isVisible = false
+        stopFollowingCameraAngle()
         cancelZoom()
         sessionManager.setTorchLevel(0)
         sessionManager.pauseForNavigation(owner: frameOwner)
@@ -139,30 +146,42 @@ final class CameraViewController: UIViewController {
         super.viewDidLayoutSubviews()
         if previewLayer?.superlayer === view.layer {
             previewLayer?.frame = view.bounds
-            updatePreviewOrientation()
+            if let angleSource { applyPreviewAngle(angleSource.previewAngle) }
         }
         detectionLayer.frame = view.bounds
-        engine.updateIsLandscape(view.bounds.width > view.bounds.height)
     }
 
     // MARK: - Orientation
 
-    /// Rotates the preview layer connection to match the current interface orientation,
-    /// so the camera feed always appears upright regardless of device orientation.
+    /// Follows the camera's own angle, so the preview stays upright folded, unfolded and rotated.
     ///
     /// The data output connection is NOT rotated — pixel buffers are always delivered
     /// in the native landscape orientation for Vision processing.
-    private func updatePreviewOrientation() {
-        guard let connection = previewLayer?.connection,
-              connection.isVideoRotationAngleSupported(90) else { return }
-        let angle: CGFloat
-        switch view.window?.windowScene?.interfaceOrientation {
-        case .landscapeLeft:            angle = 180
-        case .landscapeRight:           angle = 0
-        case .portraitUpsideDown:       angle = 270
-        default:                        angle = 90   // portrait
-        }
+    private func followCameraAngle() {
+        angleObservation = nil
+        guard let previewLayer, let source = makePreviewAngleSource(previewLayer) else { return }
+        angleSource = source
+        angleObservation = source.observePreviewAngle { [weak self] angle in self?.applyPreviewAngle(angle) }
+        applyPreviewAngle(source.previewAngle)
+    }
+
+    private func stopFollowingCameraAngle() {
+        angleObservation = nil
+        angleSource = nil
+    }
+
+    private func applyPreviewAngle(_ angle: CGFloat) {
+        guard let previewLayer, previewLayer.superlayer === view.layer else { return }
+        previewAngle = angle
+        engine.updateIsLandscape(Self.isSensorLevel(atPreviewAngle: angle))
+        guard let connection = previewLayer.connection,
+              connection.isVideoRotationAngleSupported(angle) else { return }
         connection.videoRotationAngle = angle
+    }
+
+    /// Whether an upright card also stands upright in the unrotated sensor picture.
+    static func isSensorLevel(atPreviewAngle angle: CGFloat) -> Bool {
+        angle.truncatingRemainder(dividingBy: 180) == 0
     }
 
     // MARK: - Public API
@@ -174,10 +193,14 @@ final class CameraViewController: UIViewController {
         }
     }
 
+    /// - Parameter matchesPreview: Turns the photo like the preview. Otherwise it stays fixed to the phone.
     func captureFocusedPhoto(
-        focusPoint: CGPoint?, completion: @escaping @Sendable (CameraCaptureResult) -> Void
+        focusPoint: CGPoint?, matchesPreview: Bool = false,
+        completion: @escaping @Sendable (CameraCaptureResult) -> Void
     ) {
-        sessionManager.captureFocusedPhoto(focusPoint: focusPoint, completion: completion)
+        sessionManager.captureFocusedPhoto(
+            focusPoint: focusPoint, previewAngle: matchesPreview ? previewAngle : nil, completion: completion
+        )
     }
 
     func focus(on point: CGPoint) {

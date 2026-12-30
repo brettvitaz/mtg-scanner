@@ -67,6 +67,7 @@ final class CameraSessionManager: NSObject, CameraFrameSource, @unchecked Sendab
     private var captureGeneration = 0
     private var _activeHandler: PhotoCaptureHandler?
     private(set) var captureDevice: AVCaptureDevice?
+    private var mountedPhotoAngle: CGFloat = 90
     private var maxPhotoDimensions = CMVideoDimensions(width: 0, height: 0)
 
     private static let capturePointOfInterest = CGPoint(x: 0.5, y: 0.5)
@@ -129,6 +130,7 @@ final class CameraSessionManager: NSObject, CameraFrameSource, @unchecked Sendab
             photoOutput.maxPhotoDimensions = largest
             maxPhotoDimensions = largest
         }
+        mountedPhotoAngle = photoOutput.connection(with: .video)?.videoRotationAngle ?? mountedPhotoAngle
         captureDevice = device
     }
 
@@ -156,7 +158,8 @@ final class CameraSessionManager: NSObject, CameraFrameSource, @unchecked Sendab
     /// Waits briefly for focus, then captures even if continuous adjustment is still active.
     /// Completion is delivered on the main queue, including cancellation and readiness failures.
     func captureFocusedPhoto(
-        focusPoint: CGPoint?, completion: @escaping @Sendable (CameraCaptureResult) -> Void
+        focusPoint: CGPoint?, previewAngle: CGFloat? = nil,
+        completion: @escaping @Sendable (CameraCaptureResult) -> Void
     ) {
         sessionQueue.async { [weak self] in
             guard let self else { return }
@@ -174,6 +177,7 @@ final class CameraSessionManager: NSObject, CameraFrameSource, @unchecked Sendab
                 onDone: { [weak self] handler in self?.captureDidFinish(handler: handler) }
             )
             self._activeHandler = handler
+            self.turnPhotos(to: Self.photoAngle(matching: previewAngle, mountedAngle: self.mountedPhotoAngle))
             self.captureWhenFocused(handler: handler, point: focusPoint ?? Self.capturePointOfInterest)
         }
     }
@@ -206,6 +210,22 @@ final class CameraSessionManager: NSObject, CameraFrameSource, @unchecked Sendab
         captureDidFinish(handler: handler)
     }
 
+}
+
+// MARK: - Photo angle
+
+extension CameraSessionManager {
+    /// Table photos match the preview. Station photos keep the angle fixed to the phone: it lies flat
+    /// there, so neither the screen nor gravity says which way the card faces.
+    static func photoAngle(matching previewAngle: CGFloat?, mountedAngle: CGFloat) -> CGFloat {
+        previewAngle ?? mountedAngle
+    }
+
+    private func turnPhotos(to angle: CGFloat) {
+        guard let connection = photoOutput.connection(with: .video),
+              connection.videoRotationAngle != angle, connection.isVideoRotationAngleSupported(angle) else { return }
+        connection.videoRotationAngle = angle
+    }
 }
 
 extension CameraSessionManager {

@@ -341,12 +341,14 @@ final class AutoScanViewModel {
         preservedCaptureSessionID = nil
     }
 
-    private func captureResult() async -> CameraCaptureResult {
+    private func captureResult(matchesPreview: Bool = false) async -> CameraCaptureResult {
         if let captureFocusedPhoto { return await captureFocusedPhoto(captureFocusPoint) }
         if let capturePhoto {
             return await capturePhoto().map { .success($0) } ?? .failure(.unavailable)
         }
-        return await captureCoordinator?.captureFocusedPhoto(focusPoint: captureFocusPoint) ?? .failure(.unavailable)
+        return await captureCoordinator?.captureFocusedPhoto(
+            focusPoint: captureFocusPoint, matchesPreview: matchesPreview
+        ) ?? .failure(.unavailable)
     }
 
     private func acceptsCapture(from sessionID: UUID) -> Bool {
@@ -438,7 +440,7 @@ extension AutoScanViewModel {
         guard canCaptureManually else { return nil }
         let operationID = beginCapture()
         defer { releaseCapture(operationID) }
-        switch await captureResult() {
+        switch await captureResult(matchesPreview: true) {
         case .success(let payload):
 #if DEBUG
             await saveRawCaptureIfEnabled(payload)

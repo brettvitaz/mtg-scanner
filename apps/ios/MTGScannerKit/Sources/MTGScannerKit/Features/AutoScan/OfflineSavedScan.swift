@@ -19,7 +19,9 @@ struct OfflineSavedScan {
 
     /// The saved card, if the scan replaces it and nobody has edited, filed or deleted it since.
     @MainActor
-    func untouchedItem(replacedBy scan: OfflineScan, capturedAt later: Date, in context: ModelContext) -> CollectionItem? {
+    func untouchedItem(
+        replacedBy scan: OfflineScan, capturedAt later: Date, in context: ModelContext
+    ) -> CollectionItem? {
         guard scan.replaces == id, (0...Self.longestPush).contains(later.timeIntervalSince(capturedAt)) else {
             return nil
         }

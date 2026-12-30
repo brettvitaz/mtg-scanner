@@ -23,7 +23,7 @@ struct CardRowPreview: View {
     }
 
     var body: some View {
-        CachedAsyncImage(url: artworkURL) { phase in
+        CachedAsyncImage(url: item.artworkURL) { phase in
             switch phase {
             case .success(let image):
                 image.resizable().scaledToFit()
@@ -31,7 +31,7 @@ struct CardRowPreview: View {
                     .accessibilityLabel(accessibilitySummary)
                     .accessibilityHint("Opens card details")
             case .empty:
-                fallback(status: artworkURL == nil ? "Artwork unavailable" : "Loading artwork")
+                fallback(status: item.artworkURL == nil ? "Artwork unavailable" : "Loading artwork")
             case .failure:
                 fallback(status: "Artwork unavailable")
             @unknown default:
@@ -43,8 +43,6 @@ struct CardRowPreview: View {
         .background(Color.dsSurface)
         .foregroundStyle(Color.dsTextPrimary)
     }
-
-    private var artworkURL: URL? { item.imageUrl.flatMap(URL.init(string:)) }
 
     private var secondaryColor: Color {
         colorScheme == .dark ? Color.dsTextPrimary.opacity(0.75) : Color.dsTextSecondary

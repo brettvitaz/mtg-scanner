@@ -6,7 +6,7 @@ struct CardPrintingImage: View {
     var body: some View {
         HStack {
             Spacer()
-            if let imageUrl = printing.imageUrl, let url = URL(string: imageUrl) {
+            if let url = printing.artworkURL {
                 AsyncImage(url: url) { phase in
                     switch phase {
                     case .success(let image):

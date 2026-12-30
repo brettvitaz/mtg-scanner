@@ -57,7 +57,7 @@ final class CardRowContextMenuCoordinator: NSObject, UIContextMenuInteractionDel
             let controller = UIHostingController(rootView: CardRowPreview(item: item))
             controller.view.backgroundColor = .clear
             controller.preferredContentSize = CardRowPreview.size(
-                in: bounds, hasArtwork: item.imageUrl.flatMap(URL.init(string:)) != nil
+                in: bounds, hasArtwork: item.artworkURL != nil
             )
             return controller
         } actionProvider: { _ in

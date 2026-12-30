@@ -116,7 +116,7 @@ private extension CollectionItemRow {
 private extension CollectionItemRow {
     var cardThumbnail: some View {
         Group {
-            if let urlString = item.imageUrl, let url = URL(string: urlString) {
+            if let url = item.artworkURL {
                 CachedAsyncImage(url: url) { phase in
                     switch phase {
                     case .success(let image): image.resizable().scaledToFill()

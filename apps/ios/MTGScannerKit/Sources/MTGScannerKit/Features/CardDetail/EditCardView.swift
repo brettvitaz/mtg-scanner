@@ -18,7 +18,7 @@ struct EditCardView: View {
         NavigationStack {
             List {
                 Section {
-                    ResultCardImage(imageURL: draft.printing.imageUrl.flatMap(URL.init(string:)), scan: scan,
+                    ResultCardImage(imageURL: draft.printing.artworkURL, scan: scan,
                                     showingScan: $showingScan) { showImageViewer = true }
                 }
                 Section("Card") {
@@ -46,7 +46,7 @@ struct EditCardView: View {
             showingScan = initialScanSelected
         }
         .fullScreenCover(isPresented: $showImageViewer) {
-            FullscreenImageView(imageUrl: showingScan ? nil : draft.printing.imageUrl.flatMap(URL.init(string:)),
+            FullscreenImageView(imageUrl: showingScan ? nil : draft.printing.artworkURL,
                                 uiImage: showingScan ? scan : nil)
         }
         .sheet(item: $picker) { selection in

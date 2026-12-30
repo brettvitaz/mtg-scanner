@@ -35,10 +35,7 @@ final class CardDetailViewModel {
 
     private var displayPrinting: CardPrinting { selectedPrinting ?? CardPrinting(card: card) }
 
-    var displayImageUrl: URL? {
-        guard let urlString = displayPrinting.imageUrl else { return nil }
-        return URL(string: urlString)
-    }
+    var displayImageUrl: URL? { displayPrinting.artworkURL }
 
     var displayTitle: String {
         editTitle.nonEmpty ?? displayPrinting.name

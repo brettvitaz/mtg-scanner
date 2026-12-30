@@ -86,7 +86,7 @@ public struct CardListPricingFixtureView: View {
         case "selection-results", "selection-collection", "selection-deck":
             RootTabView().task { appModel.shouldShowResults = true }
         case "send-card-kingdom":
-            CardKingdomSendSheet(list: CardKingdomCardList(items: fixtureItems))
+            NavigationStack { CardKingdomSendView(list: CardKingdomCardList(items: fixtureItems)) }
         case "undo-navigation":
             RootTabView().task { appModel.shouldShowResults = true }
         case "card-row-preview":

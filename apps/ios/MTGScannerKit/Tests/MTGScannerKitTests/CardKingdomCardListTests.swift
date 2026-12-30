@@ -33,6 +33,15 @@ final class CardKingdomCardListTests: XCTestCase {
         XCTAssertEqual(list.unknownPrintingQuantity, 3)
     }
 
+    func testListKeepsItsValuesWhenASavedCardChanges() {
+        let item = CollectionItem(title: "Plains", edition: "", quantity: 2)
+        let list = CardKingdomCardList(items: [item])
+        item.title = "Island"
+        item.quantity = 9
+        XCTAssertEqual(list.lines(format: .cardName), ["2 Plains"])
+        XCTAssertEqual(list.totalQuantity, 2)
+    }
+
     func testBuyingCountsSeparateZeroAndUnknown() {
         let list = CardKingdomCardList(items: [
             CollectionItem(title: "Buying", edition: "", qtyBuying: 3, quantity: 5),
@@ -76,14 +85,14 @@ final class CardKingdomCardListTests: XCTestCase {
             return .handled
         }
         let den = CollectionItem(title: "Ancient Den", edition: "", setCode: "MRD", collectorNumber: "278")
-        let short = CardKingdomSendSheet(list: CardKingdomCardList(items: [den])).environment(\.openURL, browser)
+        let short = CardKingdomSendView(list: CardKingdomCardList(items: [den])).environment(\.openURL, browser)
         try short.inspect().find(button: "Open Card Kingdom").tap()
         // Exact printing is the default format.
         XCTAssertEqual(opened.map(\.absoluteString),
                        ["https://www.cardkingdom.com/builder?c=1%20Ancient%20Den%20%5BMRD%5D%20278"])
 
         let many = (1...500).map { CollectionItem(title: "Long card name \($0)", edition: "") }
-        let long = CardKingdomSendSheet(list: CardKingdomCardList(items: many)).environment(\.openURL, browser)
+        let long = CardKingdomSendView(list: CardKingdomCardList(items: many)).environment(\.openURL, browser)
         XCTAssertNoThrow(try long.inspect().find(textWhere: { text, _ in text.contains("opens inside the app") }))
         try long.inspect().find(button: "Open Card Kingdom").tap()
         XCTAssertEqual(opened.count, 1)
@@ -94,7 +103,7 @@ final class CardKingdomCardListTests: XCTestCase {
         let state = CardListSelectionState()
         state.selectedItems = [chosen.id]
         state.sendSelected(from: [CollectionItem(title: "Other", edition: ""), chosen])
-        XCTAssertEqual(try XCTUnwrap(state.sendRequest).items.map(\.title), ["Chosen"])
+        XCTAssertEqual(try XCTUnwrap(state.sendRequest).list.lines(format: .cardName), ["1 Chosen"])
     }
 
     func testPageStateIgnoresReplacedNavigationButReportsFailure() {

@@ -74,6 +74,9 @@ public struct ResultsView: View {
                 CardDetailView(card: card, resultScope: true)
                     .environment(appModel)
             }
+            .navigationDestination(item: $selection.sendRequest) { request in
+                CardKingdomSendView(list: request.list)
+            }
         }
         .sheet(item: $selection.transferRequest) { request in
             CardTransferSheet(items: request.items, operation: request.operation) { _ in
@@ -104,9 +107,6 @@ public struct ResultsView: View {
             Button("OK", role: .cancel) {}
         } message: {
             Text("Your changes could not be saved. Please try again.")
-        }
-        .sheet(item: $selection.sendRequest) { request in
-            CardKingdomSendSheet(list: CardKingdomCardList(items: request.items))
         }
         .sheet(item: $exportFile) { item in
             ShareSheet(activityItem: item)

@@ -61,7 +61,7 @@ totals, how many copies CK is not buying or has no known status for, and the exa
 list that will be sent. **Open Card Kingdom** opens CK’s builder in the default
 browser with that list filled in. The user finishes on CK’s site; the app never submits
 an order or changes the saved cards. **Copy List** copies the same text for pasting
-elsewhere.
+elsewhere. Back returns to the list with the same cards selected.
 
 The list goes in the link, `https://www.cardkingdom.com/builder?c=…`, with `||` between
 cards. Links over 8,000 characters risk being rejected by the server, so longer lists

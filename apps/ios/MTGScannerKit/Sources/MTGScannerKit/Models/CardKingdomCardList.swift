@@ -47,18 +47,35 @@ private extension CollectionItem {
 }
 
 /// The selected cards, as sent to Card Kingdom's builder and summarized for review.
+/// Keeps values, not items: the page stays open while other tabs can delete saved cards.
 struct CardKingdomCardList {
-    let items: [CollectionItem]
-
-    var pricing: CardListPricing { CardListPricing(items: items) }
-    var notBuyingQuantity: Int { items.filter { $0.qtyBuying == 0 }.totalQuantity }
-    var unknownBuyingQuantity: Int { items.filter { ($0.qtyBuying ?? -1) < 0 }.totalQuantity }
-
+    let pricing: CardListPricing
+    let totalQuantity: Int
+    let notBuyingQuantity: Int
+    let unknownBuyingQuantity: Int
     /// Copies the exact format can only send by name.
-    var unknownPrintingQuantity: Int { items.filter { $0.knownSetCode == nil }.totalQuantity }
+    let unknownPrintingQuantity: Int
+    private let linesByFormat: [CardKingdomListFormat: [String]]
 
-    /// One line per distinct card in the chosen format, by name, with quantities combined.
-    func lines(format: CardKingdomListFormat) -> [String] {
+    init(items: [CollectionItem]) {
+        pricing = CardListPricing(items: items)
+        totalQuantity = items.totalQuantity
+        notBuyingQuantity = items.filter { $0.qtyBuying == 0 }.totalQuantity
+        unknownBuyingQuantity = items.filter { ($0.qtyBuying ?? -1) < 0 }.totalQuantity
+        unknownPrintingQuantity = items.filter { $0.knownSetCode == nil }.totalQuantity
+        linesByFormat = Dictionary(uniqueKeysWithValues: CardKingdomListFormat.allCases.map {
+            ($0, Self.lines(for: items, format: $0))
+        })
+    }
+
+    func lines(format: CardKingdomListFormat) -> [String] { linesByFormat[format, default: []] }
+
+    func text(format: CardKingdomListFormat) -> String {
+        lines(format: format).joined(separator: "\n")
+    }
+
+    /// One line per distinct card, by name, with quantities combined.
+    private static func lines(for items: [CollectionItem], format: CardKingdomListFormat) -> [String] {
         var quantities: [String: Int] = [:]
         for item in items {
             quantities[format.description(of: item), default: 0] += max(1, item.quantity)
@@ -66,9 +83,5 @@ struct CardKingdomCardList {
         return quantities
             .sorted { $0.key.localizedStandardCompare($1.key) == .orderedAscending }
             .map { "\($0.value) \($0.key)" }
-    }
-
-    func text(format: CardKingdomListFormat) -> String {
-        lines(format: format).joined(separator: "\n")
     }
 }

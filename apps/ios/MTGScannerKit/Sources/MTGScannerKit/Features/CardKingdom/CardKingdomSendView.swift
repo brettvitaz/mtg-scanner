@@ -1,14 +1,18 @@
 import SwiftUI
 import UIKit
 
-struct CardKingdomSendRequest: Identifiable {
+/// Navigation value for the send page.
+struct CardKingdomSendRequest: Identifiable, Hashable {
     let id = UUID()
-    let items: [CollectionItem]
+    let list: CardKingdomCardList
+
+    static func == (lhs: Self, rhs: Self) -> Bool { lhs.id == rhs.id }
+
+    func hash(into hasher: inout Hasher) { hasher.combine(id) }
 }
 
 /// Reviews the selected cards, then opens Card Kingdom's builder with them filled in.
-struct CardKingdomSendSheet: View {
-    @Environment(\.dismiss) private var dismiss
+struct CardKingdomSendView: View {
     @Environment(\.openURL) private var openURL
     @AppStorage("cardKingdomListFormat") private var format = CardKingdomListFormat.exactPrinting
     @State private var showBuilder = false
@@ -18,31 +22,23 @@ struct CardKingdomSendSheet: View {
     private var link: URL? { CardKingdomBuilderRequest.link(lines: list.lines(format: format)) }
 
     var body: some View {
-        NavigationStack {
-            List {
-                summarySection
-                formatSection
-                previewSection
-            }
-            .navigationTitle("Send to Card Kingdom")
-            .navigationBarTitleDisplayMode(.inline)
-            .safeAreaInset(edge: .bottom) { continueButton }
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                }
-            }
-            .navigationDestination(isPresented: $showBuilder) {
-                CardKingdomBuilderScreen(lines: list.lines(format: format)) { dismiss() }
-            }
+        List {
+            summarySection
+            formatSection
+            previewSection
         }
-        .interactiveDismissDisabled(showBuilder)
+        .navigationTitle("Send to Card Kingdom")
+        .navigationBarTitleDisplayMode(.inline)
+        .safeAreaInset(edge: .bottom) { continueButton }
+        .navigationDestination(isPresented: $showBuilder) {
+            CardKingdomBuilderScreen(lines: list.lines(format: format))
+        }
         .onChange(of: format) { copied = false }
     }
 
     private var summarySection: some View {
         Section {
-            LabeledContent("Cards", value: "\(list.items.totalQuantity)")
+            LabeledContent("Cards", value: "\(list.totalQuantity)")
             totalRow("Buylist", total: list.pricing.buylist)
             totalRow("Retail", total: list.pricing.retail)
             if list.notBuyingQuantity > 0 {

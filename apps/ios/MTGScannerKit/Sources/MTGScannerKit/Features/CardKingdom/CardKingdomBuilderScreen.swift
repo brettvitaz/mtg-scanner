@@ -5,7 +5,6 @@ import WebKit
 struct CardKingdomBuilderScreen: View {
     @State private var state = CardKingdomPageState()
     let lines: [String]
-    let onDone: () -> Void
 
     var body: some View {
         Group {
@@ -26,9 +25,6 @@ struct CardKingdomBuilderScreen: View {
         }
         .navigationTitle("Card Kingdom")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .confirmationAction) { Button("Done", action: onDone) }
-        }
     }
 }
 

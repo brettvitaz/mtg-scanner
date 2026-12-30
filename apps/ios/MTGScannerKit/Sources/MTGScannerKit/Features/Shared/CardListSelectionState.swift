@@ -10,6 +10,7 @@ final class CardListSelectionState {
     var sendRequest: CardKingdomSendRequest?
 
     func sendSelected(from items: [CollectionItem]) {
-        sendRequest = CardKingdomSendRequest(items: items.filter { selectedItems.contains($0.id) })
+        let selected = items.filter { selectedItems.contains($0.id) }
+        sendRequest = CardKingdomSendRequest(list: CardKingdomCardList(items: selected))
     }
 }

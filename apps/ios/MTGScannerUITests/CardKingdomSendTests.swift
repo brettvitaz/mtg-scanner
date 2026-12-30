@@ -1,36 +1,46 @@
 import XCTest
 
-/// Stops at the review screen: continuing would open Card Kingdom's live site.
+/// Stops at the review page: opening Card Kingdom would load the live site.
 @MainActor
 final class CardKingdomSendTests: XCTestCase {
-    func testSelectedCardsReachReview() {
+    func testSendPageGoesBackToTheSameSelection() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-UI_PREVIEW_ROUTE", "pricing-results"]
+        app.launchArguments = ["-UI_PREVIEW_ROUTE", "selection-results"]
         app.launch()
         defer { app.terminate() }
 
-        XCTAssertTrue(app.buttons["More options"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["More options"].waitForExistence(timeout: 10))
         app.buttons["More options"].tap()
         app.buttons["Select"].tap()
-        XCTAssertFalse(app.buttons["Send to Card Kingdom"].isEnabled)
+        let send = app.buttons["Send to Card Kingdom"]
+        XCTAssertFalse(send.isEnabled)
         app.buttons["Select All"].tap()
         attachScreenshot(of: app, named: "send-selection")
-        app.buttons["Send to Card Kingdom"].tap()
+        send.tap()
 
-        XCTAssertTrue(app.navigationBars["Send to Card Kingdom"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Open Card Kingdom"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Cancel"].exists)
         attachScreenshot(of: app, named: "send-review")
-        reveal(app.staticTexts["4 Sheoldred, the Apocalypse [DMU]"], in: app)
-        for _ in 0..<4 where !app.buttons["Card name"].isHittable { app.swipeDown() }
-        app.buttons["Card name"].tap()
-        reveal(app.staticTexts["4 Sheoldred, the Apocalypse"], in: app)
-        XCTAssertTrue(app.buttons["Open Card Kingdom"].isEnabled)
-        app.buttons["Cancel"].tap()
-        XCTAssertTrue(app.buttons["Send to Card Kingdom"].waitForExistence(timeout: 5))
+        // The choice is remembered between runs, so pick each one.
+        choose("Exact printing", in: app)
+        reveal(app.staticTexts["1 Card 1: A long card name for selection layout checks [C17] 1"], in: app)
+        choose("Card name", in: app)
+        reveal(app.staticTexts["1 Card 1: A long card name for selection layout checks"], in: app)
+
+        app.buttons["Back"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Exit selection mode"].waitForExistence(timeout: 5))
+        XCTAssertTrue(send.isEnabled)
+        attachScreenshot(of: app, named: "send-returned")
+    }
+
+    private func choose(_ format: String, in app: XCUIApplication) {
+        for _ in 0..<4 where !app.buttons[format].isHittable { app.swipeDown() }
+        app.buttons[format].tap()
     }
 
     private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
-        for _ in 0..<4 where !element.exists { app.swipeUp() }
+        for _ in 0..<8 where !element.exists { app.swipeUp(velocity: .slow) }
         XCTAssertTrue(element.exists)
     }
 

@@ -88,8 +88,8 @@ struct CollectionDetailView: View {
         } message: {
             Text("This card will be removed from the collection.")
         }
-        .sheet(item: $selection.sendRequest) { request in
-            CardKingdomSendSheet(list: CardKingdomCardList(items: request.items))
+        .navigationDestination(item: $selection.sendRequest) { request in
+            CardKingdomSendView(list: request.list)
         }
         .sheet(item: $exportFile) { item in
             ShareSheet(activityItem: item)

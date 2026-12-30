@@ -37,15 +37,44 @@ so not blind. The rules were tuned on 1,200 other scans.
 - The Swift code and the Python reference picked the same printing on all 1,800 scans.
 - Median time per card on the Mac was about 0.5 seconds, nearly all of it reading text.
 
-Not measured: accuracy, speed, heat or battery on an iPhone, foil cards as a group, and
-cards in other languages, which the index does not contain.
-
 ### Phone test
 
 Build Debug with `SWIFT_OPTIMIZATION_LEVEL=-O`, because unoptimized Swift would make the
 timing meaningless. With the toggle on, each Station scan is written to
 `Documents/OfflineRecognitionRuns` in the app's container as a JPEG and a JSON file with the
 pick, the evidence, the text and the seconds spent in each stage. Nothing is uploaded.
+
+Results of Brett's test on an iPhone Duo, December 29, 2026: 104 scans, each compared by eye
+with the reference image of its pick (pick visible, so not blind).
+
+| Group | Scans | Exact printing right |
+| --- | --- | --- |
+| English Magic cards, landed properly | 96 | 93 |
+| of those, 3rd, 4th and 5th Edition | 20 | 19 |
+| Cards in other languages (not in the index) | 4 | 0; the name was right on 3 |
+| Card lying over another one | 3 | 1 |
+| Novelty token that is not in the catalog | 1 | 0 |
+
+- 83 scans were confident and one of those was wrong: a Spanish Inferno with a black border,
+  shown as the English white-bordered 4th Edition card. The 3 English misses were all unsure.
+- Median time was 0.29 seconds per card, the slowest 0.37, and the first card 2.0.
+- The thermal state was "fair" from the first scan to the last, over 22 minutes. Battery use
+  was not measured.
+
+### Changes after the phone test
+
+- **Card lying over another one:** `OfflineLanding` skips the scan and shows a notice. The run
+  log still keeps it. A scan is skipped when a second card title shows below the first, or when
+  the title starts unusually far right on an unsure, poorly matching scan. On 1,904 saved scans
+  it skipped 8 of the 9 known cases and no properly landed card. It missed one card lying
+  sideways. The limits were set on these same scans.
+- **Finish:** from M15 on, a star beside the set code marks a foil. Vision read it as a star on
+  112 older scans and all 7 star cards from the phone test. By eye, 2 blurred stars passed for
+  dots, and one false star was body text, which the set code check drops. A confident printing
+  sold in only one finish also settles it. Otherwise the result asks for a finish review: mostly
+  older cards, whose foils carry no printed mark.
+
+Open: printings in other languages, and border color as evidence.
 
 ### Verification
 
@@ -57,6 +86,11 @@ With main merged (including the Station inactivity fix), on December 29, 2026:
 - The signed device build succeeded. The Release app, checked before the merge, contains no
   offline assets, engine symbols or toggle label.
 - An upgrade kept every saved card, first on a copy in a simulator and then on the phone.
+
+After the changes that followed the phone test: 759 unit tests ran on both versions with no
+failures and 3 skipped, the app-hosted tests passed on both, lint passed, and Debug device and
+Release builds succeeded. The Release app contains no offline assets, engine symbols or toggle
+label. Picks and confidence were unchanged on all 1,904 scans. Not yet installed on the phone.
 
 ## Original spike record
 

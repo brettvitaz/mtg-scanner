@@ -341,3 +341,20 @@ extension CaptureControlsTests {
         }
     }
 }
+
+// MARK: - Scene lifecycle workflow
+extension CaptureControlsTests {
+    func testForegroundStationRetainsStartedActivityAndControls() {
+        launch("capture-station-ready")
+        assertStatus("Ready")
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 5))
+        app.activate()
+        // This route supplies readiness; hosted lifecycle tests require eight actual new samples.
+        assertStatus("Ready")
+        XCTAssertEqual(app.buttons["station-start-stop"].label, "Stop Station")
+        XCTAssertTrue(app.buttons["capture-shutter"].isEnabled)
+        screenshot("station-foreground-active")
+    }
+
+}

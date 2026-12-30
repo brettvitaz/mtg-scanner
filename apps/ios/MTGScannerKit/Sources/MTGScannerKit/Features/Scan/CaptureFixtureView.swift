@@ -13,7 +13,7 @@ public struct CaptureFixtureView: View {
 
     public var body: some View {
         if let container = state.container {
-            RootTabView { mode, active in
+            RootTabView(cameraSession: state.cameraSession, captureModel: state.table) { mode, active in
                 AnyView(state.captureView(mode: mode, active: active))
             }
             .environment(state.app)
@@ -28,6 +28,7 @@ public struct CaptureFixtureView: View {
 @MainActor
 @Observable
 private final class CaptureFixtureState {
+    let cameraSession = CameraSessionManager()
     let app: AppModel
     let library = LibraryViewModel()
     let container: ModelContainer?
@@ -98,14 +99,16 @@ private final class CaptureFixtureState {
                                               background: previewBackground, camera: camera)
                     .onAppear { preview.connect(camera) })
             },
-            opensBrightness: active && (route.hasPrefix("capture-brightness") || route == "capture-station-brightness"),
-            onConfigured: { [weak self] in if active { self?.seed(mode: mode) } }
+            opensBrightness: active && (route.hasPrefix("capture-brightness") || route == "capture-station-brightness")
         )
         .task { [weak self] in
             // Inert cameras have no live samples; these routes explicitly simulate tracker readiness.
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(100))
-                guard !Task.isCancelled, let self, route != "capture-station-preparing" else { return }
+                guard !Task.isCancelled, let self else { return }
+                if active { self.seed(mode: mode) }
+                guard self.seeded else { continue }
+                guard route != "capture-station-preparing" else { return }
                 let model = self.modelFor(mode)
                 if active { model.presenceTracker.onReadinessChanged?(true, model.scanSessionID) }
             }
@@ -113,7 +116,7 @@ private final class CaptureFixtureState {
     }
 
     private func seed(mode: DetectionMode) {
-        guard !seeded else { return }
+        guard !seeded, modelFor(mode).canChangeZoom else { return }
         seeded = true
         let model = mode == .auto ? station : table
         model.recognitionQueue.maxConcurrent = 0

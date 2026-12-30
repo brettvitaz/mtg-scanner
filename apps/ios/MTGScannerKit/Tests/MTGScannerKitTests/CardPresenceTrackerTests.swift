@@ -42,6 +42,32 @@ final class CardPresenceTrackerTests: XCTestCase {
         await fulfillment(of: [noSignal], timeout: 0.05)
     }
 
+    func testCardThatLooksSmallAtDefaultZoomSignals() async throws {
+        let tracker = smallBoxTracker()
+        let arrived = expectation(description: "A card at 1x signals")
+        tracker.onNewCardSignal = { _, _ in arrived.fulfill() }
+        try await feedBurst(tracker, baseline: 0, card: 255)
+        await fulfillment(of: [arrived], timeout: 0.2)
+    }
+
+    func testSameSizeIsNotACardOnceZoomedIn() async throws {
+        let tracker = smallBoxTracker()
+        tracker.setZoomFactor(2)
+        let noSignal = expectation(description: "At 2x a card is much larger than this")
+        noSignal.isInverted = true
+        tracker.onNewCardSignal = { _, _ in noSignal.fulfill() }
+        try await feedBurst(tracker, baseline: 0, card: 255)
+        await fulfillment(of: [noSignal], timeout: 0.05)
+    }
+
+    private func smallBoxTracker() -> CardPresenceTracker {
+        let tracker = CardPresenceTracker(detectorProvider: { nil }, detectCards: { _ in
+            [CardBoundingBox(rect: CGRect(x: 0.46, y: 0.37, width: 0.207, height: 0.261), confidence: 0.9)]
+        })
+        tracker.resetSession(UUID())
+        return tracker
+    }
+
     func testLowLevelImageNoiseDoesNotPreventCardArrival() async throws {
         let tracker = CardPresenceTracker(detectorProvider: { nil }, detectCards: { _ in
             [CardBoundingBox(rect: CGRect(x: 0.25, y: 0.2, width: 0.3, height: 0.6), confidence: 0.9)]

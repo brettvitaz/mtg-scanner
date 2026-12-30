@@ -60,6 +60,9 @@ final class CardPresenceTracker: @unchecked Sendable {
     /// never assign directly, as those methods dispatch to the presenceQueue.
     private(set) var detectionZone: DetectionZone?
 
+    /// Camera zoom, which decides how large a card looks. Only touched on the presenceQueue.
+    private var zoomFactor: CGFloat = 1
+
     /// Whether to enable legacy single-threshold mode (for debugging).
     /// When true, ignores motion burst detection and uses simple threshold.
     var useLegacyDetection: Bool = false
@@ -147,6 +150,7 @@ final class CardPresenceTracker: @unchecked Sendable {
                 guard let self else { continuation.resume(returning: nil); return }
                 let detector = self.loadDetector()
                 let best = StationCardSearch.photoBox(
+                    zoom: self.zoomFactor,
                     upright: { detector?.detect(in: cgImage) ?? [] },
                     sideways: { detector?.detect(in: cgImage, orientation: .left) ?? [] }
                 )
@@ -216,6 +220,10 @@ final class CardPresenceTracker: @unchecked Sendable {
             guard self.detectionZone != zone else { return }
             self.detectionZone = zone
         }
+    }
+
+    func setZoomFactor(_ factor: CGFloat) {
+        presenceQueue.async { [weak self] in self?.zoomFactor = factor }
     }
 
     private func applyMarkCaptured() {
@@ -406,10 +414,13 @@ private extension CardPresenceTracker {
 private extension CardPresenceTracker {
     func liveBoxes(in pixelBuffer: CVPixelBuffer) -> [CardBoundingBox] {
         if let detectCards {
-            return StationCardSearch.liveBoxes(upright: { [] }, sideways: { detectCards(pixelBuffer) })
+            return StationCardSearch.liveBoxes(
+                zoom: zoomFactor, upright: { [] }, sideways: { detectCards(pixelBuffer) }
+            )
         }
         guard let detector = loadDetector() else { return [] }
         return StationCardSearch.liveBoxes(
+            zoom: zoomFactor,
             upright: { detector.detect(in: pixelBuffer, orientation: .right) },
             sideways: { detector.detect(in: pixelBuffer) }
         )

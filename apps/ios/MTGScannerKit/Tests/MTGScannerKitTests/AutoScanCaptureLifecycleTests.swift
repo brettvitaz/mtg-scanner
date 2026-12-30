@@ -356,6 +356,17 @@ extension AutoScanCaptureLifecycleTests {
         vm.stop()
     }
 
+    func testAutomaticPhotoOfACardThatLooksSmallAtDefaultZoomIsKept() async throws {
+        let queue = makeQueue()
+        let vm = makeAutomaticViewModel(queue: queue, photoBox: CGRect(x: 0.37, y: 0.46, width: 0.261, height: 0.207))
+        vm.start()
+        vm.presenceTracker.onNewCardSignal?(box, vm.scanSessionID)
+        try await waitUntil("Automatic capture did not start") { vm.captureState != .watching }
+        try await waitUntil("Capture did not complete") { vm.captureState == .watching && vm.canCaptureManually }
+        XCTAssertEqual(queue.pendingCount, 1)
+        vm.stop()
+    }
+
     func testManualPhotoWithoutADetectedCardIsKeptWhileScanning() async throws {
         let queue = makeQueue()
         let vm = makeAutomaticViewModel(queue: queue, photoBox: nil)

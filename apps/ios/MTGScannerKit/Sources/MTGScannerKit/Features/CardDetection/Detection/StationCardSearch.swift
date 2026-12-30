@@ -5,29 +5,36 @@ import CoreGraphics
 /// The camera delivers live frames a quarter turn counter-clockwise from upright. The card model
 /// misses many borderless cards that way, while some cards are only found sideways.
 enum StationCardSearch {
-    /// The hole in the scan station's floor can pass for a card at about 2% of the picture.
-    /// Cards in the station cover at least 12%.
-    static let minimumCardArea: CGFloat = 0.06
+    /// The hole in the scan station's floor can pass for a card, so boxes must have a minimum size.
+    /// The hole covers up to 2% of the picture at 1x and 5% at 2x. Cards in the station cover about
+    /// 5.5% at 1x and 12% at 1.5x. The minimum grows with zoom up to 1.5x, then stays, so a card far
+    /// from a zoomed-in camera still counts.
+    static func minimumCardArea(zoom: CGFloat) -> CGFloat {
+        let scale = min(zoom / 1.5, 1)
+        return 0.06 * scale * scale
+    }
 
-    static func isCardSized(_ rect: CGRect) -> Bool {
-        rect.width * rect.height >= minimumCardArea
+    static func isCardSized(_ rect: CGRect, zoom: CGFloat) -> Bool {
+        rect.width * rect.height >= minimumCardArea(zoom: zoom)
     }
 
     /// Card boxes in camera buffer coordinates. `sideways` searches the buffer as delivered.
     static func liveBoxes(
-        upright: () -> [CardBoundingBox], sideways: () -> [CardBoundingBox]
+        zoom: CGFloat = 1, upright: () -> [CardBoundingBox], sideways: () -> [CardBoundingBox]
     ) -> [CardBoundingBox] {
-        let found = upright().filter { isCardSized($0.rect) }
+        let found = upright().filter { isCardSized($0.rect, zoom: zoom) }
         guard found.isEmpty else {
             return found.map { CardBoundingBox(rect: sidewaysRect(fromUpright: $0.rect), confidence: $0.confidence) }
         }
-        return sideways().filter { isCardSized($0.rect) }
+        return sideways().filter { isCardSized($0.rect, zoom: zoom) }
     }
 
     /// The best card box in photo coordinates. `sideways` searches the photo turned counter-clockwise.
-    static func photoBox(upright: () -> [CardBoundingBox], sideways: () -> [CardBoundingBox]) -> CGRect? {
+    static func photoBox(
+        zoom: CGFloat = 1, upright: () -> [CardBoundingBox], sideways: () -> [CardBoundingBox]
+    ) -> CGRect? {
         if let best = upright().max(by: { $0.confidence < $1.confidence }) { return best.rect }
-        return sideways().filter { isCardSized($0.rect) }
+        return sideways().filter { isCardSized($0.rect, zoom: zoom) }
             .max(by: { $0.confidence < $1.confidence })
             .map { uprightRect(fromSideways: $0.rect) }
     }

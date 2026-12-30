@@ -20,23 +20,7 @@ final class ZoomPresetTests: XCTestCase {
         XCTAssertEqual(ZoomPresetControl.label(2.9999), "2.9×")
     }
 
-    func testEveryAnchorExposesNamedBaseAndHalfStepActions() throws {
-        for family in 1...3 {
-            var requested: CGFloat = 0
-            let view = ZoomPresetControl(currentZoom: 1.9) { requested = $0 }
-            let button = try view.inspect().findAll(ViewType.Button.self)[family - 1]
-            do {
-                try button.callAccessibilityAction("Select \(family)×")
-            } catch where String(describing: error).contains("unavailable for inspection") {
-                throw XCTSkip("ViewInspector cannot invoke SwiftUI named actions on this iOS runtime: \(error)")
-            }
-            XCTAssertEqual(requested, CGFloat(family))
-            try button.callAccessibilityAction("Select \(family).5×")
-            XCTAssertEqual(requested, CGFloat(family) + 0.5)
-            try button.callAccessibilityAdjustableAction(.increment)
-            XCTAssertEqual(requested, 2, accuracy: 0.001)
-        }
-    }
+    // Named and adjustable accessibility actions are covered by ZoomPresetActionTests in the app host.
 
     // Keeping a menu or losing a base/half-step toggle must fail the production-control test.
     func testInlineAnchorsSelectBasesAndCycleEveryHalfStep() throws {

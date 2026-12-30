@@ -88,6 +88,7 @@
 		F10000000000000000000001 /* CardFinishTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000002; };
 		F30000000000000000000001 /* PriceFilterFieldTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F30000000000000000000002 /* PriceFilterFieldTests.swift */; };
 		F40000000000000000000002 /* OfflineRecognitionBundleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40000000000000000000003 /* OfflineRecognitionBundleTests.swift */; };
+		F50000000000000000000002 /* ZoomPresetActionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F50000000000000000000003 /* ZoomPresetActionTests.swift */; };
 		F30000000000000000000003 /* MTGScannerKit in Frameworks */ = {isa = PBXBuildFile; productRef = SPM0000000000000000000003 /* MTGScannerKit */; };
 		F20000000000000000000001 /* PriceFilterNavigationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20000000000000000000002; };
 /* End PBXBuildFile section */
@@ -187,6 +188,7 @@
 		F10000000000000000000003 /* MTGScannerUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MTGScannerUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		F30000000000000000000002 /* PriceFilterFieldTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PriceFilterFieldTests.swift; sourceTree = "<group>"; };
 		F40000000000000000000003 /* OfflineRecognitionBundleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OfflineRecognitionBundleTests.swift; sourceTree = "<group>"; };
+		F50000000000000000000003 /* ZoomPresetActionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZoomPresetActionTests.swift; sourceTree = "<group>"; };
 		F20000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PriceFilterNavigationTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -444,6 +446,7 @@
 			children = (
 				F30000000000000000000002 /* PriceFilterFieldTests.swift */,
 				F40000000000000000000003 /* OfflineRecognitionBundleTests.swift */,
+				F50000000000000000000003 /* ZoomPresetActionTests.swift */,
 				A00000000000000000000290 /* DetectedCardTests.swift */,
 				A00000000000000000000291 /* RectangleFilterTests.swift */,
 				A00000000000000000000293 /* DetectionOverlayRendererTests.swift */,
@@ -626,6 +629,7 @@
 			files = (
 				F30000000000000000000001 /* PriceFilterFieldTests.swift in Sources */,
 				F40000000000000000000002 /* OfflineRecognitionBundleTests.swift in Sources */,
+				F50000000000000000000002 /* ZoomPresetActionTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

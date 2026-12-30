@@ -18,6 +18,8 @@ final class RecognitionQueue {
     private(set) var pendingCount = 0
     private(set) var completedCount = 0
     private(set) var failedCount = 0
+    /// Why the latest scan could not be recognized, in words for the person scanning.
+    private(set) var problem: String?
 
     // MARK: - Callbacks
 
@@ -118,6 +120,7 @@ final class RecognitionQueue {
     func enqueue(image: UIImage, isCropped: Bool = false, apiBaseURL: String, modelContext: ModelContext?) {
         guard let payload = RecognitionImagePayload.generatedJPEG(from: image) else {
             failedCount += 1
+            problem = "The photo couldn’t be prepared for recognition."
             return
         }
         enqueue(payload: payload, isCropped: isCropped, apiBaseURL: apiBaseURL, modelContext: modelContext)
@@ -166,6 +169,7 @@ final class RecognitionQueue {
             pendingCount -= 1
             failedJobs.append(job)
             failedCount += 1
+            problem = "The photo was empty."
             return
         }
 
@@ -175,9 +179,10 @@ final class RecognitionQueue {
             persist(result: result, modelContext: job.modelContext, capturedAt: job.capturedAt)
             pendingCount -= 1
             completedCount += 1
+            clearSettledProblem()
         } catch {
             guard !Task.isCancelled else { return }
-            handleFailure(job: job)
+            handleFailure(job: job, error: error)
         }
     }
 
@@ -195,13 +200,13 @@ final class RecognitionQueue {
             } catch {
                 offlineLog.warning("Offline recognition failed: \(String(describing: error), privacy: .private)")
                 guard !Task.isCancelled else { return }
-                let card = RecognizedCard(notes: "Local recognition failed. Review the captured image.")
+                let card = RecognizedCard(notes: "On-device recognition failed. \(error.localizedDescription)")
                 finishOffline(OfflineScan(card: card), job: job)
                 return
             }
         } else {
             scan = OfflineScan(
-                card: RecognizedCard(notes: "No Station crop was available. Review the captured image."))
+                card: RecognizedCard(notes: "No card was found in the photo."))
         }
         guard !Task.isCancelled else { return }
         finishOffline(scan, job: job)
@@ -209,6 +214,11 @@ final class RecognitionQueue {
 
     private func finishOffline(_ scan: OfflineScan, job: Job) {
         pendingCount -= 1
+        if scan.card.title == nil {
+            problem = [scan.card.notes, "It’s in Results as Unknown."].compactMap(\.self).joined(separator: " ")
+        } else {
+            clearSettledProblem()
+        }
         if let context = job.modelContext {
             let item = CollectionItem(from: scan.card)
             item.attachOfflineResultEvidence(payload: job.payload)
@@ -226,7 +236,12 @@ final class RecognitionQueue {
     }
 #endif
 
-    private func handleFailure(job: Job) {
+    /// A success clears an earlier problem unless failed scans are still waiting.
+    private func clearSettledProblem() {
+        if failedCount == 0 { problem = nil }
+    }
+
+    private func handleFailure(job: Job, error: Error) {
         if job.retryCount < 1 {
             var retried = job
             retried.retryCount += 1
@@ -236,6 +251,7 @@ final class RecognitionQueue {
             pendingCount -= 1
             failedJobs.append(job)
             failedCount += 1
+            problem = RecognitionProblem.message(for: error)
         }
     }
 
@@ -243,6 +259,7 @@ final class RecognitionQueue {
         let jobs = failedJobs
         failedJobs.removeAll()
         failedCount = 0
+        problem = nil
         for var job in jobs {
             job.retryCount = 0
             pendingJobs.append(job)
@@ -254,6 +271,7 @@ final class RecognitionQueue {
     func clearFailed() {
         failedJobs.removeAll()
         failedCount = 0
+        problem = nil
     }
 
     private func callAPI(data: Data, contentType: String, job: Job) async throws -> RecognitionResult {

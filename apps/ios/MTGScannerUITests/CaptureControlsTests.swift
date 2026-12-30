@@ -197,6 +197,9 @@ final class CaptureControlsTests: XCTestCase {
         XCTAssertTrue(captureRetry.waitForExistence(timeout: 5))
         let failures = app.buttons["capture-recognition-queue"]
         XCTAssertTrue(failures.waitForExistence(timeout: 5))
+        let problem = app.descendants(matching: .any)["capture-recognition-problem"].firstMatch
+        XCTAssertTrue(problem.waitForExistence(timeout: 5), "The screen says why recognition failed")
+        screenshot("recognition-problem")
         failures.tap()
         for action in ["Retry failed", "Dismiss failures"] { XCTAssertTrue(app.buttons[action].exists) }
         if app.buttons["Cancel"].exists {
@@ -211,6 +214,7 @@ final class CaptureControlsTests: XCTestCase {
         failures.tap()
         app.buttons["Dismiss failures"].tap()
         XCTAssertTrue(failures.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(problem.exists)
         XCTAssertTrue(captureRetry.exists)
         screenshot("capture-and-recognition-errors")
     }

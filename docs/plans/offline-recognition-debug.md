@@ -193,12 +193,13 @@ can still build without staging; opting in there produces an unresolved result
 rather than contacting the server. No signing or device provisioning is
 configured by this spike.
 
-In Debug, use **Settings > Diagnostics > Offline Station Recognition**. This
-affects new Station captures only, including the Station shutter; Table and
-photo imports still use the normal API. Turning it off restores the normal
+In Debug, use **Settings > Diagnostics > On-Device Recognition**. This
+affects new Station and Table captures and imported photos. Each card that cropping
+separates is recognized by itself; if it separates none, the best card the card model
+finds is used. The capture screen says why when a scan fails. Turning it off restores the normal
 path for new captures without changing jobs already queued. CoreML, vectors and
 metadata load lazily on first local recognition and stay cached for the queue's
-lifetime. Results retain the Station JPEG, or the source frame when cropping
+lifetime. Results retain the cropped JPEG, or the source frame when cropping
 produced nothing. A local failure becomes an Unknown result, not an upload. The captured image
 remains visible in Results editing. Offline results cannot enqueue correction-feedback uploads,
 and the printings search still uses the API. Results look like any other card.

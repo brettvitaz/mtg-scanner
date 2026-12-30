@@ -36,7 +36,7 @@ final class AutoScanViewModel {
     private(set) var isActive = false
     private(set) var captureState: CaptureState = .watching
     private(set) var statusMessage = "Tap Start to begin."
-    private(set) var lastCroppedImage: UIImage?
+    var lastCroppedImage: UIImage?
     private(set) var isCalibrated = false
     var detectionZone: DetectionZone? {
         didSet { presenceTracker.setZone(detectionZone) }
@@ -84,11 +84,12 @@ final class AutoScanViewModel {
     private var capturePhoto: (@MainActor () async -> RecognitionImagePayload?)?
     private(set) var captureFocusPoint: CGPoint?
     var captureFocusedPhoto: (@MainActor (CGPoint?) async -> CameraCaptureResult)?
-    private var detectBox: (@Sendable (CGImage) async -> CGRect?)?
+    var detectBox: (@Sendable (CGImage) async -> CGRect?)?
+    var detectBoxes: (@Sendable (CGImage) async -> [CGRect])?
     private var settleTask: Task<Void, Never>?
-    private let cropImage: @Sendable (UIImage, CardCropHint?) async -> CardCropResult
+    let cropImage: @Sendable (UIImage, CardCropHint?) async -> CardCropResult
 
-    private struct CropResult {
+    struct CropResult {
         let image: UIImage?
         let boundingBox: CGRect?
     }
@@ -117,6 +118,7 @@ final class AutoScanViewModel {
         identifiedCardsViewModel: IdentifiedCardsViewModel? = nil,
         capturePhoto: (@MainActor () async -> RecognitionImagePayload?)? = nil,
         detectBox: (@Sendable (CGImage) async -> CGRect?)? = nil,
+        detectBoxes: (@Sendable (CGImage) async -> [CGRect])? = nil,
         cropImage: @escaping @Sendable (UIImage, CardCropHint?) async -> CardCropResult = {
             await CardCropService().detectAndCrop(image: $0, hint: $1)
         }
@@ -125,6 +127,7 @@ final class AutoScanViewModel {
         self.recognitionQueue = recognitionQueue
         self.identifiedCardsViewModel = identifiedCardsViewModel ?? IdentifiedCardsViewModel()
         self.detectBox = detectBox
+        self.detectBoxes = detectBoxes
         self.capturePhoto = capturePhoto
         self.cropImage = cropImage
         setupSignalHandler()
@@ -311,7 +314,7 @@ final class AutoScanViewModel {
             releaseCapture(operationID)
             return
         }
-        let offlineStation = stationUsesOfflineRecognition
+        let offlineStation = usesOfflineRecognition
         let result = await captureResult()
         guard acceptsCapture(from: sessionID) else {
             releaseCapture(operationID)
@@ -404,7 +407,7 @@ extension AutoScanViewModel {
 extension AutoScanViewModel {
     func processAutoCapturedPayload(_ payload: RecognitionImagePayload) async {
         _ = await processAutoCapturedPayload(
-            payload, sessionID: scanSessionID, offlineStation: stationUsesOfflineRecognition, requiresCard: false
+            payload, sessionID: scanSessionID, offlineStation: usesOfflineRecognition, requiresCard: false
         )
     }
 
@@ -459,47 +462,6 @@ extension AutoScanViewModel {
         }
     }
 
-    // MARK: - Standard Scan Enqueue
-
-    /// Crops `image` off-main and enqueues the resulting crops (or the full image) for recognition.
-    ///
-    /// Called by scan mode after a manual capture. Runs Vision detection
-    /// on a detached background task to avoid blocking the main actor.
-    @MainActor
-    func enqueueCapturedImage(_ payload: RecognitionImagePayload, cropEnabled: Bool) async {
-        let image = payload.displayImage
-        lastCroppedImage = image
-        if cropEnabled {
-            let detectCrops = cropImage
-            let crops = await Task.detached(priority: .userInitiated) {
-                await detectCrops(image, nil)
-            }.value
-            if crops.crops.isEmpty {
-                recognitionQueue.enqueue(
-                    payload: payload, isCropped: false, apiBaseURL: apiBaseURL, modelContext: modelContext
-                )
-                return
-            }
-
-            for crop in crops.crops {
-                guard let cropPayload = RecognitionImagePayload.generatedJPEG(from: crop) else { continue }
-                recognitionQueue.enqueue(
-                    payload: cropPayload, isCropped: true, apiBaseURL: apiBaseURL, modelContext: modelContext
-                )
-            }
-        } else {
-            recognitionQueue.enqueue(
-                payload: payload, isCropped: false, apiBaseURL: apiBaseURL, modelContext: modelContext
-            )
-        }
-    }
-
-    @MainActor
-    func enqueueCapturedImage(_ image: UIImage, cropEnabled: Bool) async {
-        guard let payload = RecognitionImagePayload.generatedJPEG(from: image) else { return }
-        await enqueueCapturedImage(payload, cropEnabled: cropEnabled)
-    }
-
 #if DEBUG
     @MainActor
     func saveRawCaptureIfEnabled(_ payload: RecognitionImagePayload) async {
@@ -508,46 +470,6 @@ extension AutoScanViewModel {
     }
 #endif
 
-}
-
-// MARK: - Crop Helpers
-private extension AutoScanViewModel {
-    private func cropCapturedPayload(_ payload: RecognitionImagePayload, requiresCard: Bool) async -> CropResult {
-        let uprightImage = AutoScanCropHelper.normalizedImage(payload.displayImage)
-        guard let cgImage = uprightImage.cgImage else {
-            return CropResult(image: nil, boundingBox: nil)
-        }
-        let box = if let detectBox {
-            await detectBox(cgImage)
-        } else {
-            await presenceTracker.detectBestBox(in: cgImage, requiresCardSize: requiresCard)
-        }
-        guard let box else {
-            return CropResult(image: nil, boundingBox: nil)
-        }
-        let hint = CardCropHint(yoloBoxTopLeft: box, preferSingleCrop: true)
-        let cropResult = await cropImage(uprightImage, hint)
-        let cropped = cropResult.crops.first
-        return CropResult(image: cropped, boundingBox: box)
-    }
-
-    var stationUsesOfflineRecognition: Bool {
-#if DEBUG
-        appModel?.debugOfflineStationRecognition ?? false
-#else
-        false
-#endif
-    }
-
-    func enqueueAfterCapture(
-        payload: RecognitionImagePayload, cropped: UIImage?, offlineStation: Bool, automatic: Bool
-    ) {
-        let crop = cropped.flatMap(RecognitionImagePayload.generatedJPEG(from:))
-        recognitionQueue.enqueue(
-            payload: crop ?? payload, isCropped: crop != nil, apiBaseURL: apiBaseURL,
-            modelContext: modelContext, offlineStation: offlineStation, automatic: automatic
-        )
-    }
 }
 
 // MARK: - Post-zoom settling

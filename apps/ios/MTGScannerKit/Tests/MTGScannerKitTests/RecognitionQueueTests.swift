@@ -53,6 +53,27 @@ final class RecognitionQueueTests: XCTestCase {
         XCTAssertEqual(queue.failedCount, 1)
     }
 
+    func testAFailureSaysWhyUntilItIsRetriedOrDismissed() async throws {
+        let notFound = NSError(
+            domain: APIClient.errorDomain, code: 404, userInfo: [NSLocalizedDescriptionKey: "<html>Not Found</html>"])
+        let causes: [(Error, String)] = [
+            (URLError(.cannotConnectToHost), "Couldn’t reach the recognition server"),
+            (notFound, "error 404"),
+            (APIClient.APIError.invalidResponse, "couldn’t read"),
+            (APIClient.APIError.invalidBaseURL, "address")
+        ]
+        for (error, expected) in causes {
+            let queue = RecognitionQueue(recognize: { _, _, _, _ in throw error })
+            queue.enqueue(image: makeImage(), apiBaseURL: "http://localhost", modelContext: nil)
+            for _ in 0..<200 where queue.failedCount == 0 { try await Task.sleep(for: .milliseconds(10)) }
+            let problem = try XCTUnwrap(queue.problem)
+            XCTAssertTrue(problem.contains(expected), problem)
+            XCTAssertFalse(problem.contains("<html>"), "A web page is not a reason")
+            queue.clearFailed()
+            XCTAssertNil(queue.problem)
+        }
+    }
+
     // MARK: - Success
 
     func testSuccessfulJobIncrementsCompletedCount() async throws {

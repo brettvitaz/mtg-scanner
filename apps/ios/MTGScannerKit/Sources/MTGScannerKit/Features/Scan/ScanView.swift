@@ -194,6 +194,9 @@ struct ScanView: View {
             if isAutoScanMode, let failure = autoScanViewModel.captureFailure {
                 StationCaptureFailureView(message: failure, retry: autoScanViewModel.captureManually)
             }
+            if let problem = autoScanViewModel.recognitionQueue.problem {
+                RecognitionProblemView(message: problem)
+            }
             if let failure = captureCoordinator.zoomFailure {
                 Button(action: captureCoordinator.retryZoom) {
                     Label(failure, systemImage: "arrow.clockwise").font(.caption)

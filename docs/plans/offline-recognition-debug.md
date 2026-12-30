@@ -151,6 +151,12 @@ Combined with the Card Kingdom send list, 813 unit tests ran on both versions wi
 printing is sent by name only. This build was installed on the phone on December 30, 2026: every
 saved card was kept, and 105 earlier local results were completed.
 
+With the replacement of pushed cards, the low-confidence filter, the 1x fix and the final send page:
+847 unit tests ran on both versions with no failures and 3 skipped. The app-hosted tests, the send
+page and filter UI tests, lint, the Debug device build and the Release build passed, and Release still
+contains nothing offline. A build with everything except the last send page fixes was installed on the
+phone on December 30, 2026, and every saved card was unchanged.
+
 ## Original spike record
 
 Brett approved a separate linked worktree and the proposed debug-only integration. This worktree starts at cached origin/main 0ad1b14 (fetch could not resolve GitHub). Do not copy dirty changes, alter capture/crop, install on a phone, or ship this behavior.

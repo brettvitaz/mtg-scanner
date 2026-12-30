@@ -18,6 +18,7 @@ public struct CardListPricingFixtureView: View {
     public init(route: String) {
         self.route = route
         let state = CardFilterState()
+        state.lowConfidenceOnly = route == "confidence-filter"
         _filterState = State(initialValue: state)
         priceEditor = Self.makePriceEditor(route: route, state: state)
         fixtureItems = Self.items(for: route)
@@ -97,7 +98,7 @@ public struct CardListPricingFixtureView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(Color.dsBackground)
             }
-        case "pricing-filter", "pricing-filter-editing", "pricing-filter-invalid":
+        case "pricing-filter", "pricing-filter-editing", "pricing-filter-invalid", "confidence-filter":
             FilterSheet(filterState: filterState, items: fixtureItems, priceEditor: priceEditor)
         default: ResultsView()
         }
@@ -106,7 +107,11 @@ public struct CardListPricingFixtureView: View {
     private static func items(for route: String) -> [CollectionItem] {
         if route.hasPrefix("selection-") { return selectionItems() }
         if route.hasPrefix("card-row-") { return previewItems() }
-        return items(large: route == "pricing-large")
+        let items = items(large: route == "pricing-large")
+        if route.hasPrefix("confidence-") {
+            for item in items.prefix(2) { item.isPrintingUncertain = true }
+        }
+        return items
     }
 
     private static func selectionItems() -> [CollectionItem] {

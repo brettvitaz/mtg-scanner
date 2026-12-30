@@ -136,6 +136,48 @@ final class CardFilterSortTests: XCTestCase {
         XCTAssertEqual(filter.apply(to: items).count, 2)
     }
 
+    // MARK: - Match Confidence Filter
+
+    func testLowConfidenceCutoffExcludesTheCutoffItself() {
+        XCTAssertTrue(RecognizedCard.isLowConfidence(0.849))
+        XCTAssertFalse(RecognizedCard.isLowConfidence(0.85))
+        XCTAssertFalse(RecognizedCard.isLowConfidence(0.851))
+    }
+
+    func testLowConfidenceFilterMatchesTheDetailPageConfidence() {
+        let uncertain = makeItem(title: "Uncertain")
+        uncertain.isPrintingUncertain = true
+        let items = [uncertain, makeItem(title: "Settled")]
+        let filter = CardFilterState()
+        XCTAssertEqual(filter.apply(to: items).count, 2)
+        filter.lowConfidenceOnly = true
+        XCTAssertEqual(filter.apply(to: items).map(\.title), ["Uncertain"])
+        XCTAssertEqual(uncertain.toRecognizedCard().confidence, 0.7, accuracy: 0.001)
+        XCTAssertEqual(items[1].toRecognizedCard().confidence, 1, accuracy: 0.001)
+    }
+
+    func testLowConfidenceFilterExcludesACardOnceEdited() {
+        let item = makeItem()
+        item.isPrintingUncertain = true
+        let filter = CardFilterState()
+        filter.lowConfidenceOnly = true
+        XCTAssertEqual(filter.apply(to: [item]).count, 1)
+        item.apply(printing: CardPrinting(card: item.toRecognizedCard()), foil: item.foil)
+        XCTAssertTrue(filter.apply(to: [item]).isEmpty)
+    }
+
+    func testLowConfidenceFilterCombinesWithFoilFilter() {
+        let uncertainFoil = makeItem(title: "Uncertain foil", foil: true)
+        let uncertainPlain = makeItem(title: "Uncertain plain")
+        uncertainFoil.isPrintingUncertain = true
+        uncertainPlain.isPrintingUncertain = true
+        let filter = CardFilterState()
+        filter.lowConfidenceOnly = true
+        filter.foilOnly = true
+        let result = filter.apply(to: [uncertainFoil, uncertainPlain, makeItem(title: "Settled foil", foil: true)])
+        XCTAssertEqual(result.map(\.title), ["Uncertain foil"])
+    }
+
     // MARK: - Color Identity Filter
 
     func testColorFilterMatchesCardWithColor() {
@@ -330,6 +372,15 @@ final class CardSortAndStateTests: XCTestCase {
         let filter = CardFilterState()
         filter.searchText = "bolt"
         XCTAssertTrue(filter.isFilterActive)
+    }
+
+    func testLowConfidenceFilterIsActiveUntilReset() {
+        let filter = CardFilterState()
+        filter.lowConfidenceOnly = true
+        XCTAssertTrue(filter.isFilterActive)
+        filter.reset()
+        XCTAssertFalse(filter.lowConfidenceOnly)
+        XCTAssertFalse(filter.isActive)
     }
 
     func testResetClearsAll() {

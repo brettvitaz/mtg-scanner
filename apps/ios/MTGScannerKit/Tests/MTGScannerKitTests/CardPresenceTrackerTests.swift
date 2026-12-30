@@ -30,6 +30,18 @@ final class CardPresenceTrackerTests: XCTestCase {
         await fulfillment(of: [noSignal], timeout: 0.05)
     }
 
+    func testStationFloorHoleDoesNotSignalACard() async throws {
+        let tracker = CardPresenceTracker(detectorProvider: { nil }, detectCards: { _ in
+            [CardBoundingBox(rect: CGRect(x: 0.45, y: 0.4, width: 0.09, height: 0.15), confidence: 0.67)]
+        })
+        tracker.resetSession(UUID())
+        let noSignal = expectation(description: "The hole in the station floor is not a card")
+        noSignal.isInverted = true
+        tracker.onNewCardSignal = { _, _ in noSignal.fulfill() }
+        try await feedBurst(tracker, baseline: 0, card: 255)
+        await fulfillment(of: [noSignal], timeout: 0.05)
+    }
+
     func testLowLevelImageNoiseDoesNotPreventCardArrival() async throws {
         let tracker = CardPresenceTracker(detectorProvider: { nil }, detectCards: { _ in
             [CardBoundingBox(rect: CGRect(x: 0.25, y: 0.2, width: 0.3, height: 0.6), confidence: 0.9)]

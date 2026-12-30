@@ -145,8 +145,11 @@ final class CardPresenceTracker: @unchecked Sendable {
         await withCheckedContinuation { continuation in
             presenceQueue.async { [weak self] in
                 guard let self else { continuation.resume(returning: nil); return }
-                let boxes = self.loadDetector()?.detect(in: cgImage) ?? []
-                let best = boxes.max(by: { $0.confidence < $1.confidence })?.rect
+                let detector = self.loadDetector()
+                let best = StationCardSearch.photoBox(
+                    upright: { detector?.detect(in: cgImage) ?? [] },
+                    sideways: { detector?.detect(in: cgImage, orientation: .left) ?? [] }
+                )
                 continuation.resume(returning: best)
             }
         }
@@ -341,7 +344,7 @@ final class CardPresenceTracker: @unchecked Sendable {
     }
 
     private func detectBestFilteredBox(in pixelBuffer: CVPixelBuffer) -> CGRect? {
-        let boxes = detectCards?(pixelBuffer) ?? loadDetector()?.detect(in: pixelBuffer) ?? []
+        let boxes = liveBoxes(in: pixelBuffer)
         #if DEBUG
         print("\(logTimestamp()) [CardPresence] YOLO boxes: \(boxes.count)")
         #endif
@@ -401,6 +404,17 @@ private extension CardPresenceTracker {
 
 // MARK: - Box Filtering
 private extension CardPresenceTracker {
+    func liveBoxes(in pixelBuffer: CVPixelBuffer) -> [CardBoundingBox] {
+        if let detectCards {
+            return StationCardSearch.liveBoxes(upright: { [] }, sideways: { detectCards(pixelBuffer) })
+        }
+        guard let detector = loadDetector() else { return [] }
+        return StationCardSearch.liveBoxes(
+            upright: { detector.detect(in: pixelBuffer, orientation: .right) },
+            sideways: { detector.detect(in: pixelBuffer) }
+        )
+    }
+
     func filterBoxes(_ boxes: [CardBoundingBox]) -> CGRect? {
         let filtered = boxes.filter { box in
             passesZoneFilter(box.rect)

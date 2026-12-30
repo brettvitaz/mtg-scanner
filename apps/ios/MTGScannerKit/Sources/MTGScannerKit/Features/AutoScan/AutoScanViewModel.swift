@@ -287,7 +287,7 @@ final class AutoScanViewModel {
             try? await Task.sleep(for: .seconds(captureDelay))
             guard !Task.isCancelled, isActive, sessionID == scanSessionID, canCaptureManually else { return }
             let operationID = beginCapture()
-            await performCapture(sessionID: sessionID, operationID: operationID)
+            await performCapture(sessionID: sessionID, operationID: operationID, requiresCard: true)
         }
     }
 
@@ -300,7 +300,8 @@ final class AutoScanViewModel {
         return operationID
     }
 
-    private func performCapture(sessionID: UUID, operationID: UUID) async {
+    /// - Parameter requiresCard: Automatic captures drop a photo with no card in it; manual ones keep it.
+    private func performCapture(sessionID: UUID, operationID: UUID, requiresCard: Bool = false) async {
         guard acceptsCapture(from: sessionID) else {
             releaseCapture(operationID)
             return
@@ -313,12 +314,14 @@ final class AutoScanViewModel {
         }
         switch result {
         case .success(let payload):
-            await processAutoCapturedPayload(payload, sessionID: sessionID, offlineStation: offlineStation)
+            let kept = await processAutoCapturedPayload(
+                payload, sessionID: sessionID, offlineStation: offlineStation, requiresCard: requiresCard
+            )
             let completedInSession = sessionID == scanSessionID
             // Acknowledge on the real tracker queue before releasing the accepted operation.
             await presenceTracker.finishRearming()
             releaseCapture(operationID)
-            guard completedInSession, sessionID == scanSessionID else { return }
+            guard kept, completedInSession, sessionID == scanSessionID else { return }
             completionSequence += 1
             let ready = isActive && canCaptureManually && isTrackerReady
             feedback.completed(ready: ready)
@@ -393,26 +396,39 @@ extension AutoScanViewModel {
 // MARK: - Station recognition preparation
 extension AutoScanViewModel {
     func processAutoCapturedPayload(_ payload: RecognitionImagePayload) async {
-        await processAutoCapturedPayload(
-            payload, sessionID: scanSessionID, offlineStation: stationUsesOfflineRecognition
+        _ = await processAutoCapturedPayload(
+            payload, sessionID: scanSessionID, offlineStation: stationUsesOfflineRecognition, requiresCard: false
         )
     }
 
+    /// Returns `false` when the photo was dropped because it shows no card.
     private func processAutoCapturedPayload(
-        _ payload: RecognitionImagePayload, sessionID: UUID, offlineStation: Bool
-    ) async {
+        _ payload: RecognitionImagePayload, sessionID: UUID, offlineStation: Bool, requiresCard: Bool
+    ) async -> Bool {
 #if DEBUG
         await saveRawCaptureIfEnabled(payload)
 #endif
-        guard acceptsCapture(from: sessionID) else { return }
+        guard acceptsCapture(from: sessionID) else { return true }
         let result = await cropCapturedPayload(payload)
-        guard acceptsCapture(from: sessionID) else { return }
+        guard acceptsCapture(from: sessionID) else { return true }
+        if requiresCard, !(result.boundingBox.map(StationCardSearch.isCardSized) ?? false) {
+            resumeWatchingWithoutScan(sessionID: sessionID)
+            return false
+        }
         enqueueAfterCapture(payload: payload, cropped: result.image, offlineStation: offlineStation)
-        guard sessionID == scanSessionID else { return }
+        guard sessionID == scanSessionID else { return true }
         lastCroppedImage = result.image
         if isActive { acknowledgeCapture(boundingBox: result.boundingBox) }
         captureState = .watching
         statusMessage = isActive ? "Captured! Watching for next card…" : "Captured! Tap Start to begin auto scan."
+        return true
+    }
+
+    private func resumeWatchingWithoutScan(sessionID: UUID) {
+        guard sessionID == scanSessionID else { return }
+        presenceTracker.markCaptured()
+        captureState = .watching
+        statusMessage = "Watching for cards…"
     }
 }
 

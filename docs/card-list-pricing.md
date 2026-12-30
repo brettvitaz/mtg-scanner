@@ -51,3 +51,22 @@ Simulator routes `pricing-results`, `pricing-collection`, `pricing-deck`,
 `pricing-large`, `pricing-filter`, `pricing-filter-editing`, and
 `pricing-filter-invalid` exercise the production screens with fixture
 prices and buying quantities. Run `make ios-snapshot ROUTE=pricing-results` after building.
+
+## Selling to Card Kingdom
+
+Select cards in Results, a collection, or a deck, then tap **Sell…**. The review
+shows the listed buylist total, how many copies CK is not buying or has no known
+status for, and the exact list that will be sent. **Open Card Kingdom** loads CK’s
+builder in the app with that list filled in. The user checks the matches and submits
+on CK’s site; the app never submits an order or changes the saved cards.
+**Copy List** copies the same text for pasting elsewhere.
+
+The list is a form POST to `https://www.cardkingdom.com/builder` in the field `c`,
+one card per line. **Match by** chooses the line format and is remembered:
+
+- **Card name** (default), such as `4 Ancient Den`. Works for everyone. CK chooses
+  the printing and finish, so the review tells the user to check each one.
+- **Exact printing**, such as `4 Plains [M20] 261 *F*`. Works only when signed in to
+  CK while they roll it out. To make it the default later, change the initial value of
+  `format` in `CardKingdomSellSheet`. The app records foil but not etched foil, so
+  `*E*` is never sent.

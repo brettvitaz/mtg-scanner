@@ -28,7 +28,7 @@ struct DeckDetailView: View {
     private var isDeleted: Bool { deck.isDeleted || deck.modelContext == nil }
 
     private var undoIsBlocked: Bool {
-        selection.transferRequest != nil || showDeleteConfirmation
+        selection.transferRequest != nil || selection.sellRequest != nil || showDeleteConfirmation
         || contextDeleteItem != nil || exportFile != nil || showFilterSheet
         || showAddCard || showCSVImport || showListOperation || selectedCard != nil || isDeleted
     }
@@ -87,6 +87,9 @@ struct DeckDetailView: View {
             Button("Cancel", role: .cancel) { contextDeleteItem = nil }
         } message: {
             Text("This card will be removed from the deck.")
+        }
+        .sheet(item: $selection.sellRequest) { request in
+            CardKingdomSellSheet(list: CardKingdomSellList(items: request.items))
         }
         .sheet(item: $exportFile) { item in
             ShareSheet(activityItem: item)
@@ -262,6 +265,7 @@ extension DeckDetailView {
                     items: deck.items.filter { selection.selectedItems.contains($0.id) }, operation: $0, isBulk: true
                 )
             },
+            onSell: { selection.sellSelected(from: deck.items) },
             onDelete: { showDeleteConfirmation = true }
         )
     }

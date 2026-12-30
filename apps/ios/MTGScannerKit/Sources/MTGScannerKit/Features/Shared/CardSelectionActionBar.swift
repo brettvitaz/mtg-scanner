@@ -11,6 +11,7 @@ struct CardSelectionActionBar: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let isEmpty: Bool
     let onTransfer: (CardTransferOperation) -> Void
+    let onSell: () -> Void
     var onToggleFoil: (() -> Void)?
     let onDelete: () -> Void
 
@@ -20,6 +21,7 @@ struct CardSelectionActionBar: View {
         layout {
             action("Copy…", symbol: "doc.on.doc") { onTransfer(.copy) }
             action("Move…", symbol: "folder") { onTransfer(.move) }
+            action("Sell…", symbol: "dollarsign.circle", perform: onSell)
             if let onToggleFoil { action("Toggle Foil", symbol: "sparkles", perform: onToggleFoil) }
             action("Delete", symbol: "trash", role: .destructive, perform: onDelete)
         }

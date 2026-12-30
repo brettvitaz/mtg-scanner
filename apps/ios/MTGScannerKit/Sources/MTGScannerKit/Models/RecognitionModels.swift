@@ -307,6 +307,8 @@ struct CardSearchResponse: Codable {
 /// Card Kingdom price data from the price endpoint.
 struct CardPrice: Codable, Equatable {
     let priceRetail: String?
+    static let unlisted = CardPrice(priceRetail: nil, qtyRetail: nil, priceBuy: nil, qtyBuying: nil, url: nil)
+
     let qtyRetail: Int?
     let priceBuy: String?
     let qtyBuying: Int?

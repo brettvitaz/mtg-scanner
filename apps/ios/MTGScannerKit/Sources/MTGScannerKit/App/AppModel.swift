@@ -355,10 +355,9 @@ extension AppModel {
     /// With a local price list, only the exact printing counts, never another one of the same name.
     func fetchPrice(name: String, scryfallId: String?, isFoil: Bool) async throws -> CardPrice {
         if let priceStore, await priceStore.hasPrices {
-            guard let scryfallId, let price = await priceStore.price(scryfallId: scryfallId, isFoil: isFoil) else {
-                throw CardKingdomPriceError.notListed
-            }
-            return price
+    /// A card that isn't listed gets an empty price, as from the server, so an old one is cleared.
+            guard let scryfallId else { return .unlisted }
+            return try await priceStore.price(scryfallId: scryfallId, isFoil: isFoil) ?? .unlisted
         }
         return try await apiClient.fetchPrice(
             name: name, scryfallId: scryfallId, isFoil: isFoil, baseURL: apiBaseURL

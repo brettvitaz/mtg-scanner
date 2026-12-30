@@ -14,16 +14,16 @@ final class CardKingdomPriceStoreTests: XCTestCase {
         try? FileManager.default.removeItem(at: directory)
     }
 
-    func testADownloadGivesBothFinishesTheirOwnPrices() async {
+    func testADownloadGivesBothFinishesTheirOwnPrices() async throws {
         let store = makeStore(FakePriceSite())
         await store.updateIfNeeded(now: start)
-        let plain = await store.price(scryfallId: bolt.uppercased(), isFoil: false)
+        let plain = try await store.price(scryfallId: bolt.uppercased(), isFoil: false)
         XCTAssertEqual(plain, CardPrice(
             priceRetail: "1.50", qtyRetail: 8, priceBuy: "0.50", qtyBuying: 4,
             url: "https://www.cardkingdom.com/mtg/magic-2010/lightning-bolt"))
-        let foil = await store.price(scryfallId: bolt, isFoil: true)
+        let foil = try await store.price(scryfallId: bolt, isFoil: true)
         XCTAssertEqual(foil?.priceRetail, "3.00")
-        let unknown = await store.price(scryfallId: UUID().uuidString, isFoil: false)
+        let unknown = try await store.price(scryfallId: UUID().uuidString, isFoil: false)
         XCTAssertNil(unknown)
     }
 
@@ -45,7 +45,7 @@ final class CardKingdomPriceStoreTests: XCTestCase {
         XCTAssertEqual(requests.first?.allowsConstrainedNetworkAccess, false)
     }
 
-    func testAnUnchangedFileIsNotDownloadedAgain() async {
+    func testAnUnchangedFileIsNotDownloadedAgain() async throws {
         let site = FakePriceSite()
         await makeStore(site).updateIfNeeded(now: start)
         await site.answer(.unchanged)
@@ -55,18 +55,18 @@ final class CardKingdomPriceStoreTests: XCTestCase {
         let requests = await site.requests
         XCTAssertEqual(requests.count, 2, "An unchanged file counts as that day's check")
         XCTAssertEqual(requests.last?.value(forHTTPHeaderField: "If-None-Match"), "\"one\"")
-        let price = await store.price(scryfallId: bolt, isFoil: false)
+        let price = try await store.price(scryfallId: bolt, isFoil: false)
         XCTAssertEqual(price?.priceRetail, "1.50")
     }
 
-    func testTheLastCopyStaysWhenAnUpdateFails() async {
+    func testTheLastCopyStaysWhenAnUpdateFails() async throws {
         let site = FakePriceSite()
         await makeStore(site).updateIfNeeded(now: start)
         for answer in [FakePriceSite.Answer.offline, .blocked, .garbage, .empty] {
             await site.answer(answer)
             let store = makeStore(site)
             await store.updateIfNeeded(now: start.addingTimeInterval(48 * 3600))
-            let price = await store.price(scryfallId: bolt, isFoil: false)
+            let price = try await store.price(scryfallId: bolt, isFoil: false)
             XCTAssertEqual(price?.priceRetail, "1.50", "\(answer)")
         }
     }
@@ -97,12 +97,16 @@ final class CardKingdomPriceStoreTests: XCTestCase {
         XCTAssertNotNil(model.pricesUpdatedAt)
         let price = try await model.fetchPrice(name: "Lightning Bolt", scryfallId: bolt, isFoil: true)
         XCTAssertEqual(price.priceRetail, "3.00")
-        do {
-            _ = try await model.fetchPrice(name: "Lightning Bolt", scryfallId: nil, isFoil: false)
-            XCTFail("A card without a known printing has no price")
-        } catch {
-            XCTAssertEqual(error as? CardKingdomPriceError, .notListed)
-        }
+        let unknownPrinting = try await model.fetchPrice(name: "Lightning Bolt", scryfallId: nil, isFoil: false)
+        XCTAssertEqual(unknownPrinting, .unlisted, "A card without a known printing has no price")
+
+        let item = CollectionItem(
+            title: "Gone", edition: "", scryfallId: UUID().uuidString, priceRetail: "9.00", priceBuy: "4.00",
+            qtyBuying: 2)
+        await model.refreshPrice(for: item)
+        XCTAssertNil(item.priceRetail, "An old price must not stay under the new list's date")
+        XCTAssertNil(item.priceBuy)
+        XCTAssertNil(item.qtyBuying)
     }
 
     private func makeStore(_ site: FakePriceSite) -> CardKingdomPriceStore {

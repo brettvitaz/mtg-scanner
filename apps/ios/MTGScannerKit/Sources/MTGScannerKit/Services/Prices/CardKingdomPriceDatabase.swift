@@ -1,7 +1,7 @@
 import Foundation
 
 enum CardKingdomPriceError: Error, Equatable {
-    case notListed, badResponse, emptyFile
+    case badResponse, emptyFile
 }
 
 /// A compact copy of Card Kingdom's price list, looked up by Scryfall ID and finish.
@@ -21,9 +21,10 @@ final class CardKingdomPriceDatabase {
 
     // MARK: - Reading
 
-    func price(scryfallId: String, isFoil: Bool) -> CardPrice? {
+    /// `nil` means the card isn't listed. A failed read throws, so it can't pass for a missing price.
+    func price(scryfallId: String, isFoil: Bool) throws -> CardPrice? {
         let query = "SELECT retail, stock, buy, wanted, url FROM prices WHERE id = ? AND foil = ?"
-        return try? file.rows(query, [scryfallId.lowercased(), isFoil ? 1 : 0]) { row in
+        return try file.rows(query, [scryfallId.lowercased(), isFoil ? 1 : 0]) { row in
             CardPrice(
                 priceRetail: row.text(0), qtyRetail: row.integer(1), priceBuy: row.text(2),
                 qtyBuying: row.integer(3), url: row.text(4).map { Self.site + $0 })

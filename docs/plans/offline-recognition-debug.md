@@ -110,6 +110,14 @@ with the reference image of its pick (pick visible, so not blind).
 - **Camera angle:** the preview and Table photos follow the camera's own rotation coordinator,
   because an unfolded phone's screen is not aligned with its camera. Station photos stay fixed to
   the phone body. Simulators have no folding phone, so this still needs a check on the device.
+- **Table photos show what the preview shows:** the preview fills the screen and hides the edges of
+  the camera picture. Unfolded, the picture's long side lies across the screen's short side, so about
+  60% of a photo was never on screen, and cards were "found" there. `captureTablePhoto` now cuts the
+  photo to the preview's shape first. A card keeps the same number of pixels. The debug raw capture
+  still saves the whole photo, and Station and imported photos are not cut. On two of Brett's photos,
+  each with three cards, the card model found 0 cards and 3 false ones in landscape before the cut,
+  and all 3 cards and 1 false one after it. In portrait it found 1 card and 1 false one before, and
+  both fully visible cards and nothing else after.
 
 - **Saved like other cards:** `details.sqlite` in the bundle holds what the API would add (set name,
   rarity, type, rules text, color identity, Card Kingdom links) for 108,367 printings; 6,304 of them

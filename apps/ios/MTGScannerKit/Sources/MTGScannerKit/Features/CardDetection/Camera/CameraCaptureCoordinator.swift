@@ -29,6 +29,12 @@ final class CameraCaptureCoordinator {
         controller?.focus(on: point)
     }
 
+    /// Width divided by height of the preview on screen.
+    var previewAspect: CGFloat? {
+        guard let size = controller?.viewIfLoaded?.bounds.size, size.width > 0, size.height > 0 else { return nil }
+        return size.width / size.height
+    }
+
     func captureFocusedPhoto(focusPoint: CGPoint?, matchesPreview: Bool = false) async -> CameraCaptureResult {
         guard let controller else { return .failure(.unavailable) }
         return await withCheckedContinuation { continuation in

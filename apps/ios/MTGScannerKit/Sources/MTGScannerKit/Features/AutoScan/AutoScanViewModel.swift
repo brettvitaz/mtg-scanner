@@ -450,12 +450,18 @@ extension AutoScanViewModel {
         guard canCaptureManually else { return nil }
         let operationID = beginCapture()
         defer { releaseCapture(operationID) }
+        let previewAspect = captureCoordinator?.previewAspect
         switch await captureResult(matchesPreview: true) {
         case .success(let payload):
 #if DEBUG
             await saveRawCaptureIfEnabled(payload)
 #endif
-            await enqueueCapturedImage(payload, cropEnabled: cropEnabled)
+            let visible = if let previewAspect {
+                await Task.detached(priority: .userInitiated) {
+                    payload.visible(inPreviewAspect: previewAspect)
+                }.value
+            } else { payload }
+            await enqueueCapturedImage(visible, cropEnabled: cropEnabled)
             return nil
         case .failure(let failure):
             return failure.message

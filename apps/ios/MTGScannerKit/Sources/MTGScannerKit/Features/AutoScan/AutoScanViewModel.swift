@@ -143,9 +143,6 @@ final class AutoScanViewModel {
     }
 
     private func setupRecognitionCallback() {
-#if DEBUG
-        setupSkippedCardNotice()
-#endif
         recognitionQueue.onCardIdentified = { [weak self] card in
             guard let self else { return }
             appModel?.recordScannedCard()
@@ -157,18 +154,6 @@ final class AutoScanViewModel {
             }
         }
     }
-
-#if DEBUG
-    // A skipped card must never go unnoticed, so this ignores the notification preference.
-    private func setupSkippedCardNotice() {
-        recognitionQueue.onCoveredCardSkipped = { [weak self] in
-            guard let self else { return }
-            let notice = IdentifiedCard.skipped(because: "Straighten the card and scan it again.")
-            identifiedCardsViewModel.addCard(notice)
-            feedback.announce("\(notice.title). \(notice.notice ?? "")", true)
-        }
-    }
-#endif
 
     // MARK: - Controls
 

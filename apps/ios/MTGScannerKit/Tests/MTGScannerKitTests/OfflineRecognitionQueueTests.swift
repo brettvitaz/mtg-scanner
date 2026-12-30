@@ -4,6 +4,15 @@ import UIKit
 import XCTest
 @testable import MTGScannerKit
 
+private actor LandingSequence {
+    private var count = 0
+
+    func next() -> Int {
+        count += 1
+        return count
+    }
+}
+
 @MainActor
 final class OfflineRecognitionQueueTests: XCTestCase {
     func testPreferenceStartsOffAndPersistsOptIn() throws {
@@ -82,19 +91,29 @@ final class OfflineRecognitionQueueTests: XCTestCase {
         XCTAssertEqual(item.resultScanJPEG, jpeg.uploadData)
     }
 
-    func testCoveredCardIsSkippedWithANoticeInsteadOfSaved() async throws {
+    func testBadLandingIsDroppedSilentlyAndTheNextPictureIsSaved() async throws {
         let container = try makeContainer()
-        let queue = makeQueue { _ in throw OfflineError.coveredCard }
+        let payload = try makePayload()
+        let landings = LandingSequence()
+        let queue = makeQueue { _ in
+            guard await landings.next() > 1 else { throw OfflineError.coveredCard }
+            return RecognizedCard(title: "Lightning Bolt")
+        }
         let scan = AutoScanViewModel(recognitionQueue: queue)
-        queue.enqueue(payload: try makePayload(), isCropped: true, apiBaseURL: "",
-                      modelContext: container.mainContext, offlineStation: true)
+        let model = AppModel(preferences: try XCTUnwrap(UserDefaults(suiteName: "bad-landing-\(UUID())")))
+        scan.appModel = model
+        let enqueue = {
+            queue.enqueue(payload: payload, isCropped: true, apiBaseURL: "",
+                          modelContext: container.mainContext, offlineStation: true)
+        }
+        enqueue()
         for _ in 0..<100 where queue.pendingCount > 0 { try await Task.sleep(for: .milliseconds(10)) }
         XCTAssertTrue(try container.mainContext.fetch(FetchDescriptor<CollectionItem>()).isEmpty)
-        XCTAssertEqual(queue.pendingCount, 0)
         XCTAssertEqual(queue.completedCount, 0)
-        XCTAssertEqual(queue.failedCount, 0)
-        let notices = scan.identifiedCardsViewModel.recentCards.map(\.notice)
-        XCTAssertEqual(notices, ["Straighten the card and scan it again."])
+        XCTAssertTrue(scan.identifiedCardsViewModel.recentCards.isEmpty)
+        enqueue()
+        let item = try await result(queue, container)
+        XCTAssertEqual(item.title, "Lightning Bolt")
     }
 
     func testOfflineStationWithoutCropNeverUploadsFullFrame() async throws {

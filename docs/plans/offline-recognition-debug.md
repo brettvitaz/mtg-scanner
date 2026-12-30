@@ -63,8 +63,8 @@ with the reference image of its pick (pick visible, so not blind).
 
 ### Changes after the phone test
 
-- **Card lying over another one:** `OfflineLanding` skips the scan and shows a notice. The run
-  log still keeps it. A scan is skipped when a second card title shows below the first, or when
+- **Card lying over another one:** `OfflineLanding` drops the picture without a message,
+  because the station takes another one when the card is nudged. The run log still keeps it. A scan is skipped when a second card title shows below the first, or when
   the title starts unusually far right on an unsure, poorly matching scan. On 1,904 saved scans
   it skipped 8 of the 9 known cases and no properly landed card. It missed one card lying
   sideways. The limits were set on these same scans.

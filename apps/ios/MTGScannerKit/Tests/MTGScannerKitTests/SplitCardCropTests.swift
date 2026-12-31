@@ -29,7 +29,9 @@ final class SplitCardCropTests: MultiCardCropTestCase {
             "inputTopRight": CIVector(x: size.width * 0.88, y: size.height * 0.9),
             "inputBottomLeft": CIVector(x: 0, y: 0), "inputBottomRight": CIVector(x: size.width, y: 0)
         ]).composited(over: CIImage(color: .gray).cropped(to: photo.extent))
-        let image = try XCTUnwrap(CIContext().createCGImage(slanted, from: photo.extent))
+        let image = try XCTUnwrap(CIContext().createCGImage(
+            slanted, from: photo.extent, format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)
+        ))
 
         let crops = await (try makeService()).detectAndCrop(image: UIImage(cgImage: image)).crops
 
@@ -64,6 +66,40 @@ final class SplitCardCropTests: MultiCardCropTestCase {
                 XCTAssertEqual(text.components(separatedBy: "Destroy").count, 3, "\(page.height) high: \(text)")
             }
         }
+    }
+
+    func testSplitCardsAloneGiveNoExtraHalves() async throws {
+        let split = try await splitCard()
+        let cards = [(980, 625), (1420, 625), (980, 1175), (1420, 1175)].map {
+            PlacedCard(image: split, center: CGPoint(x: $0.0, y: $0.1))
+        }
+
+        let crops = try await Self.crops(in: drawnTable(cards, cardWidth: 380, size: table))
+
+        XCTAssertEqual(crops.count, 4)
+        try assertCardShaped(crops)
+    }
+
+    func testSplitCardMuchCloserToTheCameraGivesNoExtraHalf() async throws {
+        let split = try await splitCard()
+        let others = try await binderCards()
+        let cards = [
+            PlacedCard(image: others[0], center: CGPoint(x: 400, y: 300)),
+            PlacedCard(image: others[1], center: CGPoint(x: 1000, y: 300)),
+            PlacedCard(image: others[2], center: CGPoint(x: 1600, y: 300)),
+            PlacedCard(image: split, center: CGPoint(x: 1000, y: 1150), degrees: 90, scale: 1.7)
+        ]
+
+        let crops = try await Self.crops(in: drawnTable(cards, cardWidth: 260, size: table))
+
+        XCTAssertEqual(crops.count, 4)
+        try assertCardShaped(crops)
+    }
+
+    private func splitCard() async throws -> UIImage {
+        let url = try XCTUnwrap(Bundle.module.url(forResource: "IMG_1973", withExtension: "jpeg"))
+        let crops = try await Self.crops(in: try XCTUnwrap(UIImage(contentsOfFile: url.path)))
+        return try XCTUnwrap(crops.first)
     }
 
     /// Cards in a row on a plain page, as in a binder.

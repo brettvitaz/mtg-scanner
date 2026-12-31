@@ -94,6 +94,21 @@ final class MixedLayoutCropTests: MultiCardCropTestCase {
         try assertCardShaped(found)
     }
 
+    func testCloserCardAQuarterTurnFromTheOthersIsKept() async throws {
+        let cards = try await binderCards()
+        let photo = drawnTable([
+            PlacedCard(image: cards[0], center: CGPoint(x: 400, y: 350)),
+            PlacedCard(image: cards[1], center: CGPoint(x: 1000, y: 350)),
+            PlacedCard(image: cards[2], center: CGPoint(x: 1600, y: 350)),
+            PlacedCard(image: cards[4], center: CGPoint(x: 1000, y: 1200), degrees: 90, scale: 1.5)
+        ], cardWidth: 260, size: table)
+
+        let found = await (try makeService()).detectAndCrop(image: photo).crops
+
+        XCTAssertEqual(found.count, 4)
+        try assertCardShaped(found)
+    }
+
     func testCloserCardCutOffByThePhotosEdgeIsLeftOut() async throws {
         let cards = try await binderCards()
         let photo = drawnTable([

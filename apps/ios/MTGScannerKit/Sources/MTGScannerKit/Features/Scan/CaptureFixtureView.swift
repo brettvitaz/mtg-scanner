@@ -77,6 +77,7 @@ private final class CaptureFixtureState {
             for: CollectionItem.self, CardCollection.self, Deck.self, RecognitionFeedbackEvent.self,
             configurations: ModelConfiguration(isStoredInMemoryOnly: true)
         )
+        if let container { FixtureStores.keep(container) }
         app.modelContext = container?.mainContext
         library.modelContext = container?.mainContext
         for camera in [tableCamera, stationCamera] {

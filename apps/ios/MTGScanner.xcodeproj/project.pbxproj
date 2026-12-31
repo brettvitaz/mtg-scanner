@@ -92,6 +92,9 @@
 		F30000000000000000000003 /* MTGScannerKit in Frameworks */ = {isa = PBXBuildFile; productRef = SPM0000000000000000000003 /* MTGScannerKit */; };
 		F70000000000000000000001 /* CardKingdomSendTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F70000000000000000000002; };
 		FA0000000000000000000001 /* XCUIElement+FastWait.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000002; };
+		FB0000000000000000000001 /* XCTestCase+Fixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB0000000000000000000002; };
+		FD0000000000000000000001 /* CaptureTestCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD0000000000000000000002; };
+		FC0000000000000000000001 /* CaptureZoomTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC0000000000000000000002; };
 		F80000000000000000000001 /* ConfidenceFilterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F80000000000000000000002; };
 		F90000000000000000000001 /* VerifyModeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F90000000000000000000002; };
 		F20000000000000000000001 /* PriceFilterNavigationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20000000000000000000002; };
@@ -195,6 +198,9 @@
 		F50000000000000000000003 /* ZoomPresetActionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZoomPresetActionTests.swift; sourceTree = "<group>"; };
 		F70000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardKingdomSendTests.swift; sourceTree = "<group>"; };
 		FA0000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "XCUIElement+FastWait.swift"; sourceTree = "<group>"; };
+		FB0000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "XCTestCase+Fixture.swift"; sourceTree = "<group>"; };
+		FD0000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CaptureTestCase.swift"; sourceTree = "<group>"; };
+		FC0000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CaptureZoomTests.swift"; sourceTree = "<group>"; };
 		F80000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConfidenceFilterTests.swift; sourceTree = "<group>"; };
 		F90000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VerifyModeTests.swift; sourceTree = "<group>"; };
 		F20000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PriceFilterNavigationTests.swift; sourceTree = "<group>"; };
@@ -493,7 +499,7 @@
 		};
 		F10000000000000000000004 /* MTGScannerUITests */ = {
 			isa = PBXGroup;
-			children = (F60000000000000000000002 /* CaptureControlsTests.swift */, F10000000000000000000002 /* CardFinishTests.swift */, F70000000000000000000002 /* CardKingdomSendTests.swift */, F80000000000000000000002 /* ConfidenceFilterTests.swift */, F20000000000000000000002 /* PriceFilterNavigationTests.swift */, FA0000000000000000000002 /* XCUIElement+FastWait.swift */, F90000000000000000000002 /* VerifyModeTests.swift */,);
+			children = (F60000000000000000000002 /* CaptureControlsTests.swift */, F10000000000000000000002 /* CardFinishTests.swift */, F70000000000000000000002 /* CardKingdomSendTests.swift */, F80000000000000000000002 /* ConfidenceFilterTests.swift */, F20000000000000000000002 /* PriceFilterNavigationTests.swift */, FA0000000000000000000002 /* XCUIElement+FastWait.swift */, FB0000000000000000000002 /* XCTestCase+Fixture.swift */, FD0000000000000000000002 /* CaptureTestCase.swift */, FC0000000000000000000002 /* CaptureZoomTests.swift */, F90000000000000000000002 /* VerifyModeTests.swift */,);
 			path = MTGScannerUITests;
 			sourceTree = "<group>";
 		};
@@ -644,7 +650,7 @@
 		F10000000000000000000007 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
-			files = (F60000000000000000000001 /* CaptureControlsTests.swift in Sources */, F10000000000000000000001 /* CardFinishTests.swift in Sources */, F70000000000000000000001 /* CardKingdomSendTests.swift in Sources */, F80000000000000000000001 /* ConfidenceFilterTests.swift in Sources */, F20000000000000000000001 /* PriceFilterNavigationTests.swift in Sources */, FA0000000000000000000001 /* XCUIElement+FastWait.swift in Sources */, F90000000000000000000001 /* VerifyModeTests.swift in Sources */,);
+			files = (F60000000000000000000001 /* CaptureControlsTests.swift in Sources */, F10000000000000000000001 /* CardFinishTests.swift in Sources */, F70000000000000000000001 /* CardKingdomSendTests.swift in Sources */, F80000000000000000000001 /* ConfidenceFilterTests.swift in Sources */, F20000000000000000000001 /* PriceFilterNavigationTests.swift in Sources */, FA0000000000000000000001 /* XCUIElement+FastWait.swift in Sources */, FB0000000000000000000001 /* XCTestCase+Fixture.swift in Sources */, FD0000000000000000000001 /* CaptureTestCase.swift in Sources */, FC0000000000000000000001 /* CaptureZoomTests.swift in Sources */, F90000000000000000000001 /* VerifyModeTests.swift in Sources */,);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */

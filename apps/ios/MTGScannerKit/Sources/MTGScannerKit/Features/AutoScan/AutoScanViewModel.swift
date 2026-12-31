@@ -423,7 +423,8 @@ extension AutoScanViewModel {
             return false
         }
         enqueueAfterCapture(
-            payload: payload, cropped: result.image, offlineStation: offlineStation, automatic: requiresCard
+            payload: payload, cropped: result.image, offlineStation: offlineStation, automatic: requiresCard,
+            sessionID: sessionID
         )
         guard sessionID == scanSessionID else { return true }
         lastCroppedImage = result.image

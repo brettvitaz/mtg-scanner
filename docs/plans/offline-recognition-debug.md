@@ -99,7 +99,8 @@ with the reference image of its pick (pick visible, so not blind).
   same name. If the earlier picture is at least 15% larger, the card was tilted toward the camera, and
   a second copy can't lie flat over it. If a skin-colored area of at least 2% is gone, a finger was in
   the way. The queue then replaces the saved card without announcing it again, unless more than 10
-  seconds passed, another card landed in between, or the card was edited, filed or deleted. A sure
+  seconds passed, another card landed in between, the zoom changed or scanning was restarted, or the
+  card was edited, filed or deleted. Zooming out makes a second copy look like the first one lying flatter. A sure
   printing outlives an unsure replacement. On 2,414 saved back-to-back pairs this picked 13 tilted
   cards and 2 with fingers, all confirmed by eye. Finger examples are few, so that limit needs more
   station use. Vision's hand pose request missed real fingers and found hands in the art.

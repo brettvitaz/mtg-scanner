@@ -9,6 +9,8 @@
     private static let shortestInexactWord = 5
     private static let inexactWeight = 0.7
     private static let lowestScore = 0.2
+    /// Rules text rarely takes more lines than this.
+    private static let longestRun = 7
 
     private struct Word {
       let letters: [UInt32]
@@ -51,12 +53,26 @@
       self.wordsByText = wordsByText
     }
 
-    /// How well the recognized lines fit each plausible card, from 0 to 1.
+    /// How well the recognized lines fit each plausible card, from 0 to 1. The lines go from top to bottom.
+    /// Each run of neighboring lines counts on its own, so flavor text can't hide a good match.
     func matches(_ lines: [String]) -> [String: Double] {
-      var read = [Int: Double]()
-      for text in Self.words(lines.joined(separator: " "), normalizer) {
-        for (word, weight) in known(text) { read[word] = max(read[word] ?? 0, weight) }
+      let read = lines.map(readWords)
+      var best = scores(read.reduce(into: [:]) { $0.merge($1, uniquingKeysWith: max) })
+      for first in read.indices {
+        var run = [Int: Double]()
+        for line in read[first...].prefix(Self.longestRun) {
+          run.merge(line, uniquingKeysWith: max)
+          best.merge(scores(run), uniquingKeysWith: max)
+        }
       }
+      return best
+    }
+
+    private func readWords(_ line: String) -> [Int: Double] {
+      Self.words(line, normalizer).reduce(into: [:]) { $0.merge(known($1), uniquingKeysWith: max) }
+    }
+
+    private func scores(_ read: [Int: Double]) -> [String: Double] {
       let length = read.reduce(0) { $0 + pow($1.value * words[$1.key].weight, 2) }.squareRoot()
       guard length > 0 else { return [:] }
       var scores = [Double](repeating: 0, count: names.count)

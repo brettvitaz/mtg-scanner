@@ -77,7 +77,7 @@
       let text = try readText(jpeg, pixels: pixels, top: search.top, timer: &timer)
       let choice = try timer.measure("choose") {
         try resources.chooser.choose(
-          search: search, text: text, rules: { try resources.rules().matches((text.full + text.title).map(\.text)) },
+          search: search, text: text, rules: { try resources.rules().matches(text.topToBottom) },
           listMark: { try resources.listMark.score(pixels) })
       }
       let scan = timer.measure("shrink") { try? OfflineSameScan(pixels) }

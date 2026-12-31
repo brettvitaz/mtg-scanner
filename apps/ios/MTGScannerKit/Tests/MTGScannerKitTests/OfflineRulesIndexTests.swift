@@ -25,6 +25,14 @@
       XCTAssertEqual(try XCTUnwrap(best(["prodigai sorcerer deals", "damaqe to target"])).key, "prodigal sorcerer")
     }
 
+    func testFlavorTextDoesNotCountAgainstTheRulesText() throws {
+      let rules = ["destroy target creature it cant be", "regenerated"]
+      let flavor = ["the wizard gets two", "cards until any shock", "deals growth"]
+      let alone = try XCTUnwrap(best(rules)), together = try XCTUnwrap(best(rules + flavor))
+      XCTAssertEqual(together.key, "terror")
+      XCTAssertEqual(together.value, alone.value, accuracy: 0.001)
+    }
+
     func testCommonOrUnknownWordsNameNoCard() {
       XCTAssertNil(best(["target"]))
       XCTAssertNil(best(["qwertz uiopas"]))

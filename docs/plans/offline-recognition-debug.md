@@ -72,7 +72,8 @@ with the reference image of its pick (pick visible, so not blind).
   112 older scans and all 7 star cards from the phone test. By eye, 2 blurred stars passed for
   dots, and one false star was body text, which the set code check drops. A confident printing
   sold in only one finish also settles it. Otherwise the card is saved as non-foil: mostly
-  older cards, whose foils carry no printed mark, so an older foil is still saved wrongly.
+  older cards. Most old-frame foils from 1999 to 2003 show a shooting star instead; see "Old promo foils"
+  below. Foils from 2003 to M15 carry no printed mark, so they are still saved wrongly.
 
 - **False captures:** live frames reach the card model a quarter turn from upright, which hid many
   borderless and white-bordered cards and let the empty station pass. `StationCardSearch` now looks
@@ -138,6 +139,25 @@ with the reference image of its pick (pick visible, so not blind).
   lost before. The two saved empty-station pictures score 0. Of 60 random cuts from the binder photos, one
   more would be kept, a cut that shows part of a card. Line breaks in rules text separate words because
   `unicode.json` maps them to spaces; the staging script checks that file's checksum.
+- **Old promo foils:** most old-frame foils from 1999 to 2003 carry a shooting star at the lower left of the
+  text box, and often only that tells a promo from an ordinary card. `OfflineFoilStar` compares the corner
+  with a small picture averaged from 13 station scans.
+  - *Which printings have it:* the staging script writes `foil_star` for old-frame printings sold in foil,
+    except five whose published picture shows none, such as the Silent Specter prerelease. On published
+    pictures the detector found 468 of 472 stars and none on 8,044 pictures without one, including all 413
+    new-frame foils checked. The 4 it missed were pale or partly hidden. It doesn't cover the star's 1998 position.
+  - *What it decides:* only between printings that look alike, and never against a printed code. A star picks
+    one that carries it. A clear corner rules out foils that would show it. An unclear corner leaves the card
+    uncertain, and so does a star that no lookalike can have, or one shared by a promo and an ordinary foil.
+  - *Printed codes:* newer Friday Night Magic cards print a short number and a set code, such as "8/12 F11",
+    which `OfflineFooter` now reads anywhere on the card.
+  - *35 promo foils scanned on the station:* exact and sure went from 18 to 32, and wrong but sure from 7 to 0.
+    The star picture came from 11 of these cards.
+  - *Published pictures, shrunk and dimmed:* on 127 old promo foils, wrong but sure went from 26 to 0, and
+    right and sure from 49 to 70. None of 60 8th Edition foils was sure; they look like the ordinary card.
+    The same pictures are the references, so real scans will do worse.
+  - *Older scans:* on 1,800 with a known printing and 342 more from a phone, no right printing was lost, 12
+    more are sure and 1 is no longer.
 - **Saved like other cards:** `details.sqlite` in the bundle holds what the API would add (set name,
   rarity, type, rules text, color identity, Card Kingdom links) for 108,367 printings; 6,304 of them
   have no rules text. At launch, `OfflineCardDetails.completeSavedCards` fills in cards that earlier

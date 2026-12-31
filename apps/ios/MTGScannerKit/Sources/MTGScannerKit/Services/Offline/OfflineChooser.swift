@@ -11,6 +11,8 @@
     /// Nil when neither the printing nor the card's own marks settle the finish.
     let foil: Bool?
     let verdict: OfflineVerdict
+    /// Nil when no printing in question could carry the star.
+    var foilStar: Double?
   }
 
   enum OfflineVerdict: String, Codable, Sendable {
@@ -42,6 +44,19 @@
       /// False when a List twin exists but the crop hides the corner that tells them apart.
       var settled = true
     }
+
+    private struct StarDecision {
+      let ranked: [Ranked]
+      var score: Double?
+      var isFoil = false
+      /// False when the star, or the lack of a clear view of it, leaves more than one printing open.
+      var settled = true
+    }
+
+    /// Foils got their star in 1999, and the frame without it came in 2003.
+    private static let starYears = 1999...2003
+    /// Image evidence closer than this can't tell two printings apart.
+    private static let lookalikeMargin = 1.0
 
     /// Image similarity relative to the best image match, on the same scale as the other evidence.
     private static let imageWeight = 12.0
@@ -78,10 +93,10 @@
     }
 
     /// `rules` scores names by the card's rules text and is read only when no title is clear.
-    /// `listMark` is read only when the best printing has a List twin.
+    /// `listMark` is read only when the best printing has a List twin, and `foilStar` only when a lookalike may have it.
     func choose(
       search: OfflineSearchResult, text: OfflineText, rules: () throws -> [String: Double] = { [:] },
-      listMark: () throws -> Double?
+      listMark: () throws -> Double?, foilStar: () throws -> Double? = { nil }
     ) throws -> OfflineChoice {
       guard let best = search.top.first, let bestScore = search.scores[best.id] else {
         throw OfflineError.noCandidates
@@ -97,18 +112,21 @@
         throw OfflineError.noCandidates
       }
       let ranked = rank(rowsByName[name] ?? [], footer: footer, image: image)
-      let list = try applyListMark(ranked, showsCorner: footer.showsCorner, listMark: listMark)
+      let star = try applyFoilStar(ranked, footer: footer, image: image, foilStar: foilStar)
+      let list = try applyListMark(star.ranked, showsCorner: footer.showsCorner, listMark: listMark)
       guard let first = list.ranked.first else { throw OfflineError.noCandidates }
-      let margin = list.ranked.count > 1 ? first.score - list.ranked[1].score : 9
+      let lead = list.ranked.count > 1 ? first.score - list.ranked[1].score : 9
+      let margin = star.settled ? lead : 0
       let nameScore = titleScores[name] ?? 0
       let identified = matchesCode(first.row, footer) || nameScore >= Self.clearTitle
       let confident = list.settled && margin >= Self.clearMargin && identified
       return OfflineChoice(
         row: first.row, confident: confident, nameScore: nameScore, printingMargin: margin,
-        listMark: list.mark, foil: (confident ? first.row.foil : nil) ?? footer.foil,
+        listMark: list.mark, foil: star.isFoil ? true : (confident ? first.row.foil : nil) ?? footer.foil,
         verdict: verdict(
           text, confident: confident, similarity: bestScore,
-          isNamed: nameScore > 0 || (rulesScores[name] ?? 0) >= Self.clearRules)
+          isNamed: nameScore > 0 || (rulesScores[name] ?? 0) >= Self.clearRules),
+        foilStar: star.score
       )
     }
 
@@ -218,6 +236,39 @@
     private static func reads(_ number: String, in footer: OfflineFooter) -> Bool {
       let digits = number.filter { $0.isASCII && $0.isNumber }
       return footer.numbers.contains(number) || footer.numbers.contains(digits)
+    }
+
+    // MARK: - Old foils
+
+    /// The star only decides between printings that look alike, and never against a printed code.
+    private func applyFoilStar(
+      _ ranked: [Ranked], footer: OfflineFooter, image: (OfflineCatalogRow) -> Double, foilStar: () throws -> Double?
+    ) throws -> StarDecision {
+      guard let best = ranked.first?.row else { return StarDecision(ranked: ranked) }
+      let lookalikes = ranked.map(\.row).filter { abs(image($0) - image(best)) < Self.lookalikeMargin }
+      guard lookalikes.contains(where: { $0.foilStar == true || Self.starYears.contains($0.year) }) else {
+        return StarDecision(ranked: ranked)
+      }
+      let score = try foilStar()
+      let isSeen = (score ?? 0) >= OfflineFoilStar.seen
+      if matchesCode(best, footer) {
+        return StarDecision(ranked: ranked, score: score, isFoil: isSeen && best.foilStar == true)
+      }
+      let isAbsent = score.map { $0 < OfflineFoilStar.absent } ?? false
+      let excluded = Set(lookalikes.filter {
+        isSeen ? $0.foilStar != true : $0.foilStar == true && $0.foil == true
+      }.map(\.id))
+      let remaining = ranked.filter { !excluded.contains($0.row.id) }
+      guard isSeen || isAbsent || excluded.isEmpty,
+        let first = remaining.first?.row, lookalikes.contains(where: { $0.id == first.id })
+      else {
+        // An unclear corner only matters when an ordinary lookalike exists too.
+        let isOpen = isSeen || isAbsent || excluded.count < lookalikes.count
+        return StarDecision(ranked: ranked, score: score, settled: !isOpen)
+      }
+      // The foil copies of an ordinary set carry the same star as a promo.
+      let mayBePromo = isSeen && first.foil == nil && lookalikes.contains { $0.foilStar == true && $0.foil == true }
+      return StarDecision(ranked: remaining, score: score, isFoil: isSeen, settled: !mayBePromo)
     }
 
     // MARK: - List reprints

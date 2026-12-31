@@ -15,6 +15,8 @@
 
     private static let setCode = pattern(#"^\W*([a-z0-9](?:\s?[a-z0-9]){2,4})\s*(\W{0,3}?)\s*en\b"#)
     private static let numberOfTotal = pattern(#"(?<![\d.])([1-9]\d{0,2}|0\d{1,3})\s?/\s?(\d{2,3})(?!\d)"#)
+    /// Promos such as Friday Night Magic cards end with a short number and their own set code: "8/12 F11".
+    private static let promoCode = pattern(#"(?<!\d)([1-9]\d{0,2})\s?[/(]\s?\d{2,3}\s+([a-z][a-z0-9]\d)\b"#)
     private static let guildKitNumber = pattern(#"^\W*(gr\d{1,2})\s?/"#)
     private static let numberFirst = pattern(#"^\W*(\d{3,4})(?:\s+[curmlspt]\b.*)?$"#)
     private static let rarityFirst = pattern(#"^\W*[curmlspt]\s*(\d{3,4})\b"#)
@@ -26,6 +28,8 @@
     init(_ lines: [OfflineTextLine], validSets: Set<String>, normalizer: OfflineNormalizer) {
       let footer = lines.filter { $0.y + $0.height <= 0.2 }
       for line in footer { read(line, validSets: validSets) }
+      // The code stands elsewhere on split cards, which print sideways.
+      for line in lines { readPromoCode(line, validSets: validSets) }
       text = footer.map { normalizer.normalize($0.text) }.joined(separator: " ")
       let collector = footer.filter {
         $0.x < 0.45 && Self.first(Self.collectorLine, $0.text.lowercased()) != nil
@@ -54,6 +58,15 @@
       if Self.first(Self.copyright, text) != nil,
         let latest = Self.matches(Self.year, text).compactMap({ Int($0[0]) }).max() {
         years.insert(latest)
+      }
+    }
+
+    private mutating func readPromoCode(_ line: OfflineTextLine, validSets: Set<String>) {
+      for match in Self.matches(Self.promoCode, line.text.lowercased()) {
+        let set = match[1].replacingOccurrences(of: "o", with: "0")
+        guard validSets.contains(set) else { continue }
+        sets.insert(set)
+        numbers.insert(match[0])
       }
     }
 

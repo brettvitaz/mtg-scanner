@@ -78,4 +78,37 @@ final class MixedLayoutCropTests: MultiCardCropTestCase {
             try assertNames(["Liliana", "Sigarda", "Reya"], in: crops)
         }
     }
+
+    func testCardMuchCloserToTheCameraIsKept() async throws {
+        let cards = try await binderCards()
+        let photo = drawnTable([
+            PlacedCard(image: cards[0], center: CGPoint(x: 400, y: 350)),
+            PlacedCard(image: cards[1], center: CGPoint(x: 1000, y: 350)),
+            PlacedCard(image: cards[2], center: CGPoint(x: 1600, y: 350)),
+            PlacedCard(image: cards[4], center: CGPoint(x: 1000, y: 1200), scale: 1.7)
+        ], cardWidth: 260, size: table)
+
+        let found = await (try makeService()).detectAndCrop(image: photo).crops
+
+        XCTAssertEqual(found.count, 4)
+        try assertCardShaped(found)
+    }
+
+    func testOverlappingCardsAreNotTakenForASplitCard() async throws {
+        let service = try await makeService()
+        let cards = try await binderCards()
+        let third = PlacedCard(image: cards[4], center: CGPoint(x: 1700, y: 800))
+        for (overlap, others) in [(0.1, [third]), (0.2, [third]), (0.2, [])] as [(CGFloat, [PlacedCard])] {
+            let pair = [
+                PlacedCard(image: cards[4], center: CGPoint(x: 600, y: 700)),
+                PlacedCard(image: cards[5], center: CGPoint(x: 600 + 420 * (1 - overlap), y: 700))
+            ]
+
+            let found = await service.detectAndCrop(
+                image: drawnTable(pair + others, cardWidth: 420, size: table)
+            ).crops
+
+            XCTAssertEqual(found.count, 2 + others.count, "\(overlap) covered, \(others.count) more")
+        }
+    }
 }

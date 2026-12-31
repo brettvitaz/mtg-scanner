@@ -11,14 +11,15 @@ struct PrintingPicker: View {
     @State private var viewModel = AddCardViewModel()
 
     var body: some View {
-        content
-            .navigationTitle("Printing")
-            .navigationBarTitleDisplayMode(.inline)
-            .searchable(text: $viewModel.printingFilterText, placement: .navigationBarDrawer(displayMode: .always),
-                        prompt: "Filter by set, code, or number")
-            .autocorrectionDisabled(true)
-            .toolbar(.hidden, for: .tabBar)
-            .task { viewModel.selectName(card.title, using: appModel) }
+        VStack(spacing: 0) {
+            ListSearchField(text: $viewModel.printingFilterText, prompt: "Filter by set, code, or number",
+                            focusesOnAppear: false)
+            content
+        }
+        .navigationTitle("Printing")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
+        .task { viewModel.selectName(card.title, using: appModel) }
     }
 
     @ViewBuilder

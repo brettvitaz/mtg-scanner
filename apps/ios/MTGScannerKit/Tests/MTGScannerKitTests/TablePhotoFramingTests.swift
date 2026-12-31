@@ -1,3 +1,4 @@
+import ImageIO
 import UIKit
 import XCTest
 @testable import MTGScannerKit
@@ -60,6 +61,47 @@ final class TablePhotoFramingTests: XCTestCase {
         XCTAssertEqual(sizes, [CGSize(width: 108, height: 90)])
         controller.shutDown()
     }
+
+#if DEBUG
+    func testRunLogSaysHowATrimmedPhotoWasTaken() async throws {
+        let picture = try XCTUnwrap(try makePayload().displayImage.cgImage)
+        let file = NSMutableData()
+        let writer = try XCTUnwrap(CGImageDestinationCreateWithData(file, "public.jpeg" as CFString, 1, nil))
+        let exif: [CFString: Any] = [
+            kCGImagePropertyExifFocalLenIn35mmFilm: 28, kCGImagePropertyExifISOSpeedRatings: [1000]
+        ]
+        CGImageDestinationAddImage(writer, picture, [kCGImagePropertyExifDictionary: exif] as CFDictionary)
+        XCTAssertTrue(CGImageDestinationFinalize(writer))
+        let payload = RecognitionImagePayload.cameraCapture(image: UIImage(cgImage: picture), data: file as Data)
+        let name = "trimmed-photo-tests-\(UUID())"
+        let model = AppModel(preferences: try XCTUnwrap(UserDefaults(suiteName: name)))
+        defer { UserDefaults.standard.removePersistentDomain(forName: name) }
+        model.debugOfflineStationRecognition = true
+        let scan = AutoScanViewModel(
+            detectorProvider: { nil }, recognitionQueue: RecognitionQueue(recognize: { _, _, _, _ in .sample }),
+            cropImage: { _, _ in CardCropResult(crops: [], detectedCount: 0) }
+        )
+        scan.appModel = model
+        let before = try loggedPhotos()
+
+        await scan.enqueueCapturedImage(
+            payload.visible(inPreviewAspect: 1.2), cropEnabled: true, cameraPhoto: payload.uploadData)
+
+        let new = try XCTUnwrap(try loggedPhotos().subtracting(before).first)
+        defer { try? FileManager.default.removeItem(at: new) }
+        let entry = try JSONSerialization.jsonObject(with: Data(contentsOf: new)) as? [String: Any]
+        let camera = try XCTUnwrap(entry?["camera"] as? [String: Any])
+        XCTAssertEqual(camera["iso"] as? Int, 1000)
+        XCTAssertEqual(camera["focalLengthIn35mm"] as? Int, 28)
+        XCTAssertEqual(entry?["height"] as? Int, 90)
+    }
+
+    private func loggedPhotos() throws -> Set<URL> {
+        let folder = OfflineRunLog.standard.directory
+        let files = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+        return Set((files ?? []).filter { $0.lastPathComponent.hasSuffix("-photo.json") })
+    }
+#endif
 
     /// Red where a wide screen hides the photo, green where it shows it.
     private func makePayload() throws -> RecognitionImagePayload {

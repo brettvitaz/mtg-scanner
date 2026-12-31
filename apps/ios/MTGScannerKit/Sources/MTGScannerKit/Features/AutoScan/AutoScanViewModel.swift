@@ -458,7 +458,7 @@ extension AutoScanViewModel {
                     payload.visible(inPreviewAspect: previewAspect)
                 }.value
             } else { payload }
-            await enqueueCapturedImage(visible, cropEnabled: cropEnabled)
+            await enqueueCapturedImage(visible, cropEnabled: cropEnabled, cameraPhoto: payload.uploadData)
             return nil
         case .failure(let failure):
             return failure.message

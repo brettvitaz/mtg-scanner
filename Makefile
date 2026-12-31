@@ -8,6 +8,11 @@ IOS_UI_TEST_FILTER ?= MTGScannerUITests
 IOS_UI_TEST_RESULT_BUNDLE ?= tmp/ios-ui-tests-$(shell date +%Y%m%d-%H%M%S)-$(shell uuidgen).xcresult
 IOS_TEST_SCHEME ?= MTGScannerKitTests
 IOS_TEST_DESTINATION ?= id=$(IOS_TEST_SIMULATOR_ID)
+# Optional: tests to run, separated by spaces, such as MTGScannerKitTests/SplitCardCropTests, and a build folder.
+IOS_TEST_FILTER ?=
+IOS_TEST_DERIVED_DATA ?=
+ios_test_options = $(addprefix -only-testing:,$(IOS_TEST_FILTER)) \
+	$(if $(IOS_TEST_DERIVED_DATA),-derivedDataPath '$(IOS_TEST_DERIVED_DATA)')
 IOS_TEST_CURRENT_DEVICE ?= iPhone 17
 IOS_TEST_CURRENT_DESTINATION ?= platform=iOS Simulator,OS=26.5,name=$(IOS_TEST_CURRENT_DEVICE)
 IOS_TEST_TABLET_DEVICE ?= iPad Air 11-inch (M4)
@@ -55,7 +60,7 @@ ios-build:
 ios-test:
 	./scripts/with-card-model.sh xcodebuild test \
 	  -workspace apps/ios/MTGScanner.xcworkspace -scheme $(IOS_TEST_SCHEME) \
-	  -destination '$(IOS_TEST_DESTINATION)' \
+	  -destination '$(IOS_TEST_DESTINATION)' $(ios_test_options) \
 	  ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO
 
 ios-ui-test:
@@ -73,13 +78,13 @@ ios-test-all:
 ios-test-current:
 	./scripts/with-card-model.sh xcodebuild test \
 	  -workspace apps/ios/MTGScanner.xcworkspace -scheme $(IOS_TEST_SCHEME) \
-	  -destination '$(IOS_TEST_CURRENT_DESTINATION)' \
+	  -destination '$(IOS_TEST_CURRENT_DESTINATION)' $(ios_test_options) \
 	  ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO
 
 ios-test-tablet:
 	./scripts/with-card-model.sh xcodebuild test \
 	  -workspace apps/ios/MTGScanner.xcworkspace -scheme $(IOS_TEST_SCHEME) \
-	  -destination '$(IOS_TEST_TABLET_DESTINATION)' \
+	  -destination '$(IOS_TEST_TABLET_DESTINATION)' $(ios_test_options) \
 	  ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO
 
 ios-test-matrix: ios-test ios-test-current ios-test-tablet

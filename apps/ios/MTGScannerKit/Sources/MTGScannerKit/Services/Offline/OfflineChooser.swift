@@ -49,6 +49,8 @@
     /// Unsure results below this match no printing in the data. A real French card matched at 0.787.
     private static let listedSimilarity: Float = 0.75
     private static let clearMargin = 1.5
+    private static let clearTitle = 0.85
+    private static let rulesWeight = 3.0
 
     let validSets: Set<String>
     let normalizer: OfflineNormalizer
@@ -72,9 +74,11 @@
       titles = OfflineTitleIndex(names: aliases, normalizer: normalizer)
     }
 
+    /// `rules` scores names by the card's rules text and is read only when no title is clear.
     /// `listMark` is read only when the best printing has a List twin.
     func choose(
-      search: OfflineSearchResult, text: OfflineText, listMark: () throws -> Double?
+      search: OfflineSearchResult, text: OfflineText, rules: () throws -> [String: Double] = { [:] },
+      listMark: () throws -> Double?
     ) throws -> OfflineChoice {
       guard let best = search.top.first, let bestScore = search.scores[best.id] else {
         throw OfflineError.noCandidates
@@ -84,7 +88,9 @@
       }
       let footer = OfflineFooter(text.full + text.footer, validSets: validSets, normalizer: normalizer)
       let titleScores = titleScores(text, top: search.top)
-      guard let name = bestName(titleScores, top: search.top, footer: footer, image: image) else {
+      let isTitleClear = titleScores.values.contains { $0 >= Self.clearTitle }
+      let rulesScores = isTitleClear ? [:] : try rules()
+      guard let name = bestName(titleScores, rules: rulesScores, top: search.top, footer: footer, image: image) else {
         throw OfflineError.noCandidates
       }
       let ranked = rank(rowsByName[name] ?? [], footer: footer, image: image)
@@ -92,7 +98,7 @@
       guard let first = list.ranked.first else { throw OfflineError.noCandidates }
       let margin = list.ranked.count > 1 ? first.score - list.ranked[1].score : 9
       let nameScore = titleScores[name] ?? 0
-      let identified = matchesCode(first.row, footer) || nameScore >= 0.85
+      let identified = matchesCode(first.row, footer) || nameScore >= Self.clearTitle
       let confident = list.settled && margin >= Self.clearMargin && identified
       return OfflineChoice(
         row: first.row, confident: confident, nameScore: nameScore, printingMargin: margin,
@@ -128,13 +134,14 @@
     }
 
     private func bestName(
-      _ titleScores: [String: Double], top: [OfflineCatalogRow], footer: OfflineFooter,
+      _ titleScores: [String: Double], rules: [String: Double], top: [OfflineCatalogRow], footer: OfflineFooter,
       image: (OfflineCatalogRow) -> Double
     ) -> String? {
       var scores = [String: Double]()
-      for name in Set(titleScores.keys).union(top.map(\.name)) {
+      for name in Set(titleScores.keys).union(rules.keys).union(top.map(\.name)) {
         let rows = rowsByName[name] ?? []
         var score = 3 * (titleScores[name] ?? 0) + (rows.map(image).max() ?? -9 * Self.imageWeight)
+        score += Self.rulesWeight * (rules[name] ?? 0)
         if rows.allSatisfy(\.odd) { score -= Self.oddPenalty }
         scores[name] = score
       }

@@ -119,6 +119,15 @@ with the reference image of its pick (pick visible, so not blind).
   and all 3 cards and 1 false one after it. In portrait it found 1 card and 1 false one before, and
   both fully visible cards and nothing else after.
 
+- **Name from the rules text:** when no title can be read clearly, `OfflineRulesIndex` compares every
+  word read on the card with the rules text, types and name of each card, and adds that to the image
+  evidence. Rare words count more and one wrong letter is tolerated. It never makes a printing sure on
+  its own. On 40 dim foils cut from binder photos, names went from 24 to 29 right with the phone's own
+  text. The 40 were also used to pick the weights, but nearby weights gave 28 or 29. On 1,800 older
+  scans it gained 2 names and lost none, and no sure printing changed. Eight of the 40 had no legible
+  text, and only one of those was named. The index takes about 0.9 seconds to build on a Mac, once per
+  launch, when it is first needed. Contrast changes, enlarging and reading single color channels were
+  tried and added little.
 - **Saved like other cards:** `details.sqlite` in the bundle holds what the API would add (set name,
   rarity, type, rules text, color identity, Card Kingdom links) for 108,367 printings; 6,304 of them
   have no rules text. At launch, `OfflineCardDetails.completeSavedCards` fills in cards that earlier

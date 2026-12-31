@@ -1,0 +1,79 @@
+#if DEBUG
+  import XCTest
+  @testable import MTGScannerKit
+
+  final class OfflineRulesIndexTests: XCTestCase {
+    private var normalizer: OfflineNormalizer!
+
+    override func setUpWithError() throws {
+      normalizer = try OfflineTestSupport.normalizer()
+    }
+
+    // MARK: - Words
+
+    func testRulesTextFindsItsCard() throws {
+      let best = try XCTUnwrap(best(["target creature gets 33", "until end of turn"]))
+      XCTAssertEqual(best.key, "giant growth")
+      XCTAssertGreaterThan(best.value, 0.6)
+    }
+
+    func testACardsOwnNameInItsRulesTextCounts() throws {
+      XCTAssertEqual(try XCTUnwrap(best(["shock deals 2 damage to ta", "care or pla"])).key, "shock")
+    }
+
+    func testAWrongLetterInALongWordIsTolerated() throws {
+      XCTAssertEqual(try XCTUnwrap(best(["prodigai sorcerer deals", "damaqe to target"])).key, "prodigal sorcerer")
+    }
+
+    func testCommonOrUnknownWordsNameNoCard() {
+      XCTAssertNil(best(["target"]))
+      XCTAssertNil(best(["qwertz uiopas"]))
+      XCTAssertNil(best([]))
+    }
+
+    private func best(_ lines: [String]) -> (key: String, value: Double)? {
+      OfflineRulesIndex(texts: [
+        "giant growth": "target creature gets 33 until end of turn instant giant growth",
+        "shock": "shock deals 2 damage to any target instant shock",
+        "prodigal sorcerer": "this creature deals 1 damage to any target creature wizard prodigal sorcerer",
+        "terror": "destroy target nonartifact nonblack creature it cant be regenerated instant terror",
+        "divination": "draw two cards sorcery divination"
+      ], normalizer: normalizer).matches(lines).max { $0.value < $1.value }
+    }
+
+    // MARK: - Choosing the name
+
+    func testRulesTextOutweighsACloserPictureWhenNoTitleIsReadable() throws {
+      let choice = try choose(title: nil, rules: ["shock": 0.7])
+      XCTAssertEqual(choice.row.name, "shock")
+      XCTAssertFalse(choice.confident, "Rules text names the card but not its printing")
+    }
+
+    func testAReadableTitleIsNotCheckedAgainstTheRulesText() throws {
+      let choice = try choose(title: "wear") { XCTFail("The title is enough"); return ["shock": 1] }
+      XCTAssertEqual(choice.row.name, "wear")
+    }
+
+    func testWithoutRulesTextTheClosestPictureStillWins() throws {
+      XCTAssertEqual(try choose(title: nil, rules: [:]).row.name, "wear")
+    }
+
+    private func choose(title: String?, rules: [String: Double]) throws -> OfflineChoice {
+      try choose(title: title) { rules }
+    }
+
+    private func choose(title: String?, rules: () throws -> [String: Double]) throws -> OfflineChoice {
+      let rows = ["wear", "shock"].map {
+        OfflineCatalogRow(
+          id: $0, name: $0, set: "abc", collectorNumber: "7", artist: "", year: 2020, promo: false, odd: false,
+          foil: nil)
+      }
+      let lines = title.map {
+        [OfflineTextLine(text: $0, confidence: 1, x: 0.1, y: 0.9, width: 0.4, height: 0.04)]
+      } ?? []
+      return try OfflineChooser(catalog: rows, normalizer: normalizer).choose(
+        search: OfflineSearchResult(top: [rows[0]], scores: ["wear": 0.85, "shock": 0.8]),
+        text: OfflineText(full: lines), rules: rules, listMark: { nil })
+    }
+  }
+#endif

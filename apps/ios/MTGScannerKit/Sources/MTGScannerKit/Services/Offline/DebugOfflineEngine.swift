@@ -76,7 +76,9 @@
       }
       let text = try readText(jpeg, pixels: pixels, top: search.top, timer: &timer)
       let choice = try timer.measure("choose") {
-        try resources.chooser.choose(search: search, text: text) { try resources.listMark.score(pixels) }
+        try resources.chooser.choose(
+          search: search, text: text, rules: { try resources.rules().matches((text.full + text.title).map(\.text)) },
+          listMark: { try resources.listMark.score(pixels) })
       }
       let scan = timer.measure("shrink") { try? OfflineSameScan(pixels) }
       let match = timer.measure("compare") { lastScan.match(name: choice.row.name, scan: scan) }
@@ -134,11 +136,13 @@
     let chooser: OfflineChooser
     let listMark: OfflineListMark
     let details: OfflineCardDetails.Table
+    private let normalizer: OfflineNormalizer
+    private var rulesIndex: OfflineRulesIndex?
     private let model: MLModel
 
     init(root: URL) throws {
       assets = try OfflineAssets(root: root)
-      let normalizer = try OfflineNormalizer(url: root.appendingPathComponent("unicode.json"))
+      normalizer = try OfflineNormalizer(url: root.appendingPathComponent("unicode.json"))
       chooser = OfflineChooser(catalog: assets.catalog, normalizer: normalizer)
       listMark = try OfflineListMark(
         template: OfflineAssets.load(OfflineListMark.Template.self, "list-mark.json", root))
@@ -149,6 +153,20 @@
         contentsOf: root.appendingPathComponent("clip-image-fp32.mlmodelc"),
         configuration: configuration
       )
+    }
+
+    /// Built for the first card without a clear title.
+    func rules() throws -> OfflineRulesIndex {
+      if let rulesIndex { return rulesIndex }
+      var names = [String: String]()
+      var seen = Set<String>()
+      for row in assets.catalog where seen.insert(row.name).inserted { names[row.id] = row.name }
+      let texts = try details.rulesTexts { names[$0] != nil }
+      let index = OfflineRulesIndex(
+        texts: Dictionary(uniqueKeysWithValues: names.map { ($1, "\(texts[$0] ?? "") \($1)") }),
+        normalizer: normalizer)
+      rulesIndex = index
+      return index
     }
 
     func encode(_ tensor: [Float]) throws -> [Float] {

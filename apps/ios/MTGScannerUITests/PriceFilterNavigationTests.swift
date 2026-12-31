@@ -194,7 +194,8 @@ final class PriceFilterNavigationTests: XCTestCase {
     private func waitForKeyboardLayout(in app: XCUIApplication, allowingIPadKeyboardIssue: Bool = false) {
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
         var previousFrame = CGRect.zero
-        let settled = NSPredicate { _, _ in
+        // Two equal frames count as settled, so leave time between looks for the keyboard to move.
+        let settled = waitUntil(timeout: 5, interval: 0.3) {
             let field = app.textFields["Min Retail"]
             let frame = field.frame
             let toolbar = app.buttons["price-keyboard-done"]
@@ -203,18 +204,16 @@ final class PriceFilterNavigationTests: XCTestCase {
             return stable && field.isHittable && field.placeholderValue != "Any"
                 && toolbar.isHittable && frame.maxY <= toolbar.frame.minY
         }
-        let ready = XCTNSPredicateExpectation(predicate: settled, object: nil)
-        let result = XCTWaiter.wait(for: [ready], timeout: 5)
-        if result != .completed { capture("Keyboard-layout-timeout") }
-        XCTAssertEqual(result, .completed)
-        let keyboardReady = XCTNSPredicateExpectation(
-            predicate: NSPredicate { _, _ in app.keyboards.firstMatch.keys["1"].isHittable }, object: nil
-        )
-        let keyboardResult = XCTWaiter.wait(for: [keyboardReady], timeout: 5)
+        if !settled { capture("Keyboard-layout-timeout") }
+        XCTAssertTrue(settled)
+        let expectsIPadIssue = allowingIPadKeyboardIssue && UIDevice.current.userInterfaceIdiom == .pad
+        // Give the keyboard time to minimize after Clear, or the check below could come too early to notice.
+        if allowingIPadKeyboardIssue { settle() }
+        let keysAreReady = waitUntil(timeout: 5) { app.keyboards.firstMatch.keys["1"].isHittable }
         let assertKeyboardVisible = {
-            XCTAssertEqual(keyboardResult, .completed, "Software keyboard keys must remain tappable")
+            XCTAssertTrue(keysAreReady, "Software keyboard keys must remain tappable")
         }
-        if allowingIPadKeyboardIssue, UIDevice.current.userInterfaceIdiom == .pad {
+        if expectsIPadIssue {
             XCTExpectFailure("iPadOS can minimize the keyboard after Clear in a SwiftUI List; deferred") {
                 assertKeyboardVisible()
             }

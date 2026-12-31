@@ -4,12 +4,12 @@ import XCTest
 @testable import MTGScannerKit
 
 final class LiveRectangleSearchTests: XCTestCase {
-    private let frame = CGSize(width: 1920, height: 1080)
+    private let frame = LiveFrame.size
 
     func testABinderPageAtNormalZoomShowsEveryCard() throws {
         // Cards of this size are about 11% of the frame's shorter side.
         let cards = page(cardSize: CGSize(width: 168, height: 120), spacing: 24)
-        let buffer = try makeFrame(showing: cards)
+        let buffer = try LiveFrame.make(showing: cards)
         var search = LiveRectangleSearch()
 
         let found = outlines(after: LiveRectangleSearch.parts.count, framesOf: buffer, in: &search)
@@ -20,7 +20,7 @@ final class LiveRectangleSearchTests: XCTestCase {
 
     func testALargeCardShowsInTheFirstFrame() throws {
         let card = CGRect(x: 610, y: 290, width: 700, height: 500)
-        let buffer = try makeFrame(showing: [card])
+        let buffer = try LiveFrame.make(showing: [card])
         var search = LiveRectangleSearch()
 
         let found = outlines(after: 1, framesOf: buffer, in: &search)
@@ -30,12 +30,29 @@ final class LiveRectangleSearchTests: XCTestCase {
     }
 
     func testCardsTakenAwayDisappearOnceEveryPartHadItsTurn() throws {
-        let buffer = try makeFrame(showing: page(cardSize: CGSize(width: 168, height: 120), spacing: 24))
-        let empty = try makeFrame(showing: [])
+        let buffer = try LiveFrame.make(showing: page(cardSize: CGSize(width: 168, height: 120), spacing: 24))
+        let empty = try LiveFrame.make(showing: [])
         var search = LiveRectangleSearch()
         XCTAssertFalse(outlines(after: LiveRectangleSearch.parts.count, framesOf: buffer, in: &search).isEmpty)
 
         XCTAssertTrue(outlines(after: LiveRectangleSearch.parts.count, framesOf: empty, in: &search).isEmpty)
+    }
+
+    func testARealBinderPageKeepsItsOutlinesInAShakyHand() throws {
+        let page = try LiveFrame.binderPage()
+        let engine = CardDetectionEngine()
+        let feed = FrameFeed(engine: engine)
+
+        var counts: [Int] = []
+        for index in 0..<60 {
+            let sway = CGFloat(index)
+            let shift = CGPoint(x: 7 * sin(sway * 0.31) + 4 * sin(sway * 0.83), y: 7 * cos(sway * 0.27))
+            counts.append(try feed.outlines(of: LiveFrame.make(showing: page, shiftedBy: shift)).count)
+        }
+
+        let settled = counts.suffix(25)
+        XCTAssertGreaterThanOrEqual(try XCTUnwrap(settled.min()), 8, "\(counts)")
+        XCTAssertLessThanOrEqual(try XCTUnwrap(settled.max()), 9, "\(counts)")
     }
 
     // MARK: - Helpers
@@ -66,28 +83,5 @@ final class LiveRectangleSearchTests: XCTestCase {
                     x: origin.x + CGFloat(index % 3) * step.width, y: origin.y + CGFloat(index / 3) * step.height),
                 size: cardSize)
         }
-    }
-
-    private func makeFrame(showing cards: [CGRect]) throws -> CVPixelBuffer {
-        var created: CVPixelBuffer?
-        let options = [kCVPixelBufferCGBitmapContextCompatibilityKey: true] as CFDictionary
-        CVPixelBufferCreate(nil, Int(frame.width), Int(frame.height), kCVPixelFormatType_32BGRA, options, &created)
-        let buffer = try XCTUnwrap(created)
-        CVPixelBufferLockBaseAddress(buffer, [])
-        defer { CVPixelBufferUnlockBaseAddress(buffer, []) }
-        let context = try XCTUnwrap(CGContext(
-            data: CVPixelBufferGetBaseAddress(buffer), width: Int(frame.width), height: Int(frame.height),
-            bitsPerComponent: 8, bytesPerRow: CVPixelBufferGetBytesPerRow(buffer),
-            space: CGColorSpaceCreateDeviceRGB(),
-            bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue))
-        context.setFillColor(UIColor(white: 0.85, alpha: 1).cgColor)
-        context.fill(CGRect(origin: .zero, size: frame))
-        context.setFillColor(UIColor(white: 0.1, alpha: 1).cgColor)
-        for card in cards {
-            // Core Graphics counts from the bottom, the cards from the top.
-            context.fill(CGRect(
-                x: card.minX, y: frame.height - card.maxY, width: card.width, height: card.height))
-        }
-        return buffer
     }
 }

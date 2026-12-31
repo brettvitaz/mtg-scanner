@@ -59,6 +59,13 @@ struct RectangleFilter {
     /// Minimum larger/smaller area ratio required before containment suppression fires.
     static let containmentAreaRatioThreshold: CGFloat = 1.50
 
+    /// A card's art covers about 0.37 of it. Two cards side by side also look like one turned card, but each
+    /// covers nearly half of it.
+    static let largestPartOfCard: CGFloat = 0.42
+    /// Art and text boxes span most of a card's short side. Cards on a mat or a page span less of it.
+    static let partSpan: CGFloat = 0.7
+    static let bufferAspectRatio: CGFloat = 1920.0 / 1080.0
+
     static let hintedCropMinAreaRatio: CGFloat = 0.60
     static let hintedCropMinHintCoverage: CGFloat = 0.45
     static let hintedCropMinCandidateCoverage: CGFloat = 0.50
@@ -109,7 +116,7 @@ struct RectangleFilter {
 
     func filterResult(_ observations: [VNRectangleObservation], isLandscape: Bool) -> FilterResult {
         let result = rankedResult(
-            observations,
+            droppingPartsOfTurnedCards(observations, isLandscape: isLandscape),
             isLandscape: isLandscape,
             visionHint: nil,
             preferSingle: false
@@ -178,6 +185,26 @@ struct RectangleFilter {
 }
 
 private extension RectangleFilter {
+    /// The art and text box of a card lying across the phone have an upright card's shape. The card itself
+    /// fails the shape check, so its parts have to go before that.
+    func droppingPartsOfTurnedCards(
+        _ observations: [VNRectangleObservation], isLandscape: Bool
+    ) -> [VNRectangleObservation] {
+        let turned = observations.filter {
+            $0.confidence >= Self.minConfidence && isCardAspectRatio($0, isLandscape: !isLandscape)
+        }
+        return observations.filter { part in
+            !turned.contains { Self.isPart(part.boundingBox, ofCard: $0.boundingBox) }
+        }
+    }
+
+    static func isPart(_ part: CGRect, ofCard card: CGRect) -> Bool {
+        let isUpright = card.width * bufferAspectRatio < card.height
+        let span = isUpright ? part.width / card.width : part.height / card.height
+        return span >= partSpan && area(of: part) <= area(of: card) * largestPartOfCard
+            && containmentRatio(of: part, in: card) >= containmentThreshold
+    }
+
     private func applyNMS(to candidates: [VNRectangleObservation]) -> [VNRectangleObservation] {
         var accepted: [VNRectangleObservation] = []
         for obs in candidates {

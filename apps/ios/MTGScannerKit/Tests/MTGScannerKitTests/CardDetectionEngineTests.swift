@@ -105,6 +105,47 @@ final class CardDetectionEngineTests: XCTestCase {
         XCTAssertEqual(updated.generation, staleGeneration + 1)
     }
 
+    func testChangingModeForgetsTheCardsSeenBefore() throws {
+        let engine = CardDetectionEngine()
+        let feed = FrameFeed(engine: engine)
+        let cards = try LiveFrame.make(showing: [CGRect(x: 610, y: 290, width: 700, height: 500)])
+        let empty = try LiveFrame.make(showing: [])
+        for _ in 0..<12 { _ = try feed.outlines(of: cards) }
+        XCTAssertEqual(try feed.outlines(of: empty).count, 1, "One missed frame must not hide a card")
+
+        engine.updateDetectionMode(.auto)
+        engine.updateDetectionMode(.scan)
+
+        XCTAssertEqual(try feed.outlines(of: empty).count, 0)
+    }
+
+    func testFramesThatArriveDuringWorkAreSkipped() throws {
+        let engine = CardDetectionEngine()
+        let frame = try LiveFrame.make(showing: [])
+        var processed = 0
+        engine.onDetection = { _ in processed += 1 }
+
+        for index in 0..<50 { engine.process(frame, timestamp: Double(index) / 30) }
+        _ = engine.currentDetectionMode // Waits for the frame in progress.
+        RunLoop.main.run(until: Date() + 0.2)
+
+        XCTAssertGreaterThan(processed, 0)
+        XCTAssertLessThan(processed, 10)
+        XCTAssertNoThrow(try FrameFeed(engine: engine).outlines(of: frame), "Later frames must still get through")
+    }
+
+    func testFrameTimesAreSummedUpEveryThirtyFrames() {
+        let timings = FrameTimings()
+        timings.recordSkippedFrame()
+        for time in 1..<FrameTimings.framesPerSummary { timings.record(.frame, milliseconds: Double(time)) }
+        XCTAssertNil(timings.nextSummary())
+
+        timings.record(.frame, milliseconds: 90)
+
+        XCTAssertEqual(timings.nextSummary(), "[FrameTime] ms typical/slowest frame=16.0/90.0 skipped=1")
+        XCTAssertNil(timings.nextSummary())
+    }
+
     private func makePixelBuffer() throws -> CVPixelBuffer {
         var pixelBuffer: CVPixelBuffer?
         let status = CVPixelBufferCreate(

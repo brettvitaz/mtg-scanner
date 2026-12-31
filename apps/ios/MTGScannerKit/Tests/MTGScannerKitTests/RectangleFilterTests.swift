@@ -193,6 +193,42 @@ final class RectangleFilterTests: XCTestCase {
         XCTAssertTrue(result.first === outer)
     }
 
+    /// A card lying across the phone, 0.12 of the frame wide, in both ways the phone can be held.
+    private let turnedCards = [
+        (isLandscape: false, card: CGRect(x: 0.2, y: 0.2, width: 0.12, height: 0.298)),
+        (isLandscape: true, card: CGRect(x: 0.2, y: 0.2, width: 0.12, height: 0.153))
+    ]
+
+    func testPartsOfACardLyingAcrossThePhoneGetNoOutline() {
+        for (isLandscape, card) in turnedCards {
+            // The art spans most of the card's short side and less than half of its long side.
+            let isTall = !isLandscape
+            let size = isTall ? CGSize(width: card.width * 0.84, height: card.height * 0.44)
+                : CGSize(width: card.width * 0.44, height: card.height * 0.84)
+            let art = makeObservation(
+                box: CGRect(origin: CGPoint(x: card.minX + 0.005, y: card.minY + 0.01), size: size), confidence: 0.9)
+            XCTAssertEqual(filter.filter([art], isLandscape: isLandscape).count, 1, "The art alone looks like a card")
+
+            let found = filter.filter([makeObservation(box: card, confidence: 0.9), art], isLandscape: isLandscape)
+
+            XCTAssertTrue(found.isEmpty, "landscape \(isLandscape)")
+        }
+    }
+
+    func testCardsInsideATurnedOutlineStay() {
+        // Two cards side by side, and one card on a mat, whose outline looks like a turned card.
+        let pair = CGRect(x: 0.2, y: 0.2, width: 0.12, height: 0.298)
+        let first = CGRect(x: 0.2, y: 0.2, width: 0.12, height: 0.145)
+        let mat = CGRect(x: 0.5, y: 0.2, width: 0.24, height: 0.596)
+        let onMat = CGRect(x: 0.55, y: 0.3, width: 0.12, height: 0.151)
+
+        for (outline, card) in [(pair, first), (mat, onMat)] {
+            let observations = [outline, card].map { makeObservation(box: $0, confidence: 0.9) }
+
+            XCTAssertEqual(filter.filter(observations, isLandscape: false).map(\.boundingBox), [card])
+        }
+    }
+
     func testFilterSortsInTopLeftReadingOrder() {
         let bottomLeft = makeObservation(
             box: CGRect(x: 0.10, y: 0.10, width: 0.28, height: 0.40),

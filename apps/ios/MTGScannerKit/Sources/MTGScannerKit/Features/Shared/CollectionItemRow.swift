@@ -64,6 +64,7 @@ private extension CollectionItemRow {
         .padding(.vertical, Spacing.md)
         .frame(maxWidth: .infinity)
         .contentShape(Rectangle())
+        .cardMark(item.mark)
         .background(rowBackground)
         .overlay(alignment: .bottom) { hairlineDivider }
     }
@@ -160,12 +161,6 @@ private extension CollectionItemRow {
                     .foregroundStyle(Rarity.rare.badgeColor)
                     .accessibilityHidden(true)
             }
-            if let review = item.review {
-                Image(systemName: review.symbol)
-                    .font(.system(size: 12))
-                    .foregroundStyle(review.color)
-                    .accessibilityHidden(true)
-            }
         }
     }
 
@@ -255,6 +250,7 @@ extension CollectionItemRow {
         if let cn = item.collectorNumber { parts.append("collector number \(cn)") }
         if item.foil { parts.append("foil") }
         if let review = item.review { parts.append(review.title.lowercased()) }
+        if let uncertainty = item.uncertainty { parts.append(uncertainty.lowercased()) }
         if item.quantity > 1 { parts.append("quantity \(item.quantity)") }
         if let p = item.priceRetail { parts.append("retail price \(p)") }
         if let p = item.priceBuy { parts.append("buylist price \(p)") }
@@ -271,7 +267,10 @@ private extension CollectionItemRow {
             verify: onVerify
         )
         if actions.isAvailable {
-            CardRowContextMenu(content: rowContent, item: item, actions: actions)
+            // The hosted row doesn't notice when the app changes to dark or light mode while the list is open.
+            CardRowContextMenu(
+                content: rowContent.environment(\.colorScheme, colorScheme), item: item, actions: actions
+            )
         } else {
             rowContent
         }

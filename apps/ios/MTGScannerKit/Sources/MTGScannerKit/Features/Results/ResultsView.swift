@@ -39,11 +39,12 @@ public struct ResultsView: View {
     @State private var contextDeleteItem: CollectionItem?
     @State private var showSearch = false
     @State private var showFinishSaveError = false
+    @State private var showClearMarks = false
     @State private var verifySession: VerifySession?
 
     private var undoIsBlocked: Bool {
         selection.transferRequest != nil || selection.sendRequest != nil || showDeleteConfirmation
-        || contextDeleteItem != nil || exportFile != nil || showFilterSheet
+        || contextDeleteItem != nil || showClearMarks || exportFile != nil || showFilterSheet
         || !appModel.resultsNavigationPath.isEmpty || verifySession != nil
     }
 
@@ -110,6 +111,7 @@ public struct ResultsView: View {
         } message: {
             Text("Your changes could not be saved. Please try again.")
         }
+        .clearVerificationMarks(on: inboxItems, isPresented: $showClearMarks)
         .sheet(item: $exportFile) { item in
             ShareSheet(activityItem: item)
         }
@@ -241,7 +243,8 @@ public struct ResultsView: View {
                     name: "results",
                     exportFile: $exportFile,
                     onSelect: enterSelecting,
-                    onVerify: displayedItems.isEmpty ? nil : { verify(from: nil) }
+                    onVerify: displayedItems.isEmpty ? nil : { verify(from: nil) },
+                    onClearMarks: inboxItems.contains { $0.review != nil } ? { showClearMarks = true } : nil
                 )
             }
         }

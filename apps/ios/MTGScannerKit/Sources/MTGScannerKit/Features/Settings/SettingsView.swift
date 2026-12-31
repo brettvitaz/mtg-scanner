@@ -50,6 +50,7 @@ private struct SettingsForm: View {
                 }
             }
             recognitionSection
+            CardMarkSection()
             autoScanSection
             motionBurstSection
 #if DEBUG
@@ -116,7 +117,7 @@ private struct SettingsForm: View {
             Toggle("Offline Station Recognition", isOn: $appModel.debugOfflineStationRecognition)
                 .accessibilityIdentifier("debug-offline-station-recognition")
             Text("Station images aren’t sent to the recognition API. "
-                 + "An uncertain printing shows a lower score in Results. "
+                 + "An uncertain printing is marked in Results. "
                  + "If local recognition is unavailable, the image is kept for manual correction. "
                  + "Each scan and its result is also saved in this app’s files for accuracy checks.")
                 .font(.footnote)

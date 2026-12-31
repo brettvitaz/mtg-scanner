@@ -89,6 +89,76 @@ final class VerifyModeTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Teferi’s Protection"].waitForExistence(timeout: 5))
     }
 
+    func testClearingMarksMakesEveryCardUnverified() {
+        let app = launchResults()
+        defer { app.terminate() }
+        XCTAssertTrue(app.buttons["More options"].waitForExistence(timeout: 5))
+        app.buttons["More options"].tap()
+        app.buttons["results-clear-marks"].tap()
+        XCTAssertTrue(app.alerts.buttons["Clear Marks"].waitForExistence(timeout: 5))
+        attachScreenshot(of: app, named: "clear-marks")
+        app.alerts.buttons["Clear Marks"].tap()
+        openVerify(in: app)
+        XCTAssertTrue(app.navigationBars["1 of 4"].waitForExistence(timeout: 5))
+    }
+
+    func testTheMarkStylePickedInSettingsIsKept() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-UI_PREVIEW_ROUTE", "settings"]
+        app.launch()
+        defer { app.terminate() }
+        pickMarks("Edge Highlight", in: app)
+        app.terminate()
+        app.launchArguments = ["-UI_PREVIEW_ROUTE", "verify-results"]
+        app.launch()
+        XCTAssertTrue(app.buttons["More options"].waitForExistence(timeout: 5))
+        attachScreenshot(of: app, named: "marks-edge")
+        app.terminate()
+        app.launchArguments = ["-UI_PREVIEW_ROUTE", "settings"]
+        app.launch()
+        pickMarks("Earmark", in: app, instead: "Edge Highlight")
+    }
+
+    private func pickMarks(_ style: String, in app: XCUIApplication, instead previous: String? = nil) {
+        let picker = app.buttons["card-mark-style"]
+        for _ in 0..<5 where !picker.isHittable { app.swipeUp() }
+        if let previous { XCTAssertTrue(picker.label.contains(previous) || picker.value as? String == previous) }
+        attachScreenshot(of: app, named: "marks-setting")
+        picker.tap()
+        XCTAssertTrue(app.buttons[style].waitForExistence(timeout: 5))
+        app.buttons[style].tap()
+    }
+
+    func testRowsFollowAChangeToDarkMode() throws {
+        XCUIDevice.shared.appearance = .light
+        defer { XCUIDevice.shared.appearance = .light }
+        let app = launchResults()
+        defer { app.terminate() }
+        XCTAssertTrue(app.buttons["More options"].waitForExistence(timeout: 5))
+        XCUIDevice.shared.appearance = .dark
+        let settled = expectation(description: "The colors changed")
+        settled.isInverted = true
+        wait(for: [settled], timeout: 2)
+        attachScreenshot(of: app, named: "dark-rows")
+        XCTAssertLessThan(try brightness(ofRowIn: app), 0.4)
+    }
+
+    /// Samples the empty space between the name and the prices of the second row.
+    private func brightness(ofRowIn app: XCUIApplication) throws -> CGFloat {
+        let row = app.cells.element(boundBy: 1).frame
+        let image = try XCTUnwrap(app.screenshot().image.cgImage)
+        let scale = CGFloat(image.width) / app.frame.width
+        let spot = CGRect(x: row.midX * scale, y: (row.maxY - 6) * scale, width: 4, height: 4)
+        let sample = try XCTUnwrap(image.cropping(to: spot))
+        var pixel = [UInt8](repeating: 0, count: 4)
+        let context = CGContext(
+            data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        )
+        try XCTUnwrap(context).draw(sample, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        return CGFloat(pixel[0]) / 255
+    }
+
     func testShowScanIsAlwaysOneTapAway() {
         let app = launchResults()
         defer { app.terminate() }

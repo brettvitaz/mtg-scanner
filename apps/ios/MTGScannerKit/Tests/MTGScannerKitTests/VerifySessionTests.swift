@@ -203,6 +203,51 @@ final class VerifySessionTests: XCTestCase {
         XCTAssertEqual(VerifySwipe.delete.progress(of: CGSize(width: 0, height: -160)), 1)
     }
 
+    // MARK: - Marks
+
+    func testClearingMarksKeepsTheCardsAndTheirUncertainty() throws {
+        let context = try makeContext()
+        let cards = try makeCards(["A", "B", "C"], in: context)
+        cards[0].review = .accepted
+        cards[1].review = .rejected
+        cards[1].isPrintingUncertain = true
+        try VerificationMarks.clear(cards, save: context.save)
+        XCTAssertEqual(cards.map(\.review), [nil, nil, nil])
+        XCTAssertTrue(cards[1].isPrintingUncertain)
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<CollectionItem>()), 3)
+    }
+
+    func testMarksStayWhenClearingCannotBeSaved() throws {
+        let cards = try makeCards(["A", "B"], in: makeContext())
+        cards[0].review = .rejected
+        XCTAssertThrowsError(try VerificationMarks.clear(cards) { throw CocoaError(.fileWriteUnknown) })
+        XCTAssertEqual(cards.map(\.review), [.rejected, nil])
+    }
+
+    func testADecisionReplacesTheUncertainMark() throws {
+        let card = try makeCards(["A"], in: makeContext())[0]
+        XCTAssertNil(card.mark)
+        card.isPrintingUncertain = true
+        XCTAssertEqual(card.mark, .uncertain)
+        card.review = .rejected
+        XCTAssertEqual(card.mark, .rejected)
+        card.review = .accepted
+        XCTAssertEqual(card.mark, .accepted)
+    }
+
+    func testUncertainCardsSayWhatToCheck() throws {
+        let card = try makeCards(["A"], in: makeContext())[0]
+        XCTAssertNil(card.toRecognizedCard().uncertainty)
+        card.isPrintingUncertain = true
+        XCTAssertEqual(card.toRecognizedCard().uncertainty, "Printing uncertain")
+        card.isNameUncertain = true
+        XCTAssertEqual(card.toRecognizedCard().uncertainty, "Card uncertain")
+        XCTAssertTrue(card.duplicate().isNameUncertain)
+        XCTAssertTrue(CardItemSnapshot(card).makeItem().isNameUncertain)
+        card.isPrintingUncertain = false
+        XCTAssertNil(card.toRecognizedCard().uncertainty)
+    }
+
     // MARK: - Elsewhere in the app
 
     func testCorrectingARejectedCardAcceptsIt() throws {

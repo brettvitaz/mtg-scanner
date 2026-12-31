@@ -22,6 +22,58 @@
       }
     }
 
+    /// Subtracts the local average, so only fine details are left. The picture loses `radius` on every side.
+    func removingShading(radius: Int) -> OfflineGrayImage {
+      let span = 2 * radius + 1
+      let average = vDSP.convolve(
+        values, rowCount: height, columnCount: width,
+        withKernel: [Float](repeating: 1 / Float(span * span), count: span * span),
+        kernelRowCount: span, kernelColumnCount: span)
+      let detail = (radius..<height - radius).flatMap { row in
+        (radius..<width - radius).map { column -> Float in
+          let index = row * width + column
+          return values[index] - average[index]
+        }
+      }
+      return OfflineGrayImage(values: detail, width: width - 2 * radius, height: height - 2 * radius)
+    }
+
+    /// Brightens then darkens every neighborhood, which wipes out dark lines such as printed text.
+    func removingThinDarkLines(size: Int) -> OfflineGrayImage {
+      var input = values
+      var brightest = values
+      var output = values
+      let kernel = vImagePixelCount(size)
+      let rowBytes = width * MemoryLayout<Float>.stride
+      input.withUnsafeMutableBytes { input in
+        brightest.withUnsafeMutableBytes { brightest in
+          output.withUnsafeMutableBytes { output in
+            let buffer = { (bytes: UnsafeMutableRawBufferPointer) in
+              vImage_Buffer(
+                data: bytes.baseAddress, height: vImagePixelCount(height), width: vImagePixelCount(width),
+                rowBytes: rowBytes)
+            }
+            var from = buffer(input), middle = buffer(brightest), into = buffer(output)
+            vImageMax_PlanarF(&from, &middle, nil, 0, 0, kernel, kernel, vImage_Flags(kvImageNoFlags))
+            vImageMin_PlanarF(&middle, &into, nil, 0, 0, kernel, kernel, vImage_Flags(kvImageNoFlags))
+          }
+        }
+      }
+      return OfflineGrayImage(values: output, width: width, height: height)
+    }
+
+    /// Half the size, each value the average of four.
+    func halved() -> OfflineGrayImage {
+      let half = (width: width / 2, height: height / 2)
+      let averages = (0..<half.height).flatMap { row in
+        (0..<half.width).map { column -> Float in
+          let index = 2 * row * width + 2 * column
+          return (values[index] + values[index + 1] + values[index + width] + values[index + width + 1]) / 4
+        }
+      }
+      return OfflineGrayImage(values: averages, width: half.width, height: half.height)
+    }
+
     /// Highest normalized cross-correlation of the template over every position.
     func bestMatch(_ template: OfflineGrayImage) -> Double {
       guard template.width <= width, template.height <= height else { return 0 }

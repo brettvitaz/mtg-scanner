@@ -17,6 +17,8 @@
     var isNameSure = true
     /// Nil when no printing in question could carry the star.
     var foilStar: Double?
+    /// Nil when no printing of this card carries the stamp.
+    var promoStamp: Double?
   }
 
   enum OfflineVerdict: String, Codable, Sendable {
@@ -47,6 +49,12 @@
       var mark: Double?
       /// False when a List twin exists but the crop hides the corner that tells them apart.
       var settled = true
+    }
+
+    private struct StampDecision {
+      let ranked: [Ranked]
+      var score: Double?
+      var isSeen = false
     }
 
     private struct StarDecision {
@@ -97,10 +105,12 @@
     }
 
     /// `rules` scores names by the card's rules text and is read only when no title is clear.
-    /// `listMark` is read only when the best printing has a List twin, and `foilStar` only when a lookalike may have it.
+    /// `listMark` is read only when the best printing has a List twin, and `foilStar` and
+    /// `promoStamp` only when a printing of the card may carry them.
     func choose(
       search: OfflineSearchResult, text: OfflineText, rules: () throws -> [String: Double] = { [:] },
-      listMark: () throws -> Double?, foilStar: () throws -> Double? = { nil }
+      listMark: () throws -> Double?, foilStar: () throws -> Double? = { nil },
+      promoStamp: () throws -> Double? = { nil }
     ) throws -> OfflineChoice {
       guard let closest = search.top.first, let bestScore = search.scores[closest.id] else {
         throw OfflineError.noCandidates
@@ -116,9 +126,12 @@
         throw OfflineError.noCandidates
       }
       let ranked = rank(rowsByName[best.name] ?? [], footer: footer, image: image)
-      let star = try applyFoilStar(
-        ranked, footer: footer, image: image, foilStar: foilStar,
-        isTight: { OfflineFraming.isTight(text.full) { (titles.matches($0)[best.name] ?? 0) >= Self.clearTitle } })
+      let stamp = try applyPromoStamp(ranked, footer: footer, promoStamp: promoStamp)
+      let star = stamp.isSeen
+        ? StarDecision(ranked: stamp.ranked)
+        : try applyFoilStar(
+          ranked, footer: footer, image: image, foilStar: foilStar,
+          isTight: { OfflineFraming.isTight(text.full) { (titles.matches($0)[best.name] ?? 0) >= Self.clearTitle } })
       let list = try applyListMark(star.ranked, showsCorner: footer.showsCorner, listMark: listMark)
       guard let first = list.ranked.first else { throw OfflineError.noCandidates }
       let lead = list.ranked.count > 1 ? first.score - list.ranked[1].score : 9
@@ -132,7 +145,7 @@
         verdict: verdict(
           text, confident: confident, similarity: bestScore,
           isNamed: nameScore > 0 || (rulesScores[best.name] ?? 0) >= Self.clearRules),
-        isNameSure: identified, foilStar: star.score
+        isNameSure: identified, foilStar: star.score, promoStamp: stamp.score
       )
     }
 
@@ -243,6 +256,21 @@
     private static func reads(_ number: String, in footer: OfflineFooter) -> Bool {
       let digits = number.filter { $0.isASCII && $0.isNumber }
       return footer.numbers.contains(number) || footer.numbers.contains(digits)
+    }
+
+    // MARK: - Promo stamp
+
+    /// Only a promo carries the stamp, but blur or glare can hide it, so a missing one means nothing.
+    private func applyPromoStamp(
+      _ ranked: [Ranked], footer: OfflineFooter, promoStamp: () throws -> Double?
+    ) throws -> StampDecision {
+      let stamped = ranked.filter(\.row.hasPromoStamp)
+      guard let best = ranked.first?.row, !stamped.isEmpty, !matchesCode(best, footer) else {
+        return StampDecision(ranked: ranked)
+      }
+      let score = try promoStamp()
+      let isSeen = (score ?? 0) >= OfflinePromoStamp.seen
+      return StampDecision(ranked: isSeen ? stamped : ranked, score: score, isSeen: isSeen)
     }
 
     // MARK: - Old foils

@@ -23,12 +23,13 @@ class CaptureTestCase: XCTestCase {
         return last
     }
 
-    /// Pass `afterSettling` when the value was already on screen, so that a wrong late change is caught, or
-    /// when the next step needs the zoom to have finished.
+    /// Pass `afterSettling` after a tap on a zoom button, because the control shows the chosen zoom before the camera
+    /// gets there. Pass it too when the value was already on screen, so that a wrong late change is caught.
     func assertZoom(_ family: Int, _ value: String, afterSettling: Bool = false) {
         if afterSettling { settle() }
         let control = app.buttons["capture-zoom-\(family)"]
-        XCTAssertTrue(control.waitUntil("value == %@", value, timeout: 5), app.debugDescription)
+        // A button that isn't the current zoom always shows its own whole number.
+        XCTAssertTrue(control.waitUntil("selected == true AND value == %@", value, timeout: 5), app.debugDescription)
     }
 
     /// Pass `afterSettling` when the status was already on screen, so that a wrong late change is caught.

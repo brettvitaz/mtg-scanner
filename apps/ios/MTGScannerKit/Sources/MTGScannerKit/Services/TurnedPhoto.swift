@@ -63,6 +63,12 @@ struct TurnedPhoto {
         rect.width * rect.height * abs(toPhoto.a * toPhoto.d - toPhoto.b * toPhoto.c)
     }
 
+    /// The same size in the original photo's pixels.
+    func photoSize(_ size: CGSize) -> CGSize {
+        let scale = hypot(toPhoto.a, toPhoto.b)
+        return CGSize(width: size.width * scale, height: size.height * scale)
+    }
+
     /// False when the rectangle reaches the original photo's edge, so the card may be cut off.
     func isInsidePhoto(_ rect: CGRect) -> Bool {
         let margin = min(photoSize.width, photoSize.height) * 0.01

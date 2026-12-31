@@ -20,7 +20,8 @@ class MultiCardCropTestCase: XCTestCase {
     func makeService() async throws -> CardCropService {
         let modelURL = try await Self.model.value
         let detector = try XCTUnwrap(YOLOCardDetector(modelURL: modelURL))
-        return CardCropService(detectCards: CardCropService.cardBoxDetector(detector))
+        let detectCards = CardCropService.cardBoxDetector(detector)
+        return CardCropService { detectCards }
     }
 
     func crops(in sample: String) async throws -> [UIImage] {
@@ -31,6 +32,32 @@ class MultiCardCropTestCase: XCTestCase {
     func loadSample(_ name: String) throws -> UIImage {
         let url = Self.repository.appendingPathComponent("samples/test").appendingPathComponent(name)
         return try XCTUnwrap(UIImage(contentsOfFile: url.path), "Could not load \(url.path)")
+    }
+
+    struct PlacedCard {
+        let image: UIImage
+        let center: CGPoint
+        var degrees: CGFloat = 0
+    }
+
+    /// Cards on a plain table.
+    func drawnTable(_ cards: [PlacedCard], cardWidth: CGFloat, size: CGSize) -> UIImage {
+        let card = CGSize(width: cardWidth, height: cardWidth * 88 / 63)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: size, format: format).image { context in
+            UIColor(red: 0.59, green: 0.55, blue: 0.51, alpha: 1).setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+            for placed in cards {
+                context.cgContext.saveGState()
+                context.cgContext.translateBy(x: placed.center.x, y: placed.center.y)
+                context.cgContext.rotate(by: placed.degrees * .pi / 180)
+                placed.image.draw(in: CGRect(
+                    x: -card.width / 2, y: -card.height / 2, width: card.width, height: card.height
+                ))
+                context.cgContext.restoreGState()
+            }
+        }
     }
 
     func assertCardShaped(_ crops: [UIImage], file: StaticString = #filePath, line: UInt = #line) throws {

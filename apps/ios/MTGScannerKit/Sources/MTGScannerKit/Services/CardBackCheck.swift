@@ -9,8 +9,8 @@ enum CardBackCheck {
     static let rows = 11
     private static let blockSide = 16
     private static let minimumMatch = 0.8
-    /// A back cut off by the photo's edge matches less well.
-    private static let minimumPartialMatch = 0.6
+    /// A back cut off by the photo's edge matches less well. Fronts must still not pass.
+    private static let minimumPartialMatch = 0.75
 
     static func isCardBack(_ image: CGImage, isWhole: Bool = true) -> Bool {
         guard let match = match(image) else { return false }

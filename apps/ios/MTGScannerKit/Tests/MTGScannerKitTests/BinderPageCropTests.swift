@@ -23,6 +23,21 @@ final class BinderPageCropTests: MultiCardCropTestCase {
         try assertCardShaped(crops)
     }
 
+    func testBinderPageThatFillsThePhotoKeepsEveryCard() async throws {
+        let service = try await makeService()
+        // The file holds the page lying on its side.
+        let stored = try XCTUnwrap(try loadSample("binder_page_1.jpg").cgImage)
+        let photo = try XCTUnwrap(TurnedPhoto(stored, degrees: 90)).image
+        let cards = CGRect(x: 275, y: 380, width: 2509, height: 3346)
+        for margin: CGFloat in [0, 5, 10, 20] {
+            let page = try XCTUnwrap(photo.cropping(to: cards.insetBy(dx: -margin, dy: -margin)))
+
+            let crops = await service.detectAndCrop(image: UIImage(cgImage: page)).crops
+
+            XCTAssertEqual(crops.count, 9, "\(margin) pixels around the cards")
+        }
+    }
+
     func testBinderPagePhotographedAtAnyAngle() async throws {
         let service = try await makeService()
         let page = try XCTUnwrap(try loadSample("binder_page_1.jpg").cgImage)

@@ -35,12 +35,6 @@ enum StationCardSearch {
         return found.isEmpty ? accepted(sideways()) : found
     }
 
-    /// Every card box in photo coordinates, whatever its size. Sideways cards count when none is upright.
-    static func photoBoxes(upright: () -> [CardBoundingBox], sideways: () -> [CardBoundingBox]) -> [CGRect] {
-        let found = upright().map(\.rect)
-        return found.isEmpty ? sideways().map { uprightRect(fromSideways: $0.rect) } : found
-    }
-
     /// The best card box in photo coordinates. `sideways` searches the photo turned counter-clockwise.
     /// Automatic photos require a card-sized box. Manual ones keep a small upright box.
     static func photoBox(

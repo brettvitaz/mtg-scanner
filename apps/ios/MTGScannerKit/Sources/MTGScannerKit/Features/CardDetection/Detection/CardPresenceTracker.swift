@@ -163,19 +163,6 @@ final class CardPresenceTracker: @unchecked Sendable {
         }
     }
 
-    /// Every card box in a photo that may show several cards, in photo coordinates.
-    func detectBoxes(in cgImage: CGImage) async -> [CGRect] {
-        await withCheckedContinuation { continuation in
-            presenceQueue.async { [weak self] in
-                let detector = self?.loadDetector()
-                continuation.resume(returning: StationCardSearch.photoBoxes(
-                    upright: { detector?.detect(in: cgImage) ?? [] },
-                    sideways: { detector?.detect(in: cgImage, orientation: .left) ?? [] }
-                ))
-            }
-        }
-    }
-
     // MARK: - Reference Management
 
     /// Clears all session state, even when the detection zone is already nil.

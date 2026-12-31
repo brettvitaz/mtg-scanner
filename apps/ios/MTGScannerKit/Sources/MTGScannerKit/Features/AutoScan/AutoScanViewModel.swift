@@ -85,7 +85,6 @@ final class AutoScanViewModel {
     private(set) var captureFocusPoint: CGPoint?
     var captureFocusedPhoto: (@MainActor (CGPoint?) async -> CameraCaptureResult)?
     var detectBox: (@Sendable (CGImage) async -> CGRect?)?
-    var detectBoxes: (@Sendable (CGImage) async -> [CGRect])?
     private var settleTask: Task<Void, Never>?
     let cropImage: @Sendable (UIImage, CardCropHint?) async -> CardCropResult
 
@@ -118,7 +117,6 @@ final class AutoScanViewModel {
         identifiedCardsViewModel: IdentifiedCardsViewModel? = nil,
         capturePhoto: (@MainActor () async -> RecognitionImagePayload?)? = nil,
         detectBox: (@Sendable (CGImage) async -> CGRect?)? = nil,
-        detectBoxes: (@Sendable (CGImage) async -> [CGRect])? = nil,
         cropImage: @escaping @Sendable (UIImage, CardCropHint?) async -> CardCropResult = {
             await CardCropService().detectAndCrop(image: $0, hint: $1)
         }
@@ -127,7 +125,6 @@ final class AutoScanViewModel {
         self.recognitionQueue = recognitionQueue
         self.identifiedCardsViewModel = identifiedCardsViewModel ?? IdentifiedCardsViewModel()
         self.detectBox = detectBox
-        self.detectBoxes = detectBoxes
         self.capturePhoto = capturePhoto
         self.cropImage = cropImage
         setupSignalHandler()

@@ -49,9 +49,7 @@ final class MacCardModel: @unchecked Sendable {
 
     private func send(_ picture: CGImage) throws {
         let (width, height) = (picture.width, picture.height)
-        // Drawn pictures use the extended range, which has no 8-bit form. Standard sRGB holds the same colors.
-        let isPlain = picture.colorSpace.map { $0.model == .rgb && !CGColorSpaceUsesExtendedRange($0) } == true
-        guard let colors = isPlain ? picture.colorSpace : CGColorSpace(name: CGColorSpace.sRGB),
+        guard let colors = Self.sendableColors(of: picture),
               let profile = colors.copyICCData() as Data?,
               let context = CGContext(
                 data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, space: colors,
@@ -62,6 +60,14 @@ final class MacCardModel: @unchecked Sendable {
         try [width, height, profile.count].map(UInt32.init).withUnsafeBytes(sendAll)
         try profile.withUnsafeBytes(sendAll)
         try sendAll(UnsafeRawBufferPointer(start: pixels, count: width * height * 4))
+    }
+
+    /// Drawn pictures use the extended range, which has no 8-bit form, and device colors have no profile to send.
+    /// Standard sRGB holds the same colors as both.
+    private static func sendableColors(of picture: CGImage) -> CGColorSpace? {
+        guard let own = picture.colorSpace, own.model == .rgb, !CGColorSpaceUsesExtendedRange(own),
+              own.copyICCData() != nil else { return CGColorSpace(name: CGColorSpace.sRGB) }
+        return own
     }
 
     private func sendAll(_ bytes: UnsafeRawBufferPointer) throws {

@@ -34,6 +34,29 @@ final class TablePhotoCropTests: MultiCardCropTestCase {
         XCTAssertTrue(text.contains("Wear") && text.contains("Tear"), text)
     }
 
+    /// The model's boxes differ by about this much from one kind of chip to another.
+    func testSplitCardStaysWholeWhenTheModelsBoxesShift() async throws {
+        let url = try XCTUnwrap(Bundle.module.url(forResource: "IMG_1973", withExtension: "jpeg"))
+        let photo = try XCTUnwrap(UIImage(contentsOfFile: url.path))
+        let shiftsInPercent = [
+            CGRect(x: -1, y: 0, width: 0, height: 1), CGRect(x: 1, y: -1, width: -2, height: 2)
+        ]
+        for shift in shiftsInPercent {
+            let service = try await makeService { box in
+                CGRect(
+                    x: box.minX + box.width * shift.origin.x / 100, y: box.minY + box.height * shift.origin.y / 100,
+                    width: box.width * (1 + shift.size.width / 100), height: box.height * (1 + shift.size.height / 100)
+                )
+            }
+
+            let crops = await service.detectAndCrop(image: photo).crops
+
+            XCTAssertEqual(crops.count, 1)
+            // The whole card is about 1300 pixels wide in this photo. Crops that cut its title were 1240 or less.
+            XCTAssertGreaterThan(crops.first?.cgImage?.width ?? 0, 1270, "Moved by \(shift)")
+        }
+    }
+
     func testSplitCardAtASlantGivesOneWholeCrop() async throws {
         let url = try XCTUnwrap(Bundle.module.url(forResource: "IMG_1973", withExtension: "jpeg"))
         let upright = try XCTUnwrap(UIImage(contentsOfFile: url.path)?.cgImage)

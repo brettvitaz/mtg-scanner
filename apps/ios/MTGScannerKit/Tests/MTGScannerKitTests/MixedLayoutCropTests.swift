@@ -140,18 +140,30 @@ final class MixedLayoutCropTests: MultiCardCropTestCase {
         let service = try await makeService()
         let cards = try await binderCards()
         let third = PlacedCard(image: cards[4], center: CGPoint(x: 1700, y: 800))
-        for (overlap, others) in [(0.1, [third]), (0.2, [third]), (0.2, [])] as [(CGFloat, [PlacedCard])] {
-            let pair = [
-                PlacedCard(image: cards[4], center: CGPoint(x: 600, y: 700)),
-                PlacedCard(image: cards[5], center: CGPoint(x: 600 + 420 * (1 - overlap), y: 700))
-            ]
+        for overlap in [0.1, 0.2] as [CGFloat] {
+            let photo = drawnTable(overlapping(cards[4], cards[5], by: overlap) + [third], cardWidth: 420, size: table)
 
-            let found = await service.detectAndCrop(
-                image: drawnTable(pair + others, cardWidth: 420, size: table)
-            ).crops
+            let found = await service.detectAndCrop(image: photo).crops
 
-            XCTAssertEqual(found.count, 2 + others.count, "\(overlap) covered, \(others.count) more")
+            XCTAssertEqual(found.count, 3, "\(overlap) covered")
         }
+    }
+
+    /// Without another card to compare with, this works only when the model finds both cards.
+    func testTwoOverlappingCardsAloneAreNotTakenForASplitCard() async throws {
+        let cards = try await binderCards()
+        let photo = drawnTable(overlapping(cards[7], cards[3], by: 0.2), cardWidth: 420, size: table)
+
+        let found = await (try makeService()).detectAndCrop(image: photo).crops
+
+        XCTAssertEqual(found.count, 2)
+    }
+
+    private func overlapping(_ left: UIImage, _ right: UIImage, by overlap: CGFloat) -> [PlacedCard] {
+        [
+            PlacedCard(image: left, center: CGPoint(x: 600, y: 700)),
+            PlacedCard(image: right, center: CGPoint(x: 600 + 420 * (1 - overlap), y: 700))
+        ]
     }
 
     /// The coarse colors of a card back under a few sharp lines, without which the model sees no card.

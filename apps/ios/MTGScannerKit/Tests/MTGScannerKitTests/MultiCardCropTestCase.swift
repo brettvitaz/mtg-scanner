@@ -17,11 +17,16 @@ class MultiCardCropTestCase: XCTestCase {
         repository.appendingPathComponent("apps/ios/MTGScanner/Support/MTGCardDetector.mlpackage")
     }
 
-    func makeService() async throws -> CardCropService {
+    /// `moved` changes the card model's boxes.
+    func makeService(
+        moved: @escaping @Sendable (CGRect) -> CGRect = { $0 }
+    ) async throws -> CardCropService {
         let modelURL = try await Self.model.value
         let detector = try XCTUnwrap(YOLOCardDetector(modelURL: modelURL))
         let detectCards = CardCropService.cardBoxDetector(detector)
-        return CardCropService { detectCards }
+        return CardCropService {
+            { detectCards($0).map { CardBoundingBox(rect: moved($0.rect), confidence: $0.confidence) } }
+        }
     }
 
     func crops(in sample: String) async throws -> [UIImage] {

@@ -64,6 +64,21 @@
       XCTAssertEqual(choice.foil, false)
     }
 
+    /// In a tilted or loose crop the star lies outside the searched corner. Positions are from real crops.
+    func testAMissingStarMeansNothingWhenTheCropIsTiltedOrLoose() throws {
+      let crops: [(title: CGPoint, type: CGPoint?)] = [
+        (CGPoint(x: 0.242, y: 0.904), CGPoint(x: 0.164, y: 0.455)),
+        (CGPoint(x: 0.109, y: 0.861), CGPoint(x: 0.19, y: 0.409)),
+        (CGPoint(x: 0.12, y: 0.903), CGPoint(x: 0.142, y: 0.42)),
+        (CGPoint(x: 0.162, y: 0.886), CGPoint(x: 0.162, y: 0.43)),
+        (CGPoint(x: 0.12, y: 0.92), nil)
+      ]
+      for crop in crops {
+        XCTAssertFalse(try choose([ordinary, promo], star: 0.15, title: crop.title, type: crop.type).confident)
+        XCTAssertEqual(try choose([ordinary, promo], star: 0.9, title: crop.title, type: crop.type).row.id, "promo")
+      }
+    }
+
     func testAnUnclearStarLeavesLookalikesUncertain() throws {
       for star in [0.47, nil] {
         let choice = try choose([ordinary, promo], star: star)
@@ -152,9 +167,14 @@
       row("promo", set: "fnm", number: "2", year: 2000, foil: true, foilStar: true)
     }
 
-    private func text(_ footer: String) -> OfflineText {
-      OfflineText(full: [
-        OfflineTextLine(text: "terror", confidence: 1, x: 0.1, y: 0.9, width: 0.4, height: 0.04),
+    /// `title` and `type` are the left ends of those lines, as Vision measures them from the lower left.
+    private func text(
+      _ footer: String, title: CGPoint = CGPoint(x: 0.12, y: 0.916), type: CGPoint? = CGPoint(x: 0.12, y: 0.42)
+    ) -> OfflineText {
+      let line = { (text: String, left: CGPoint) in
+        OfflineTextLine(text: text, confidence: 1, x: left.x, y: left.y - 0.02, width: 0.4, height: 0.04)
+      }
+      return OfflineText(full: [line("terror", title)] + [type.map { line("Instant", $0) }].compactMap { $0 } + [
         OfflineTextLine(text: footer, confidence: 1, x: 0.3, y: 0.05, width: 0.4, height: 0.02)
       ])
     }
@@ -162,11 +182,12 @@
     /// By default the footer shows the ordinary card's number and year, which the promo copies.
     private func choose(
       _ rows: [OfflineCatalogRow], scores: [Float] = [0.9, 0.89], star: Double?,
-      footer: String = "© 1993-1999 Wizards 160/350"
+      footer: String = "© 1993-1999 Wizards 160/350", title: CGPoint = CGPoint(x: 0.12, y: 0.916),
+      type: CGPoint? = CGPoint(x: 0.12, y: 0.42)
     ) throws -> OfflineChoice {
       try OfflineChooser(catalog: rows, normalizer: OfflineTestSupport.normalizer()).choose(
         search: OfflineSearchResult(top: rows, scores: Dictionary(uniqueKeysWithValues: zip(rows.map(\.id), scores))),
-        text: text(footer), listMark: { nil }, foilStar: { star })
+        text: text(footer, title: title, type: type), listMark: { nil }, foilStar: { star })
     }
 
     private func row(

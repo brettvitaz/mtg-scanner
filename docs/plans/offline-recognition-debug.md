@@ -155,6 +155,10 @@ with the reference image of its pick (pick visible, so not blind).
     except five whose published picture shows none, such as the Silent Specter prerelease. On published
     pictures the detector found 468 of 472 stars and none on 8,044 pictures without one, including all 413
     new-frame foils checked. The 4 it missed were pale or partly hidden. It doesn't cover the star's 1998 position.
+  - *Tilted or loose crops:* the star then lies outside the searched corner, so a missing star only counts
+    when the title and the type line are where a straight, tight crop has them (`OfflineFraming`). Of 24
+    foils tilted 8 degrees, 21 were given as the ordinary card and sure before, and none since. In 515 saved
+    scans, 4 ordinary cards that were sure now ask for a check.
   - *What it decides:* only between printings that look alike, and never against a printed code. A star picks
     one that carries it. A clear corner rules out foils that would show it. An unclear corner leaves the card
     uncertain, and so does a star that no lookalike can have, or one shared by a promo and an ordinary foil.

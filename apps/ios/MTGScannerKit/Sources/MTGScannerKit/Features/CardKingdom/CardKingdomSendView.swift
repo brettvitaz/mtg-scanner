@@ -45,17 +45,24 @@ final class CardKingdomBuilderOpener {
 /// Reviews the selected cards, then opens Card Kingdom's builder with them filled in.
 struct CardKingdomSendView: View {
     @Environment(\.openURL) private var openURL
-    @AppStorage("cardKingdomListFormat") private var format = CardKingdomListFormat.exactPrinting
+    @AppStorage("cardKingdomListFormat") private var chosenFormat = CardKingdomListFormat.exactPrinting
     @State private var opener: CardKingdomBuilderOpener
     @State private var copied = false
     @State private var cardEdges: HorizontalEdges?
     @State private var barEdges = HorizontalEdges()
     let list: CardKingdomCardList
+    let allowsExactPrinting: Bool
 
-    init(list: CardKingdomCardList, opener: CardKingdomBuilderOpener = CardKingdomBuilderOpener()) {
+    init(
+        list: CardKingdomCardList, allowsExactPrinting: Bool,
+        opener: CardKingdomBuilderOpener = CardKingdomBuilderOpener()
+    ) {
         self.list = list
+        self.allowsExactPrinting = allowsExactPrinting
         _opener = State(initialValue: opener)
     }
+
+    private var format: CardKingdomListFormat { allowsExactPrinting ? chosenFormat : .cardName }
 
     private var link: URL? { CardKingdomBuilderRequest.link(lines: list.lines(format: format)) }
 
@@ -118,11 +125,13 @@ struct CardKingdomSendView: View {
 
     private var formatSection: some View {
         Section {
-            Picker("Match by", selection: $format) {
-                ForEach(CardKingdomListFormat.allCases) { Text($0.title).tag($0) }
+            if allowsExactPrinting {
+                Picker("Match by", selection: $chosenFormat) {
+                    ForEach(CardKingdomListFormat.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .accessibilityIdentifier("send-format")
             }
-            .pickerStyle(.segmented)
-            .accessibilityIdentifier("send-format")
             Label(format.guidance, systemImage: "exclamationmark.triangle")
                 .font(.subheadline)
                 .fixedSize(horizontal: false, vertical: true)
@@ -131,7 +140,7 @@ struct CardKingdomSendView: View {
                 LabeledContent("Sent by name only", value: "\(list.unknownPrintingQuantity)")
             }
         } header: {
-            Text("Match by")
+            if allowsExactPrinting { Text("Match by") }
         }
     }
 

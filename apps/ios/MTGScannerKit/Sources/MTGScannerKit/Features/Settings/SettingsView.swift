@@ -49,6 +49,7 @@ private struct SettingsForm: View {
                         .foregroundStyle(.secondary)
                 }
             }
+            cardKingdomSection
             recognitionSection
             autoScanSection
             motionBurstSection
@@ -87,6 +88,20 @@ private struct SettingsForm: View {
             )
             .font(.footnote)
             .foregroundStyle(.secondary)
+        }
+    }
+
+    // MARK: - Card Kingdom Section
+
+    @ViewBuilder
+    private var cardKingdomSection: some View {
+        Section("Send to Card Kingdom") {
+            Toggle("Exact Printings", isOn: $appModel.sendsExactPrintings)
+                .accessibilityIdentifier("send-exact-printings")
+            Text("Adds the set, collector number and foil to each card. "
+                 + "When off, only names and quantities are sent.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
         }
     }
 

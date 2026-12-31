@@ -21,6 +21,10 @@ public final class AppModel {
     var onDeviceCropEnabled: Bool {
         didSet { persistOnDeviceCrop() }
     }
+    /// The only switch for sending printings to Card Kingdom. When off, lists carry names and quantities.
+    var sendsExactPrintings: Bool {
+        didSet { preferences.set(sendsExactPrintings, forKey: sendsExactPrintingsKey) }
+    }
 #if DEBUG
     var debugOfflineStationRecognition: Bool {
         didSet { preferences.set(debugOfflineStationRecognition, forKey: debugOfflineStationRecognitionKey) }
@@ -74,6 +78,7 @@ public final class AppModel {
     private let correctionsStoreKey = "card_corrections"
     private let apiBaseURLStoreKey = "api_base_url"
     private let onDeviceCropStoreKey = "on_device_crop_enabled"
+    private let sendsExactPrintingsKey = "card_kingdom_send_exact_printings"
 #if DEBUG
     private let debugOfflineStationRecognitionKey = "debug_offline_station_recognition"
     private let debugSaveRawCapturesKey = "debug_save_raw_captures_to_photo_library"
@@ -111,6 +116,7 @@ public final class AppModel {
             preferences.object(forKey: "show_recognition_notifications") as? Bool ?? true
         self.apiBaseURL = preferences.string(forKey: apiBaseURLStoreKey) ?? AppConfig.defaultAPIBaseURL
         self.onDeviceCropEnabled = preferences.object(forKey: onDeviceCropStoreKey) as? Bool ?? true
+        self.sendsExactPrintings = preferences.bool(forKey: sendsExactPrintingsKey)
 #if DEBUG
         self.debugOfflineStationRecognition = preferences.bool(forKey: debugOfflineStationRecognitionKey)
         self.debugSaveRawCapturesToPhotoLibrary =

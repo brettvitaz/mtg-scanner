@@ -4,22 +4,8 @@ import XCTest
 @MainActor
 final class CardKingdomSendTests: XCTestCase {
     func testSendPageGoesBackToTheSameSelection() {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launchArguments = ["-UI_PREVIEW_ROUTE", "selection-results"]
-        app.launch()
+        let app = openSendPage(exactPrintings: true)
         defer { app.terminate() }
-
-        XCTAssertTrue(app.buttons["More options"].waitForExistence(timeout: 10))
-        app.buttons["More options"].tap()
-        app.buttons["Select"].tap()
-        let send = app.buttons["Send to Card Kingdom"]
-        XCTAssertFalse(send.isEnabled)
-        app.buttons["Select All"].tap()
-        attachScreenshot(of: app, named: "send-selection")
-        send.tap()
-
-        XCTAssertTrue(app.buttons["Open Card Kingdom"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Cancel"].exists)
         XCTAssertFalse(app.buttons["Library"].exists, "Only Back should leave the page")
         let button = app.buttons["Open Card Kingdom"].frame
@@ -35,9 +21,38 @@ final class CardKingdomSendTests: XCTestCase {
 
         app.buttons["Back"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Exit selection mode"].waitForExistence(timeout: 5))
-        XCTAssertTrue(send.isEnabled)
+        XCTAssertTrue(app.buttons["Send to Card Kingdom"].isEnabled)
         XCTAssertTrue(app.buttons["Library"].exists)
         attachScreenshot(of: app, named: "send-returned")
+    }
+
+    func testSendPageOffersOnlyNamesWhenExactPrintingsAreOff() {
+        let app = openSendPage(exactPrintings: false)
+        defer { app.terminate() }
+        XCTAssertFalse(app.buttons["Exact printing"].exists)
+        attachScreenshot(of: app, named: "send-review-names")
+        reveal(app.staticTexts["1 Card 1: A long card name for selection layout checks"], in: app)
+    }
+
+    private func openSendPage(exactPrintings: Bool) -> XCUIApplication {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-UI_PREVIEW_ROUTE", "selection-results",
+            "-card_kingdom_send_exact_printings", exactPrintings ? "YES" : "NO"
+        ]
+        app.launch()
+
+        XCTAssertTrue(app.buttons["More options"].waitForExistence(timeout: 10))
+        app.buttons["More options"].tap()
+        app.buttons["Select"].tap()
+        let send = app.buttons["Send to Card Kingdom"]
+        XCTAssertFalse(send.isEnabled)
+        app.buttons["Select All"].tap()
+        attachScreenshot(of: app, named: "send-selection")
+        send.tap()
+        XCTAssertTrue(app.buttons["Open Card Kingdom"].waitForExistence(timeout: 5))
+        return app
     }
 
     private func choose(_ format: String, in app: XCUIApplication) {

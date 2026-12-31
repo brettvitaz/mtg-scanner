@@ -77,11 +77,14 @@ enum MultiCardSearch {
     /// Wide enough for a page photographed at an angle.
     private static let typicalAreaRatio: ClosedRange<CGFloat> = 0.5...2.0
 
-    /// Cards in one photo are about the same size. With three or more, much larger or smaller boxes go, unless
-    /// `isSurelyCard` holds, as for a card lying closer to the camera.
+    /// Cards in one photo are about the same size. With three or more, much larger or smaller boxes go. A larger
+    /// one stays when `isSurelyCard` holds, as it may lie closer to the camera.
     static func droppingOddSizes(_ rects: [CGRect], unless isSurelyCard: (CGRect) -> Bool) -> [CGRect] {
+        guard rects.count >= 3 else { return rects }
         let areas = rects.map(area)
-        return rects.count < 3 ? rects : rects.filter { isTypicalArea(area($0), among: areas) || isSurelyCard($0) }
+        return rects.filter {
+            isTypicalArea(area($0), among: areas) || (area($0) > median(areas) && isSurelyCard($0))
+        }
     }
 
     static func isTypicalArea(_ cardArea: CGFloat, among areas: [CGFloat]) -> Bool {
@@ -91,8 +94,9 @@ enum MultiCardSearch {
     /// Cards on one binder page differ less than cards in one photo.
     private static let sameAreaRatio: ClosedRange<CGFloat> = 0.75...1.35
 
+    /// Needs three cards, as two may be the halves of one split card.
     static func isSameSize(_ card: CGRect, as cards: [CGRect]) -> Bool {
-        !cards.isEmpty && sameAreaRatio.contains(area(card) / median(cards.map(area)))
+        cards.count >= 3 && sameAreaRatio.contains(area(card) / median(cards.map(area)))
     }
 
     private static let halfAreaRatio: ClosedRange<CGFloat> = 0.35...0.7

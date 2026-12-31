@@ -30,7 +30,8 @@ extension CardCropService {
     private static let cornerSearchMargin: CGFloat = 0.08
     /// Relative tolerance on a card's shape, measured in pixels.
     private static let shapeTolerance: CGFloat = 0.15
-    /// Two cards that overlap by a fifth have an outline 8% too short for a split card.
+    /// Two cards that overlap by a fifth have an outline 8% too short for a split card. One seen at a slant can be
+    /// as short, so this holds only when both parts were found as cards.
     private static let splitShapeTolerance: CGFloat = 0.06
 
     /// Turns tried in degrees clockwise. The phone often misjudges which way is up when it points at a table.
@@ -63,6 +64,15 @@ extension CardCropService {
 
         /// Halves of an upright split card look like cards from the side.
         var isSideways: Bool { degrees == 90 || degrees == 270 }
+
+        /// True when this view is sure of a card that is exactly one half of the split card at `whole`, in the photo.
+        /// Close-ups of a split card often show nothing.
+        func showsHalf(of whole: CGRect) -> Bool {
+            cards.contains {
+                $0.confidence >= MultiCardSearch.strictConfidence
+                    && MultiCardSearch.isSplitCard(whole, withHalf: photo.photoRect($0.rect))
+            }
+        }
 
         /// True when this view is a quarter turn from `other` and has a card twice as large as `half`. Cards
         /// that merely lie side by side or overlap are each as large as the rest.
@@ -100,6 +110,11 @@ extension CardCropService {
 
         var area: CGFloat { size.width * size.height }
 
+        /// True for the whole split card that `other` is one half of.
+        func isWhole(ofHalf other: FoundCard) -> Bool {
+            covers(other.center) && MultiCardSearch.isHalfArea(other.area, among: [area])
+        }
+
         func covers(_ point: CGPoint) -> Bool {
             // A third of the longer side stays inside the card at any angle. The center of half a split card is
             // a quarter away, and a neighboring card's is at least 0.7 away.
@@ -122,6 +137,7 @@ extension CardCropService {
             cards += autoreleasepool { extraCards(in: view, among: views, of: cgImage, besides: cards, detect: detect) }
         }
         cards = droppingPartialCards(cards, mainCount: mainCount)
+        cards = cards.filter { card in !cards.contains { $0.isWhole(ofHalf: card) } }
         let fronts = cards.filter { !$0.isBack }
         if !fronts.isEmpty { cards = fronts }
         for index in CropOrientation.indicesUpsideDown(in: cards.map(\.image)) {
@@ -191,7 +207,9 @@ extension CardCropService {
         for box in boxesOfCards {
             let mayBeHalf = tilt == 0 && (view.isSideways && boxesOfCards.count <= 2
                 || views.contains { $0.showsWholeCard(forHalf: photo.convert(box, to: view.photo), in: view) })
-            guard let card = foundCard(box, in: photo, from: cgImage, mayBeHalf: mayBeHalf),
+            let tolerance = boxesOfCards.contains { MultiCardSearch.isSplitCard($0.union(box), withHalf: box) }
+                ? Self.splitShapeTolerance : Self.shapeTolerance
+            guard let card = foundCard(box, in: photo, from: cgImage, splitTolerance: mayBeHalf ? tolerance : nil),
                   !cards.contains(where: { $0.covers(card.center) }) else { continue }
             cards.append(card)
         }
@@ -301,21 +319,38 @@ extension CardCropService {
         _ box: CGRect, in photo: TurnedPhoto, among views: [SearchedView], from cgImage: CGImage, areas: [CGFloat],
         detect: CardBoxDetector
     ) -> FoundCard? {
-        if MultiCardSearch.isHalfArea(photo.photoArea(box), among: areas),
-           isConfirmed(box, in: photo, detect: detect),
-           let whole = splitCard(around: photo.photoRect(box), in: cgImage)
-               ?? wholeCard(around: photo.photoRect(box), in: views, of: cgImage) {
-            return whole
+        for half in halves(near: box, in: photo, among: areas, detect: detect) {
+            let whole = splitCard(around: half, in: cgImage, tolerance: Self.shapeTolerance)
+                ?? wholeCard(around: half, in: views, of: cgImage)
+            if let whole { return whole }
         }
         guard isConfirmed(box, in: photo, confidence: MultiCardSearch.strictConfidence, detect: detect)
-            || showsHalf(of: box, in: photo, detect: detect) else { return nil }
-        return foundCard(box, in: photo, from: cgImage, mayBeHalf: false)
+            || showsHalf(of: box, in: photo, detect: detect)
+            || views.contains(where: { $0.showsHalf(of: photo.photoRect(box)) }) else { return nil }
+        return foundCard(box, in: photo, from: cgImage)
     }
 
+    /// What may be halves of a split card at `box`, in the photo. The close-up shows their size better than the box,
+    /// which often takes in a part of the other half.
+    private func halves(
+        near box: CGRect, in photo: TurnedPhoto, among areas: [CGFloat], detect: CardBoxDetector
+    ) -> [CGRect] {
+        MultiCardSearch.closeUpScales.flatMap { scale in
+            find(in: MultiCardSearch.closeUp(of: box, scale: scale, photo: photo.size), of: photo, detect: detect)
+        }.filter {
+            $0.confidence >= MultiCardSearch.confirmingConfidence && MultiCardSearch.overlap($0.rect, box) > 0.85
+                && MultiCardSearch.isHalfArea(photo.photoArea($0.rect), among: areas)
+        }.map { photo.photoRect($0.rect) }
+    }
+
+    /// `splitTolerance` is given when `box` may be half of a split card.
     private func foundCard(
-        _ box: CGRect, in photo: TurnedPhoto, from cgImage: CGImage, mayBeHalf: Bool
+        _ box: CGRect, in photo: TurnedPhoto, from cgImage: CGImage, splitTolerance: CGFloat? = nil
     ) -> FoundCard? {
-        if mayBeHalf, let whole = splitCard(around: photo.photoRect(box), in: cgImage) { return whole }
+        if let splitTolerance,
+           let whole = splitCard(around: photo.photoRect(box), in: cgImage, tolerance: splitTolerance) {
+            return whole
+        }
         guard let crop = crop(box: box, from: photo.image, photo: photo.size) else { return nil }
         let shape = crop.outline ?? box.size
         return FoundCard(
@@ -327,13 +362,13 @@ extension CardCropService {
     }
 
     /// The whole split card, such as Wear // Tear, when `half` is one of its two card-shaped halves.
-    private func splitCard(around half: CGRect, in cgImage: CGImage) -> FoundCard? {
+    private func splitCard(around half: CGRect, in cgImage: CGImage, tolerance: CGFloat) -> FoundCard? {
         let photo = CGSize(width: cgImage.width, height: cgImage.height)
         let region = visionBox(MultiCardSearch.splitCardRegion(around: half), in: photo)
             .intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
         guard !region.isNull else { return nil }
         for quad in runRectangleDetection(in: cgImage, regionOfInterest: region)
-        where isCardShaped(quad, photo: photo, tolerance: Self.splitShapeTolerance) {
+        where isCardShaped(quad, photo: photo, tolerance: tolerance) {
             let box = pixelBox(quad.boundingBox, in: photo)
             guard MultiCardSearch.isSplitCard(box, withHalf: half),
                   let image = cropCard(from: cgImage, observation: quad) else { continue }
@@ -352,7 +387,7 @@ extension CardCropService {
             guard let card = view.cards.first(where: {
                 MultiCardSearch.isSplitCard(view.photo.photoRect($0.rect), withHalf: half)
             }), let photo = TurnedPhoto(cgImage, degrees: view.degrees) else { continue }
-            return foundCard(view.photo.convert(card.rect, to: photo), in: photo, from: cgImage, mayBeHalf: false)
+            return foundCard(view.photo.convert(card.rect, to: photo), in: photo, from: cgImage)
         }
         return nil
     }

@@ -13,7 +13,8 @@ final class VerifyModeTests: XCTestCase {
         app.buttons["verify-accept"].tap()
         XCTAssertTrue(app.navigationBars["2 of 2"].waitForExistence(timeout: 5))
         app.buttons["verify-undo"].tap()
-        XCTAssertTrue(app.images["Accepted"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["1 of 2"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.images["Accepted"].exists, "Undo takes the decision back")
         app.buttons["verify-reject"].tap()
         XCTAssertTrue(app.navigationBars["2 of 2"].waitForExistence(timeout: 5))
         app.buttons["verify-accept"].tap()
@@ -35,11 +36,13 @@ final class VerifyModeTests: XCTestCase {
         picture.swipeRight()
         XCTAssertTrue(app.navigationBars["2 of 2"].waitForExistence(timeout: 5))
         app.buttons["verify-undo"].tap()
-        XCTAssertTrue(app.images["Accepted"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["1 of 2"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.images["Accepted"].exists, "Undo takes the decision back")
         picture.swipeLeft()
         XCTAssertTrue(app.navigationBars["2 of 2"].waitForExistence(timeout: 5))
         app.buttons["verify-undo"].tap()
-        XCTAssertTrue(app.images["Rejected"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["1 of 2"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.images["Rejected"].exists, "Undo takes the decision back")
     }
 
     func testVerifyFromAHeldRowStartsThere() {
@@ -51,6 +54,26 @@ final class VerifyModeTests: XCTestCase {
         start.tap()
         XCTAssertTrue(app.navigationBars["1 of 1"].waitForExistence(timeout: 5))
         XCTAssertTrue(name("Counterspell", in: app).exists)
+    }
+
+    func testCorrectingTheFinishStaysOnTheCardAndConfirmsIt() {
+        let app = launchResults()
+        defer { app.terminate() }
+        app.staticTexts["Counterspell"].press(forDuration: 1.2)
+        XCTAssertTrue(app.buttons["Verify from Here"].waitForExistence(timeout: 5))
+        app.buttons["Verify from Here"].tap()
+        let foil = app.buttons["verify-foil"]
+        XCTAssertTrue(foil.waitForExistence(timeout: 5))
+        XCTAssertFalse(foil.isSelected)
+        foil.tap()
+        XCTAssertTrue(app.images["Accepted"].waitForExistence(timeout: 5))
+        XCTAssertTrue(foil.isSelected)
+        XCTAssertTrue(name("Counterspell", in: app).exists)
+        app.buttons["verify-accept"].tap()
+        XCTAssertTrue(app.buttons["verify-undo"].waitForExistence(timeout: 5))
+        app.buttons["verify-undo"].tap()
+        XCTAssertTrue(foil.waitForExistence(timeout: 5))
+        XCTAssertTrue(foil.isSelected, "Undo takes back the decision, not the correction")
     }
 
     func testDeletingKeepsThePictureSizeAndCanBeUndone() {
@@ -188,6 +211,12 @@ final class VerifyModeTests: XCTestCase {
         app.buttons["verify-accept"].tap()
         app.buttons["verify-undo"].tap()
         XCTAssertTrue(printing.waitForExistence(timeout: 5))
+        XCTAssertEqual(printing.value as? String, "Printing uncertain, about 60% likely",
+                       "Undo makes it uncertain again")
+        app.buttons["verify-reject"].tap()
+        XCTAssertTrue(app.buttons["verify-rejected-pass"].waitForExistence(timeout: 5))
+        app.buttons["verify-rejected-pass"].tap()
+        XCTAssertTrue(name("Counterspell", in: app).waitForExistence(timeout: 5))
         XCTAssertEqual(printing.value as? String ?? "", "")
     }
 

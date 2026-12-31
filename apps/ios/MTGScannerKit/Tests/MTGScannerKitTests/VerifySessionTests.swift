@@ -98,6 +98,50 @@ final class VerifySessionTests: XCTestCase {
         XCTAssertEqual(cards[0].review, .rejected)
     }
 
+    func testUndoTakesBackADecisionAndSavesIt() throws {
+        let context = try makeContext()
+        let cards = try makeCards(["A", "B", "C"], in: context)
+        cards[0].isPrintingUncertain = true
+        cards[1].review = .rejected
+        let undo = CardDeleteUndoStore()
+        let session = VerifySession(list: cards, startingAt: cards[0].id)
+        session.decide(.accepted, in: context)
+        session.undoLastStep(in: context, undo: undo)
+        XCTAssertNil(cards[0].review)
+        XCTAssertTrue(cards[0].isPrintingUncertain)
+        XCTAssertFalse(context.hasChanges, "Leaving now must not bring the decision back")
+        XCTAssertFalse(session.canUndo)
+        XCTAssertEqual(VerifySession(list: cards).cards.map(\.title), ["A", "C"], "A new pass shows the card again")
+    }
+
+    func testUndoRestoresWhatTheCardWasBefore() throws {
+        let context = try makeContext()
+        let cards = try makeCards(["A", "B"], in: context)
+        cards[0].review = .rejected
+        let session = VerifySession(list: cards, startingAt: cards[0].id)
+        session.decide(.accepted, in: context)
+        session.decide(.rejected, in: context)
+        session.undoLastStep(in: context, undo: CardDeleteUndoStore())
+        XCTAssertNil(cards[1].review)
+        XCTAssertEqual(cards[0].review, .accepted, "Each undo takes back one decision")
+        session.undoLastStep(in: context, undo: CardDeleteUndoStore())
+        XCTAssertEqual(cards[0].review, .rejected)
+    }
+
+    func testAnUndoThatCannotBeSavedKeepsTheDecision() throws {
+        let context = try makeContext()
+        let cards = try makeCards(["A", "B"], in: context)
+        cards[0].isPrintingUncertain = true
+        let session = VerifySession(list: cards)
+        session.decide(.accepted, in: context)
+        session.undoLastStep(in: context, undo: CardDeleteUndoStore()) { throw SaveFailure() }
+        XCTAssertEqual(cards[0].review, .accepted)
+        XCTAssertFalse(cards[0].isPrintingUncertain)
+        XCTAssertEqual(session.current?.title, "B")
+        XCTAssertNotNil(session.errorMessage)
+        XCTAssertTrue(session.canUndo)
+    }
+
     func testStoppedPassResumesAndRejectedCardsGetTheirOwnPass() throws {
         let context = try makeContext()
         let cards = try makeCards(["A", "B", "C"], in: context)

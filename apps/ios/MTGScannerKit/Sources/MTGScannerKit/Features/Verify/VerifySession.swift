@@ -14,10 +14,18 @@ final class VerifySession: Identifiable, Hashable {
         fileprivate let cardIndex: Int
     }
 
+    /// A decision made in this pass and what the card was before it.
+    private struct Decision {
+        let card: CollectionItem
+        let review: ScanReview?
+        let isPrintingUncertain: Bool
+    }
+
     private var list: [CollectionItem]
     private(set) var cards: [CollectionItem]
     private(set) var position = 0
     private(set) var deletion: Deletion?
+    private var decisions: [Decision] = []
     var errorMessage: String?
 
     /// Keeps the order of `list`. Cards decided earlier are skipped, except the one to start at.
@@ -36,7 +44,7 @@ final class VerifySession: Identifiable, Hashable {
 
     var upcoming: [CollectionItem] { cards.dropFirst(position + 1).prefix(3).filter(\.isAvailable) }
 
-    var canUndo: Bool { deletion != nil || position > 0 }
+    var canUndo: Bool { deletion != nil || decisions.contains { $0.card.isAvailable } }
 
     func count(_ review: ScanReview?) -> Int { list.filter { $0.isAvailable && $0.review == review }.count }
 
@@ -44,17 +52,18 @@ final class VerifySession: Identifiable, Hashable {
     @discardableResult
     func decide(_ review: ScanReview, in context: ModelContext, save: (() throws -> Void)? = nil) -> Bool {
         guard let card = current else { return false }
-        let previous = (review: card.review, isUncertain: card.isPrintingUncertain)
+        let previous = Decision(card: card, review: card.review, isPrintingUncertain: card.isPrintingUncertain)
         card.review = review
         if review == .accepted { card.isPrintingUncertain = false }
         do {
             try (save ?? context.save)()
         } catch {
             card.review = previous.review
-            card.isPrintingUncertain = previous.isUncertain
+            card.isPrintingUncertain = previous.isPrintingUncertain
             errorMessage = "Your decision could not be saved. Please try again."
             return false
         }
+        decisions.append(previous)
         deletion = nil
         position += 1
         skipDeletedCards()
@@ -92,18 +101,34 @@ final class VerifySession: Identifiable, Hashable {
         }
     }
 
-    /// Brings back a card that was just deleted, or else returns to the card before.
-    func undoLastStep(in context: ModelContext, undo: CardDeleteUndoStore) {
+    /// Brings back a card that was just deleted, or else takes back the last decision and shows its card.
+    func undoLastStep(in context: ModelContext, undo: CardDeleteUndoStore, save: (() throws -> Void)? = nil) {
         if deletion == nil {
-            goBack()
+            undoDecision(save: save ?? context.save)
         } else {
             undoDelete(in: context, undo: undo)
         }
     }
 
-    private func goBack() {
-        guard let earlier = cards[..<position].lastIndex(where: \.isAvailable) else { return }
-        position = earlier
+    /// Saved at once, so leaving right after doesn't keep the decision.
+    private func undoDecision(save: () throws -> Void) {
+        guard let last = decisions.lastIndex(where: { $0.card.isAvailable }) else { return }
+        let decision = decisions[last]
+        let card = decision.card
+        guard let index = cards.firstIndex(where: { $0 === card }) else { return }
+        let decided = (review: card.review, isPrintingUncertain: card.isPrintingUncertain)
+        card.review = decision.review
+        card.isPrintingUncertain = decision.isPrintingUncertain
+        do {
+            try save()
+        } catch {
+            card.review = decided.review
+            card.isPrintingUncertain = decided.isPrintingUncertain
+            errorMessage = "The last step could not be undone. Please try again."
+            return
+        }
+        decisions.removeSubrange(last...)
+        position = index
     }
 
     /// Starts another pass through the same list.
@@ -111,6 +136,7 @@ final class VerifySession: Identifiable, Hashable {
         cards = list.filter { $0.isAvailable && $0.review == review }
         position = 0
         deletion = nil
+        decisions = []
     }
 
     private func skipDeletedCards() {

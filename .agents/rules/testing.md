@@ -39,8 +39,8 @@
 - Preserve Xcode result bundles and diagnostic screenshots on failure. Inspect the named successful workflow screenshots too. Report commands, exit status, artifact paths, and anything unverified. See `apps/ios/AGENTS.md` for destination/filter overrides and fixture lifecycle.
 
 ## Which iOS tests to run
-Run the tests that cover the change, not the full set. The full set runs once before each phone build, on both iOS versions, with `make ios-test-all`. It builds once, runs everything at the same time on up to two existing iPhone simulators for each version, and takes about 14 minutes on an M3 Mac with two, most of it for the photo tests. It never creates or erases simulators. To stop it early, press Ctrl-C or end the `make` process, and it stops its tests and simulators first. Do not run anything else heavy meanwhile: tests time out on an overloaded Mac.
-`make ios-test` (all unit tests) takes over ten minutes with the photo tests. Run it for any Swift change. For the interface tests, choose from this table and pass each one as `make ios-ui-test IOS_UI_TEST_FILTER=MTGScannerUITests/<class>`.
+Run the tests that cover the change, not the full set. The full set runs once before each phone build, on both iOS versions, with `make ios-test-all`. It builds once, runs everything at the same time on up to two existing iPhone simulators for each version, and takes about five minutes on an M5 Mac with two. It never creates or erases simulators. To stop it early, press Ctrl-C or end the `make` process, and it stops its tests and simulators first. Do not run anything else heavy meanwhile: tests time out on an overloaded Mac.
+`make ios-test` (all unit tests) takes about three minutes, so run it for any Swift change. For the interface tests, choose from this table and pass each one as `make ios-ui-test IOS_UI_TEST_FILTER=MTGScannerUITests/<class>`.
 
 | Changed code | Also run |
 |---|---|
@@ -60,6 +60,8 @@ Run the tests that cover the change, not the full set. The full set runs once be
 xcodebuild test -workspace apps/ios/MTGScanner.xcworkspace -scheme MTGScanner -only-testing:MTGScannerTests \
   -destination 'platform=iOS Simulator,name=iPhone 17,OS=26.5' ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO
 ```
+
+The simulator can't use the Mac's Neural Engine, so the card model is about nine times slower there. The make targets for unit tests therefore run it on the Mac through `scripts/with-card-model.sh`, and `MacCardModelTests` checks that both see the same cards. Put that script in front of an `xcodebuild` command for the photo tests too. Without it, for example in Xcode, the same tests run the model in the simulator.
 
 A reviewer who has the author's results for the same commit need not repeat them. Run a test again only to check a doubt.
 In interface tests, open a preview route with `showFixture` (`XCTestCase+Fixture.swift`). It switches routes inside one running app, because launching the app takes longer than most checks. A test that launches the app itself must terminate it in a teardown block.

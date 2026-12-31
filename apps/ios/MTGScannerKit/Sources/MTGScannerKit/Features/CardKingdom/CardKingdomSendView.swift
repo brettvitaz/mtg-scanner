@@ -45,7 +45,7 @@ final class CardKingdomBuilderOpener {
 /// Reviews the selected cards, then opens Card Kingdom's builder with them filled in.
 struct CardKingdomSendView: View {
     @Environment(\.openURL) private var openURL
-    @AppStorage("cardKingdomListFormat") private var chosenFormat = CardKingdomListFormat.exactPrinting
+    @AppStorage(CardKingdomListFormat.preferenceKey) private var chosenFormat = CardKingdomListFormat.exactPrinting
     @State private var opener: CardKingdomBuilderOpener
     @State private var copied = false
     @State private var cardEdges: HorizontalEdges?
@@ -141,6 +141,8 @@ struct CardKingdomSendView: View {
             }
         } header: {
             if allowsExactPrinting { Text("Match by") }
+        } footer: {
+            if !allowsExactPrinting { Text("To send the set and foil too, turn on Exact Printings in Settings.") }
         }
     }
 

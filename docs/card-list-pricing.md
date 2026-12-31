@@ -81,9 +81,10 @@ iOS can only pass a link to the browser, not a form POST. The review says which 
 happen.
 
 The list carries only names and quantities, such as `4 Ancient Den`, unless **Settings →
-Send to Card Kingdom → Exact Printings** is on. The setting is off by default, and
-`AppModel.sendsExactPrintings` is the only place it is checked. While it is on, the page
-adds **Match by**, which chooses the line format and is remembered:
+Send to Card Kingdom → Exact Printings** is on. The setting is off by default and the page
+points to it. `AppModel.sendsExactPrintings` stores it, and `CardKingdomSendView` applies
+it. While it is on, the page adds **Match by**, which chooses the line format and is
+remembered. Turning the setting on starts from exact printing again:
 
 - **Exact printing** (default), such as `4 Plains [M20] 261 *F*`. If a finish is
   unavailable, CK may use another. A card with no known set goes by name only, and the

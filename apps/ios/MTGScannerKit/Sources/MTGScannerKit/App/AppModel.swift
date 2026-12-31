@@ -21,9 +21,15 @@ public final class AppModel {
     var onDeviceCropEnabled: Bool {
         didSet { persistOnDeviceCrop() }
     }
-    /// The only switch for sending printings to Card Kingdom. When off, lists carry names and quantities.
+    /// Whether lists sent to Card Kingdom may carry printings. When off, they carry names and quantities.
     var sendsExactPrintings: Bool {
-        didSet { preferences.set(sendsExactPrintings, forKey: sendsExactPrintingsKey) }
+        didSet {
+            preferences.set(sendsExactPrintings, forKey: sendsExactPrintingsKey)
+            // An earlier "Card name" choice would keep sending names after the setting is turned on.
+            if sendsExactPrintings, !oldValue {
+                preferences.removeObject(forKey: CardKingdomListFormat.preferenceKey)
+            }
+        }
     }
 #if DEBUG
     var debugOfflineStationRecognition: Bool {

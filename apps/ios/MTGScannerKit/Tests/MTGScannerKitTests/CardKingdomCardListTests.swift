@@ -125,6 +125,7 @@ final class CardKingdomCardListTests: XCTestCase {
         XCTAssertNoThrow(try page.find(text: CardKingdomListFormat.cardName.guidance))
         XCTAssertThrowsError(try page.find(ViewType.Picker.self))
         XCTAssertThrowsError(try page.find(text: "Match by"))
+        XCTAssertNoThrow(try page.find(textWhere: { text, _ in text.contains("Exact Printings in Settings") }))
     }
 
     func testExactPrintingSettingIsOffUntilTurnedOnAndIsRemembered() throws {
@@ -135,6 +136,23 @@ final class CardKingdomCardListTests: XCTestCase {
         XCTAssertFalse(model.sendsExactPrintings)
         model.sendsExactPrintings = true
         XCTAssertTrue(AppModel(preferences: preferences).sendsExactPrintings)
+    }
+
+    func testTurningOnExactPrintingClearsAnEarlierCardNameChoice() throws {
+        let name = "exact-printing-\(UUID())"
+        let preferences = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { preferences.removePersistentDomain(forName: name) }
+        let key = CardKingdomListFormat.preferenceKey
+        preferences.set(CardKingdomListFormat.cardName.rawValue, forKey: key)
+        let model = AppModel(preferences: preferences)
+        model.sendsExactPrintings = true
+        XCTAssertNil(preferences.string(forKey: key))
+
+        // A choice made while the setting is on lasts, including after a relaunch.
+        preferences.set(CardKingdomListFormat.cardName.rawValue, forKey: key)
+        model.sendsExactPrintings = true
+        XCTAssertTrue(AppModel(preferences: preferences).sendsExactPrintings)
+        XCTAssertEqual(preferences.string(forKey: key), CardKingdomListFormat.cardName.rawValue)
     }
 
     func testOpenButtonShowsLongListInApp() throws {

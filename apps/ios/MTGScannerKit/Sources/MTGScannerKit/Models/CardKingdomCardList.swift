@@ -7,6 +7,9 @@ enum CardKingdomListFormat: String, CaseIterable, Identifiable {
     /// "4 Ancient Den". Carries no printing or finish.
     case cardName
 
+    /// Where the send page remembers the last choice.
+    static let preferenceKey = "cardKingdomListFormat"
+
     var id: String { rawValue }
 
     var title: String {

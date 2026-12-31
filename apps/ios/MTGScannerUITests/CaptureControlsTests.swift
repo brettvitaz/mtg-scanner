@@ -92,8 +92,9 @@ final class CaptureControlsTests: XCTestCase {
             XCTAssertEqual(active.frame.midX, shutter.frame.midX, accuracy: 1)
             for family in 1...3 {
                 let button = app.buttons["capture-zoom-\(family)"]
-                XCTAssertGreaterThanOrEqual(button.frame.width, 44)
-                XCTAssertGreaterThanOrEqual(button.frame.height, 44)
+                // Frames can come back a rounding error short, such as 43.99999.
+                XCTAssertGreaterThanOrEqual(button.frame.width, 43.99)
+                XCTAssertGreaterThanOrEqual(button.frame.height, 43.99)
             }
             app.tabBars.buttons["Station"].tap()
             assertZoom(anchor, value)

@@ -63,6 +63,7 @@ public struct VerifyFixtureView: View {
             rarity: "common", scryfallId: "02da8709-4228-4fed-9d2d-781e686661df"
         )
         counterspell.isPrintingUncertain = true
+        counterspell.printingConfidence = 0.6
         let ring = CollectionItem(
             title: "Sol Ring", edition: "Commander Masters", setCode: "CMM", collectorNumber: "410", foil: true,
             rarity: "uncommon", scryfallId: "46ca0b66-a000-4483-b916-f5b89e710244", quantity: 2

@@ -64,7 +64,8 @@ struct VerifyView: View {
                 }
             VerifyBar(card: card, onlyFinishIsFoil: onlyFinishIsFoil,
                       onDecide: { finish($0 == .accepted ? .accept : .reject) },
-                      onToggleFoil: { toggleFoil(card) }, onChoosePrinting: { showPrintings = true })
+                      onToggleFoil: { toggleFoil(card) },
+                      onChangeCard: { showCardSearch = true }, onChoosePrinting: { showPrintings = true })
         }
         .id(card.id)
         .navigationDestination(isPresented: $showPrintings) {
@@ -121,7 +122,7 @@ struct VerifyView: View {
     /// A toolbar along the side, as on a folded iPhone Duo, has room for these.
     @ViewBuilder
     private var otherActions: some View {
-        Button("Change Card", systemImage: "magnifyingglass") { showCardSearch = true }
+        Button("Change Card", systemImage: "pencil") { showCardSearch = true }
             .accessibilityIdentifier("verify-change-card")
         Button("Delete Card", systemImage: "trash", role: .destructive) { finish(.delete) }
             .accessibilityIdentifier("verify-delete")

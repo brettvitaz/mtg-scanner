@@ -12,6 +12,15 @@ final class PrintingConfidenceTests: XCTestCase {
         XCTAssertEqual(item(confidence: 0.05, name: true).uncertainty, "Card uncertain, under 10% likely")
     }
 
+    func testTheVerifyPageShowsOnlyTheNumber() {
+        XCTAssertEqual(item(confidence: 0.6).shortConfidence, "~60%")
+        XCTAssertEqual(item(confidence: 0.05).shortConfidence, "<10%")
+        XCTAssertNil(item(confidence: nil).shortConfidence)
+        let sure = item(confidence: 0.6)
+        sure.isPrintingUncertain = false
+        XCTAssertNil(sure.shortConfidence)
+    }
+
     func testCardsWithoutAMeasuredConfidenceShowWordsOnly() {
         XCTAssertEqual(item(confidence: nil).uncertainty, "Printing uncertain")
         let sure = item(confidence: 0.6)

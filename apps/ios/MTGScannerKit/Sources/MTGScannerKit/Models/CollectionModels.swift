@@ -109,6 +109,13 @@ public final class CollectionItem {
         return percent < 10 ? "\(problem), under 10% likely" : "\(problem), about \(percent)% likely"
     }
 
+    /// The number in `uncertainty` for tight spaces. It is a rough estimate, hence the "~".
+    var shortConfidence: String? {
+        guard isPrintingUncertain, let printingConfidence else { return nil }
+        let percent = Int((printingConfidence * 100).rounded())
+        return percent < 10 ? "<10%" : "~\(percent)%"
+    }
+
     /// The match confidence shown on the card's detail page.
     var matchConfidence: Double {
         isPrintingUncertain ? RecognizedCard.uncertainConfidence : 1.0

@@ -9,8 +9,10 @@ import SwiftData
 enum FixtureStores {
     private static var kept: [ModelContainer] = []
 
-    static func keep(_ container: ModelContainer) {
+    @discardableResult
+    static func keep(_ container: ModelContainer) -> ModelContainer {
         kept.append(container)
+        return container
     }
 }
 #endif

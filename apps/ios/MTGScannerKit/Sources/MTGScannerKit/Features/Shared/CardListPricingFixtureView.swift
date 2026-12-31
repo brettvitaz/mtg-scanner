@@ -50,8 +50,7 @@ public struct CardListPricingFixtureView: View {
             }
             appModel.modelContext = container.mainContext
             libraryViewModel.modelContext = container.mainContext
-            self.container = container
-            FixtureStores.keep(container)
+            self.container = FixtureStores.keep(container)
             setupError = nil
         } catch {
             container = nil

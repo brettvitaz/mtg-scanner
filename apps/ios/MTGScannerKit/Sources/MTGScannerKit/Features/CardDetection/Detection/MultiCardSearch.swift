@@ -79,16 +79,21 @@ enum MultiCardSearch {
 
     /// Cards in one photo are about the same size. With three or more, much larger or smaller boxes go. A larger
     /// one stays when `isSurelyCard` holds, as it may lie closer to the camera.
-    static func droppingOddSizes(_ rects: [CGRect], unless isSurelyCard: (CGRect) -> Bool) -> [CGRect] {
+    static func droppingOddSizes(_ rects: [CGRect], unlessLarger isSurelyCard: (CGRect) -> Bool) -> [CGRect] {
         guard rects.count >= 3 else { return rects }
         let areas = rects.map(area)
         return rects.filter {
-            isTypicalArea(area($0), among: areas) || (area($0) > median(areas) && isSurelyCard($0))
+            isTypicalArea(area($0), among: areas) || (isLarger(area($0), than: areas) && isSurelyCard($0))
         }
     }
 
     static func isTypicalArea(_ cardArea: CGFloat, among areas: [CGFloat]) -> Bool {
         areas.isEmpty || typicalAreaRatio.contains(cardArea / median(areas))
+    }
+
+    /// True for a card much closer to the camera than the others.
+    static func isLarger(_ cardArea: CGFloat, than areas: [CGFloat]) -> Bool {
+        !areas.isEmpty && cardArea / median(areas) > typicalAreaRatio.upperBound
     }
 
     /// Cards on one binder page differ less than cards in one photo.
@@ -104,6 +109,14 @@ enum MultiCardSearch {
     /// Each half of a split card has a card's shape at half the size.
     static func isHalfArea(_ cardArea: CGFloat, among areas: [CGFloat]) -> Bool {
         !areas.isEmpty && halfAreaRatio.contains(cardArea / median(areas))
+    }
+
+    /// Half a split card that leans has a box up to about 0.8 times as large as an upright card's.
+    private static let wholeCardArea: CGFloat = 0.85
+
+    /// True for a card as large as the others, which can't be half of a split card.
+    static func isAsLarge(_ cardArea: CGFloat, as areas: [CGFloat]) -> Bool {
+        !areas.isEmpty && cardArea / median(areas) > wholeCardArea
     }
 
     /// Room for the other half on either side of `half`.

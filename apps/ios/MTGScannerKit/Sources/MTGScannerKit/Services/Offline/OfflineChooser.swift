@@ -62,6 +62,8 @@
     private static let listedSimilarity: Float = 0.75
     private static let clearMargin = 1.5
     private static let clearTitle = 0.85
+    /// Rules text this close names a card without a title. It never names one in Station; see `OfflineRecognition`.
+    private static let clearRules = 0.8
     private static let rulesWeight = 3.0
 
     let validSets: Set<String>
@@ -117,18 +119,20 @@
       return OfflineChoice(
         row: first.row, confident: confident, nameScore: nameScore, printingMargin: margin,
         listMark: list.mark, foil: star.isFoil ? true : (confident ? first.row.foil : nil) ?? footer.foil,
-        verdict: verdict(text, confident: confident, nameScore: nameScore, similarity: bestScore)
+        verdict: verdict(
+          text, confident: confident, similarity: bestScore,
+          isNamed: nameScore > 0 || (rulesScores[name] ?? 0) >= Self.clearRules)
       )
     }
 
     private func verdict(
-      _ text: OfflineText, confident: Bool, nameScore: Double, similarity: Float
+      _ text: OfflineText, confident: Bool, similarity: Float, isNamed: Bool
     ) -> OfflineVerdict {
       if OfflineLanding.isCovered(text.full, titles: titles, confident: confident, similarity: similarity) {
         return .covered
       }
       guard !confident, similarity < Self.listedSimilarity else { return .match }
-      return nameScore > 0 ? .unlisted : .nothing
+      return isNamed ? .unlisted : .nothing
     }
 
     // MARK: - Name

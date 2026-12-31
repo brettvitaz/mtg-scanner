@@ -37,14 +37,19 @@
 
     var isRepeat: Bool { repeatMatch?.isSame ?? false }
 
+    /// Station needs a readable title here: a card held in a hand can show its rules text too.
+    private var showsNoCard: Bool {
+      choice.verdict == .nothing || (choice.verdict == .unlisted && choice.nameScore == 0)
+    }
+
     func isKept(automatic: Bool) -> Bool {
-      !automatic || (!isRepeat && (choice.verdict == .match || choice.verdict == .unlisted))
+      !automatic || (!isRepeat && !showsNoCard && choice.verdict != .covered)
     }
 
     func card(automatic: Bool) throws -> RecognizedCard {
       if automatic {
         if choice.verdict == .covered { throw OfflineError.coveredCard }
-        if choice.verdict == .nothing { throw OfflineError.noCard }
+        if showsNoCard { throw OfflineError.noCard }
         if isRepeat { throw OfflineError.repeatedScan }
       }
       switch choice.verdict {

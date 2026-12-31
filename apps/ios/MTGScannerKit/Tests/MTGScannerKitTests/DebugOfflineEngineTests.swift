@@ -52,12 +52,23 @@
       XCTAssertEqual(card.notes, "Not in the card data. Check the card.")
     }
 
-    private func result(_ verdict: OfflineVerdict, _ match: OfflineSameScan.Match? = nil) -> OfflineRecognition {
+    func testStationDropsACardNamedOnlyByItsRulesText() throws {
+      let held = result(.unlisted, nameScore: 0)
+      XCTAssertFalse(held.isKept(automatic: true), "A card held in a hand shows its rules text too")
+      XCTAssertThrowsError(try held.card(automatic: true))
+      XCTAssertTrue(held.isKept(automatic: false))
+      XCTAssertEqual(try held.card(automatic: false).title, held.choice.row.name)
+      XCTAssertTrue(result(.unlisted).isKept(automatic: true), "A readable title still counts")
+    }
+
+    private func result(
+      _ verdict: OfflineVerdict, _ match: OfflineSameScan.Match? = nil, nameScore: Double = 1
+    ) -> OfflineRecognition {
       let row = OfflineCatalogRow(
         id: "example", name: "Storm Crow", set: "abc", collectorNumber: "7", artist: "", year: 2020,
         promo: false, odd: false, foil: nil)
       let choice = OfflineChoice(
-        row: row, confident: false, nameScore: 1, printingMargin: 0, listMark: nil, foil: nil, verdict: verdict)
+        row: row, confident: false, nameScore: nameScore, printingMargin: 0, listMark: nil, foil: nil, verdict: verdict)
       return OfflineRecognition(choice: choice, text: OfflineText(), seconds: [:], repeatMatch: match, details: nil)
     }
 

@@ -33,6 +33,12 @@
       XCTAssertEqual(together.value, alone.value, accuracy: 0.001)
     }
 
+    func testLineBreaksInRulesTextSeparateWords() throws {
+      let index = OfflineRulesIndex(
+        texts: ["wind drake": "flying\nwhen it dies draw", "shock": "deals damage"], normalizer: normalizer)
+      XCTAssertGreaterThan(try XCTUnwrap(index.matches(["flying when it dies draw"])["wind drake"]), 0.9)
+    }
+
     func testCommonOrUnknownWordsNameNoCard() {
       XCTAssertNil(best(["target"]))
       XCTAssertNil(best(["qwertz uiopas"]))
@@ -66,11 +72,23 @@
       XCTAssertEqual(try choose(title: nil, rules: [:]).row.name, "wear")
     }
 
-    private func choose(title: String?, rules: [String: Double]) throws -> OfflineChoice {
-      try choose(title: title) { rules }
+    func testAClearRulesTextKeepsACardThatLooksLikeNoPrinting() throws {
+      XCTAssertEqual(try choose(title: nil, rules: ["shock": 0.95], score: 0.74).verdict, .unlisted)
+      XCTAssertEqual(try choose(title: nil, rules: ["shock": 0.95], score: 0.76).verdict, .match)
     }
 
-    private func choose(title: String?, rules: () throws -> [String: Double]) throws -> OfflineChoice {
+    func testAWeakRulesTextDoesNotKeepAPictureThatLooksLikeNoPrinting() throws {
+      XCTAssertEqual(try choose(title: nil, rules: ["shock": 0.55], score: 0.74).verdict, .nothing)
+      XCTAssertEqual(try choose(title: nil, rules: [:], score: 0.74).verdict, .nothing)
+    }
+
+    private func choose(title: String?, rules: [String: Double], score: Float = 0.85) throws -> OfflineChoice {
+      try choose(title: title, score: score) { rules }
+    }
+
+    private func choose(
+      title: String?, score: Float = 0.85, rules: () throws -> [String: Double]
+    ) throws -> OfflineChoice {
       let rows = ["wear", "shock"].map {
         OfflineCatalogRow(
           id: $0, name: $0, set: "abc", collectorNumber: "7", artist: "", year: 2020, promo: false, odd: false,
@@ -80,7 +98,7 @@
         [OfflineTextLine(text: $0, confidence: 1, x: 0.1, y: 0.9, width: 0.4, height: 0.04)]
       } ?? []
       return try OfflineChooser(catalog: rows, normalizer: normalizer).choose(
-        search: OfflineSearchResult(top: [rows[0]], scores: ["wear": 0.85, "shock": 0.8]),
+        search: OfflineSearchResult(top: [rows[0]], scores: ["wear": score, "shock": score - 0.05]),
         text: OfflineText(full: lines), rules: rules, listMark: { nil })
     }
   }

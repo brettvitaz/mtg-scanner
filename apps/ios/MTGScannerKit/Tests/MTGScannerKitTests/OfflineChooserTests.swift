@@ -257,11 +257,11 @@
   }
 
   enum OfflineTestSupport {
-    /// Lowercase letters, digits and spaces pass through; everything else is removed.
+    /// Lowercase letters, digits and spaces pass through and a line break becomes a space; everything else is removed.
     static func normalizer() throws -> OfflineNormalizer {
       let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).json")
       defer { try? FileManager.default.removeItem(at: url) }
-      let table = #"{"mapping":{"32":" "},"casefold":{"77":"m"},"identity_ranges":[[48,57],[97,122]]}"#
+      let table = #"{"mapping":{"10":" ","32":" "},"casefold":{"77":"m"},"identity_ranges":[[48,57],[97,122]]}"#
       try Data(table.utf8).write(to: url)
       return try OfflineNormalizer(url: url)
     }

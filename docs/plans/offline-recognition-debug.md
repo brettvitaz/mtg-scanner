@@ -131,6 +131,13 @@ with the reference image of its pick (pick visible, so not blind).
   text, and only one of those was named. The index takes about 0.9 seconds to build on a Mac, once per
   launch, when it is first needed. Contrast changes, enlarging and reading single color channels were
   tried and added little.
+- **Cards named only by their rules text:** a picture that matches no printing well (under 0.75) is dropped by
+  Station, and saved without a name from Table and imported photos, when no title can be read. In those photos a
+  rules text score of 0.8 now gives it its name, with a note to check it. Station still needs a title: one saved picture of a hand holding a
+  card scored 0.87. All 40 binder foils matched a printing at 0.81 or better, so none of the 31 names was
+  lost before. The two saved empty-station pictures score 0. Of 60 random cuts from the binder photos, one
+  more would be kept, a cut that shows part of a card. Line breaks in rules text separate words because
+  `unicode.json` maps them to spaces; the staging script checks that file's checksum.
 - **Old promo foils:** foils from 1999 to 2003 carry a shooting star at the lower left of the text box, and
   often only that tells a promo from an ordinary card. `OfflineFoilStar` compares the corner with a small
   picture averaged from 13 station scans. With the tested card left out, it found all 13 stars, and it

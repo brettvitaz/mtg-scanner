@@ -42,6 +42,12 @@
     }
 
     func card(automatic: Bool) throws -> RecognizedCard {
+      var card = try matchedCard(automatic: automatic)
+      card.isNameUncertain = !choice.isNameSure || card.scryfallId == nil
+      return card
+    }
+
+    private func matchedCard(automatic: Bool) throws -> RecognizedCard {
       if automatic {
         if choice.verdict == .covered { throw OfflineError.coveredCard }
         if choice.verdict == .nothing { throw OfflineError.noCard }

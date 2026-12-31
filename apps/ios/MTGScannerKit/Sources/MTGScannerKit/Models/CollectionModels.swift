@@ -32,6 +32,8 @@ public final class CollectionItem {
     /// True when local recognition could not settle the printing or the server reported a low confidence.
     /// Editing the card clears it.
     public var isPrintingUncertain: Bool = false
+    /// Counts only while `isPrintingUncertain` is set: the card itself may be wrong, not just its printing.
+    public var isNameUncertain: Bool = false
     /// Raw value of `review`. Only cards in Results have one.
     public var reviewStatus: String?
 
@@ -96,6 +98,12 @@ public final class CollectionItem {
         self.deck = deck
     }
 
+    /// What to check, or nil for a sure match.
+    var uncertainty: String? {
+        guard isPrintingUncertain else { return nil }
+        return isNameUncertain ? "Card uncertain" : "Printing uncertain"
+    }
+
     /// The match confidence shown on the card's detail page.
     var matchConfidence: Double {
         isPrintingUncertain ? RecognizedCard.uncertainConfidence : 1.0
@@ -103,7 +111,7 @@ public final class CollectionItem {
 
     /// Convert to a RecognizedCard for use with CardDetailView.
     func toRecognizedCard() -> RecognizedCard {
-        RecognizedCard(
+        var card = RecognizedCard(
             id: id,
             title: title,
             edition: edition,
@@ -125,6 +133,9 @@ public final class CollectionItem {
             cardKingdomUrl: cardKingdomUrl,
             colorIdentity: colorIdentity
         )
+        card.isNameUncertain = isNameUncertain
+        card.uncertainty = uncertainty
+        return card
     }
 
     /// Returns true if this item represents the same card as another.
@@ -207,6 +218,7 @@ public final class CollectionItem {
             quantity: quantity
         )
         copy.isPrintingUncertain = isPrintingUncertain
+        copy.isNameUncertain = isNameUncertain
         return copy
     }
 }
@@ -275,6 +287,7 @@ extension CollectionItem {
             cardKingdomUrl: printing?.cardKingdomUrl ?? card.cardKingdomUrl,
             colorIdentity: printing?.colorIdentity ?? card.colorIdentity
         )
+        isNameUncertain = card.isNameUncertain
     }
 
     /// Create a CollectionItem from a specific card printing selected manually by the user.

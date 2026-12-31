@@ -69,6 +69,7 @@ struct CardItemSnapshot: Equatable, Identifiable {
         item.resultScanJPEG = resultScanJPEG
         item.originalRecognition = originalRecognition
         item.isPrintingUncertain = isPrintingUncertain
+        item.isNameUncertain = card.isNameUncertain
         item.review = review
     }
 

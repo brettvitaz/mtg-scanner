@@ -165,7 +165,7 @@ struct FilterSheet: View {
         } header: {
             Text("Match Confidence")
         } footer: {
-            Text("Shows cards whose detail page has a confidence below 85%. Editing and saving a card confirms it.")
+            Text("Shows cards marked as uncertain. Accepting a card or saving an edit confirms it.")
         }
     }
 

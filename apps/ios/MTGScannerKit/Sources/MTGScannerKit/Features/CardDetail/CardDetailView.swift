@@ -94,11 +94,8 @@ struct CardDetailView: View {
 
     private var identitySection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text(viewModel.displayTitle).font(.title2.bold())
-                Spacer()
-                ConfidenceTag(value: viewModel.card.confidence)
-            }
+            Text(viewModel.displayTitle).font(.title2.bold())
+            if let uncertainty = viewModel.card.uncertainty { UncertaintyTag(title: uncertainty) }
             if let manaCost = viewModel.displayManaCost {
                 Text(manaCost).font(.subheadline.monospaced()).foregroundStyle(.secondary)
                     .accessibilityLabel("Mana cost \(manaCost)")

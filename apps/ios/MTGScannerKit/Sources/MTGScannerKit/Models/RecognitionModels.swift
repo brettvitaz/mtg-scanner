@@ -27,7 +27,7 @@ struct RecognizedCard: Codable, Identifiable, Sendable {
     /// about this often on 600 saved scans.
     static let uncertainConfidence = 0.7
 
-    /// The cutoff shared by the confidence tag's green color and the low-confidence filter.
+    /// The cutoff shared by the saved uncertain mark and the low-confidence filter.
     static func isLowConfidence(_ confidence: Double) -> Bool { confidence < 0.85 }
 
     let id: UUID
@@ -53,6 +53,10 @@ struct RecognizedCard: Codable, Identifiable, Sendable {
     let cardKingdomFoilUrl: String?
     let colorIdentity: String?
     let cropImageData: String?
+    /// If the match is uncertain, the card itself may be wrong, not just its printing.
+    var isNameUncertain = false
+    /// What to check on a saved card, or nil for a sure match.
+    var uncertainty: String?
 
     init(
         id: UUID = UUID(),
@@ -106,6 +110,8 @@ struct RecognizedCard: Codable, Identifiable, Sendable {
 
     init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
+        // The server gives a confidence, but not what it is unsure of.
+        self.isNameUncertain = true
         self.id = try container.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
         self.title = try container.decodeIfPresent(String.self, forKey: .title)
         self.edition = try container.decodeIfPresent(String.self, forKey: .edition)

@@ -11,6 +11,8 @@
     /// Nil when neither the printing nor the card's own marks settle the finish.
     let foil: Bool?
     let verdict: OfflineVerdict
+    /// False when neither the name nor the set and number could be read.
+    var isNameSure = true
   }
 
   enum OfflineVerdict: String, Codable, Sendable {
@@ -97,7 +99,8 @@
       return OfflineChoice(
         row: first.row, confident: confident, nameScore: nameScore, printingMargin: margin,
         listMark: list.mark, foil: (confident ? first.row.foil : nil) ?? footer.foil,
-        verdict: verdict(text, confident: confident, nameScore: nameScore, similarity: bestScore)
+        verdict: verdict(text, confident: confident, nameScore: nameScore, similarity: bestScore),
+        isNameSure: identified
       )
     }
 

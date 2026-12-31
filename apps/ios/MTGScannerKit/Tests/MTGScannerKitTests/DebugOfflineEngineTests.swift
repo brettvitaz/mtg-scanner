@@ -50,14 +50,23 @@
       XCTAssertNil(card.setCode)
       XCTAssertNil(card.collectorNumber)
       XCTAssertEqual(card.notes, "Not in the card data. Check the card.")
+      XCTAssertTrue(CollectionItem(from: card).isNameUncertain)
     }
 
-    private func result(_ verdict: OfflineVerdict, _ match: OfflineSameScan.Match? = nil) -> OfflineRecognition {
+    func testAnUnreadableNameIsToldApartFromAnUnsurePrinting() throws {
+      XCTAssertFalse(try result(.match).card(automatic: true).isNameUncertain)
+      XCTAssertTrue(try result(.match, isNameSure: false).card(automatic: true).isNameUncertain)
+    }
+
+    private func result(
+      _ verdict: OfflineVerdict, _ match: OfflineSameScan.Match? = nil, isNameSure: Bool = true
+    ) -> OfflineRecognition {
       let row = OfflineCatalogRow(
         id: "example", name: "Storm Crow", set: "abc", collectorNumber: "7", artist: "", year: 2020,
         promo: false, odd: false, foil: nil)
       let choice = OfflineChoice(
-        row: row, confident: false, nameScore: 1, printingMargin: 0, listMark: nil, foil: nil, verdict: verdict)
+        row: row, confident: false, nameScore: 1, printingMargin: 0, listMark: nil, foil: nil, verdict: verdict,
+        isNameSure: isNameSure)
       return OfflineRecognition(choice: choice, text: OfflineText(), seconds: [:], repeatMatch: match, details: nil)
     }
 

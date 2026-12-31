@@ -47,7 +47,10 @@ struct VerifyBar: View {
             if let review = card.review {
                 Image(systemName: review.symbol).foregroundStyle(review.color).accessibilityLabel(review.title)
             }
+            if isUnsure && card.isNameUncertain { warning }
             Text(card.title).font(.headline)
+                .foregroundStyle(isUnsure && card.isNameUncertain ? Color.orange : Color.dsTextPrimary)
+                .accessibilityValue(isUnsure && card.isNameUncertain ? "Card uncertain" : "")
             if card.quantity > 1 { Text("×\(card.quantity)").font(.subheadline.monospacedDigit()) }
             foilButton
         }
@@ -78,20 +81,20 @@ struct VerifyBar: View {
     private var printing: some View {
         Button(action: onChoosePrinting) {
             HStack(spacing: Spacing.xs) {
-                if isUnsure { Image(systemName: "exclamationmark.triangle.fill").font(.caption) }
+                if isPrintingUnsure { warning }
                 Text(card.edition)
                 if let number = card.collectorNumber { Text("· #\(number)").layoutPriority(1) }
                 Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Color.dsAccent)
             }
-            .font(.subheadline.weight(isUnsure ? .semibold : .regular))
-            .foregroundStyle(isUnsure ? Color.orange : Color.dsTextSecondary)
+            .font(.subheadline.weight(isPrintingUnsure ? .semibold : .regular))
+            .foregroundStyle(isPrintingUnsure ? Color.orange : Color.dsTextSecondary)
             .frame(maxHeight: .infinity)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Printing, \(card.edition), number \(card.collectorNumber ?? "unknown")")
-        .accessibilityValue(isUnsure ? "Unsure" : "")
+        .accessibilityValue(isPrintingUnsure ? "Printing uncertain" : "")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { onChoosePrinting() }
         .accessibilityIdentifier("verify-printing")
@@ -99,6 +102,12 @@ struct VerifyBar: View {
 
     /// A decision settles the printing.
     private var isUnsure: Bool { card.isPrintingUncertain && card.review == nil }
+    private var isPrintingUnsure: Bool { isUnsure && !card.isNameUncertain }
+
+    private var warning: some View {
+        Image(systemName: "exclamationmark.triangle.fill").font(.caption).foregroundStyle(.orange)
+            .accessibilityHidden(true)
+    }
 
     private var prices: some View {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.md) {

@@ -16,7 +16,7 @@ installing the debug build on their iPhone for this test on December 29, 2026.
 4. When the chosen printing has a List twin, `OfflineListMark` looks for the planeswalker
    mark in the lower left corner. If the crop cuts that corner off, the result is unsure.
 5. A result is certain only when the evidence clearly separates one printing. Otherwise the
-   card is saved with `isPrintingUncertain`, which shows as 70% until someone edits the card.
+   card is saved with `isPrintingUncertain`, which shows as uncertain until someone accepts or edits it.
 
 Comparing set symbols with aligned reference images was tried and left out. It decided
 1 of 600 cards and would have needed reference images on the phone.

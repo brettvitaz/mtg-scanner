@@ -247,7 +247,8 @@
 
     // MARK: - Old foils
 
-    /// The star only decides between printings that look alike, and never against a printed code.
+    /// The star only decides between printings that look alike, and never when both the set code and the number of
+    /// the best one were read.
     private func applyFoilStar(
       _ ranked: [Ranked], footer: OfflineFooter, image: (OfflineCatalogRow) -> Double, foilStar: () throws -> Double?,
       isTight: () -> Bool
@@ -260,12 +261,12 @@
       let score = try foilStar()
       let isSeen = (score ?? 0) >= OfflineFoilStar.seen
       if matchesCode(best, footer) {
-        return StarDecision(ranked: ranked, score: score, isFoil: isSeen && best.foilStar == true)
+        return StarDecision(ranked: ranked, score: score, isFoil: isSeen && Self.canHaveStar(best))
       }
       // In a tilted or loose crop the star may lie outside the searched corner.
       let isAbsent = score.map { $0 < OfflineFoilStar.absent && isTight() } ?? false
       let excluded = Set(lookalikes.filter {
-        isSeen ? $0.foilStar != true : $0.foilStar == true && $0.foil == true
+        isSeen ? !Self.canHaveStar($0) : $0.foilStar == true && $0.foil == true
       }.map(\.id))
       let remaining = ranked.filter { !excluded.contains($0.row.id) }
       guard isSeen || isAbsent || excluded.isEmpty,
@@ -278,6 +279,10 @@
       // The foil copies of an ordinary set carry the same star as a promo.
       let mayBePromo = isSeen && first.foil == nil && lookalikes.contains { $0.foilStar == true && $0.foil == true }
       return StarDecision(ranked: remaining, score: score, isFoil: isSeen, settled: !mayBePromo)
+    }
+
+    private static func canHaveStar(_ row: OfflineCatalogRow) -> Bool {
+      row.foilStar == true || row.mayHaveFoilStar == true
     }
 
     // MARK: - List reprints

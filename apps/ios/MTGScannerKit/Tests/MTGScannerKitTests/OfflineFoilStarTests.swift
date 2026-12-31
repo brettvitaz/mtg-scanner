@@ -79,6 +79,24 @@
       }
     }
 
+    /// With a little more or less at the bottom the star leaves the searched corner, while the title hardly moves.
+    func testAMissingStarMeansNothingWhenTheCropIsTooLongOrTooShort() throws {
+      for extra in [0.06, 0.08, -0.04, -0.06] {
+        let place = { (y: Double) in CGPoint(x: 0.12, y: (y + extra) / (1 + extra)) }
+        let choice = try choose([ordinary, promo], star: 0.15, title: place(0.916), type: place(0.42))
+        XCTAssertFalse(choice.confident, "\(extra)")
+      }
+    }
+
+    func testARulesLineIsNotTakenForTheTypeLine() throws {
+      for line in ["Creatures you control get +1/+1", "Creature gains flying.", "Land, destroy target"] {
+        XCTAssertFalse(try choose([ordinary, promo], star: 0.15, typeText: line).confident, line)
+      }
+      for line in ["Creature - Goblin", "Enchant Creature", "Enchantment", "Land", "Legendary Land"] {
+        XCTAssertTrue(try choose([ordinary, promo], star: 0.15, typeText: line).confident, line)
+      }
+    }
+
     func testAnUnclearStarLeavesLookalikesUncertain() throws {
       for star in [0.47, nil] {
         let choice = try choose([ordinary, promo], star: star)
@@ -112,6 +130,34 @@
       let choice = try choose([promo, ordinary], scores: [0.95, 0.75], star: 0.2, footer: "Wizards")
       XCTAssertEqual(choice.row.id, "promo")
       XCTAssertFalse(choice.confident)
+    }
+
+    /// Such as Dominaria Remastered 360, which shares its name and picture with Odyssey 290.
+    func testAStarDoesNotRuleOutANewerOldFrameFoil() throws {
+      let odyssey = row("odyssey", set: "ody", number: "290", year: 2001, foil: nil, foilStar: true)
+      let newer = row("newer", set: "dmr", number: "360", year: 2023, foil: nil, mayHaveFoilStar: true)
+      let read = try choose([odyssey, newer], star: 0.9, footer: "© 2023 Wizards of the Coast 360/261")
+      XCTAssertEqual(read.row.id, "newer")
+      XCTAssertTrue(read.confident)
+      XCTAssertEqual(read.foil, true)
+
+      let original = try choose([odyssey, newer], star: 0.9, footer: "© 1993-2001 Wizards of the Coast 290/350")
+      XCTAssertEqual(original.row.id, "odyssey")
+      XCTAssertTrue(original.confident)
+
+      XCTAssertFalse(try choose([odyssey, newer], star: 0.9, footer: "Wizards").confident)
+    }
+
+    func testAMissingStarDoesNotRuleOutAFoilThatMayHaveOne() throws {
+      let newer = row("newer", set: "sld", number: "9", year: 2024, foil: true, mayHaveFoilStar: true)
+      let choice = try choose([newer, promo], star: 0.2, footer: "© 2024 Wizards of the Coast 9")
+      XCTAssertEqual(choice.row.id, "newer")
+    }
+
+    func testAStarBesideAPrintedCodeMarksANewerOldFrameFoil() throws {
+      let newer = row("newer", set: "dmr", number: "360", year: 2023, foil: nil, mayHaveFoilStar: true)
+      let odyssey = row("odyssey", set: "ody", number: "290", year: 2001, foil: nil, foilStar: true)
+      XCTAssertEqual(try choose([newer, odyssey], star: 0.9, footer: "360/261 DMR").foil, true)
     }
 
     func testAStarOnACardNeverSoldAsFoilLeavesItUncertain() throws {
@@ -158,6 +204,8 @@
       }
       XCTAssertEqual(try row(#","foil_star":true"#).foilStar, true)
       XCTAssertNil(try row("").foilStar)
+      XCTAssertEqual(try row(#","may_have_foil_star":true"#).mayHaveFoilStar, true)
+      XCTAssertNil(try row("").mayHaveFoilStar)
     }
 
     // MARK: - Helpers
@@ -169,12 +217,13 @@
 
     /// `title` and `type` are the left ends of those lines, as Vision measures them from the lower left.
     private func text(
-      _ footer: String, title: CGPoint = CGPoint(x: 0.12, y: 0.916), type: CGPoint? = CGPoint(x: 0.12, y: 0.42)
+      _ footer: String, title: CGPoint = CGPoint(x: 0.12, y: 0.916), type: CGPoint? = CGPoint(x: 0.12, y: 0.42),
+      typeText: String = "Instant"
     ) -> OfflineText {
       let line = { (text: String, left: CGPoint) in
         OfflineTextLine(text: text, confidence: 1, x: left.x, y: left.y - 0.02, width: 0.4, height: 0.04)
       }
-      return OfflineText(full: [line("terror", title)] + [type.map { line("Instant", $0) }].compactMap { $0 } + [
+      return OfflineText(full: [line("terror", title)] + [type.map { line(typeText, $0) }].compactMap { $0 } + [
         OfflineTextLine(text: footer, confidence: 1, x: 0.3, y: 0.05, width: 0.4, height: 0.02)
       ])
     }
@@ -183,19 +232,20 @@
     private func choose(
       _ rows: [OfflineCatalogRow], scores: [Float] = [0.9, 0.89], star: Double?,
       footer: String = "© 1993-1999 Wizards 160/350", title: CGPoint = CGPoint(x: 0.12, y: 0.916),
-      type: CGPoint? = CGPoint(x: 0.12, y: 0.42)
+      type: CGPoint? = CGPoint(x: 0.12, y: 0.42), typeText: String = "Instant"
     ) throws -> OfflineChoice {
       try OfflineChooser(catalog: rows, normalizer: OfflineTestSupport.normalizer()).choose(
         search: OfflineSearchResult(top: rows, scores: Dictionary(uniqueKeysWithValues: zip(rows.map(\.id), scores))),
-        text: text(footer, title: title, type: type), listMark: { nil }, foilStar: { star })
+        text: text(footer, title: title, type: type, typeText: typeText), listMark: { nil }, foilStar: { star })
     }
 
     private func row(
-      _ id: String, set: String, number: String, year: Int, foil: Bool?, foilStar: Bool? = nil
+      _ id: String, set: String, number: String, year: Int, foil: Bool?, foilStar: Bool? = nil,
+      mayHaveFoilStar: Bool? = nil
     ) -> OfflineCatalogRow {
       OfflineCatalogRow(
         id: id, name: "terror", set: set, collectorNumber: number, artist: "", year: year, promo: false, odd: false,
-        foil: foil, foilStar: foilStar)
+        foil: foil, foilStar: foilStar, mayHaveFoilStar: mayHaveFoilStar)
     }
   }
 

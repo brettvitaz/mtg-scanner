@@ -307,17 +307,28 @@ private extension ResultsView {
     }
 
     func toggleFoil(_ item: CollectionItem) {
-        guard saveFinishChanges([item]) else { return }
-        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-        Task { await appModel.refreshPrice(for: item) }
+        Task {
+            guard await appModel.canToggleFoil(item) else {
+                UINotificationFeedbackGenerator().notificationOccurred(.warning)
+                return
+            }
+            guard saveFinishChanges([item]) else { return }
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            await appModel.refreshPrice(for: item)
+        }
     }
 
     func toggleSelectedFoil() {
-        let items = inboxItems.filter { selection.selectedItems.contains($0.id) }
-        guard saveFinishChanges(items) else { return }
-        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-        let fetchRequests = items.map { PriceFetchRequest(item: $0) }
+        let selected = inboxItems.filter { selection.selectedItems.contains($0.id) }
         Task {
+            var items: [CollectionItem] = []
+            for item in selected where await appModel.canToggleFoil(item) { items.append(item) }
+            guard !items.isEmpty, saveFinishChanges(items) else {
+                UINotificationFeedbackGenerator().notificationOccurred(.warning)
+                return
+            }
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            let fetchRequests = items.map { PriceFetchRequest(item: $0) }
             let results = await fetchPrices(for: fetchRequests)
             for (id, price) in results {
                 guard

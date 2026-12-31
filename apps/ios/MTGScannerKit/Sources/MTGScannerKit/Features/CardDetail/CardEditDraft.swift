@@ -22,6 +22,16 @@ final class CardEditDraft {
         isFoil = printing.isFoilOnly || (!printing.isNonFoilOnly && foil)
     }
 
+    /// Corrects a finish that the printing doesn't come in.
+    func loadFinishes(_ finishes: (_ name: String, _ scryfallId: String?) async -> String?) async {
+        let current = printing
+        guard current.finishes == nil,
+              let finishes = await finishes(current.name, current.scryfallId),
+              printing == current else { return }
+        printing.finishes = finishes
+        select(printing, foil: isFoil)
+    }
+
     func duplicates(for item: CollectionItem) -> [CollectionItem] {
         let siblings = item.collection?.items ?? item.deck?.items ?? []
         let candidate = CollectionItem(from: printing, foil: isFoil, quantity: item.quantity)

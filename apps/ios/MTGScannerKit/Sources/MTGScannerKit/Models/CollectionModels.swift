@@ -166,6 +166,12 @@ public final class CollectionItem {
         return true
     }
 
+    /// False when this printing is listed with only the finish that the card has.
+    func canToggleFoil(among printings: [CardPrinting]) -> Bool {
+        let printing = printings.first { $0.scryfallId != nil && $0.scryfallId == scryfallId }
+        return CardPrinting.onlyFinishIsFoil(printing?.finishes) != foil
+    }
+
     /// Toggles foil without any collision check.
     /// Used on the results page where users may legitimately hold both
     /// foil and non-foil copies of the same card in their inbox.

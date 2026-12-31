@@ -225,7 +225,7 @@ struct CardPrinting: Codable, Identifiable, Equatable, Hashable, Sendable {
     let cardKingdomUrl: String?
     let cardKingdomFoilUrl: String?
     let colorIdentity: String?
-    let finishes: String?
+    var finishes: String?
 
     enum CodingKeys: String, CodingKey {
         case name
@@ -257,6 +257,13 @@ struct CardPrinting: Codable, Identifiable, Equatable, Hashable, Sendable {
     var isFoilOnly: Bool { hasFoil && !hasNonFoil }
     /// True if this printing is available only in non-foil (no foil option).
     var isNonFoilOnly: Bool { hasNonFoil && !hasFoil }
+
+    /// Whether the only finish is foil. Nil when both finishes exist or the finishes are unknown.
+    static func onlyFinishIsFoil(_ finishes: String?) -> Bool? {
+        guard let all = finishes?.split(separator: ","), !all.isEmpty else { return nil }
+        let nonFoil = all.filter { $0 == "nonfoil" }.count
+        return nonFoil == 0 ? true : nonFoil == all.count ? false : nil
+    }
 }
 
 /// Data model for a card identification toast notification.

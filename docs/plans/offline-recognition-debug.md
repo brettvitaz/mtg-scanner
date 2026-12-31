@@ -147,13 +147,19 @@ with the reference image of its pick (pick visible, so not blind).
     except five whose published picture shows none, such as the Silent Specter prerelease. On published
     pictures the detector found 468 of 472 stars and none on 8,044 pictures without one, including all 413
     new-frame foils checked. The 4 it missed were pale or partly hidden. It doesn't cover the star's 1998 position.
-  - *Tilted or loose crops:* the star then lies outside the searched corner, so a missing star only counts
-    when the title and the type line are where a straight, tight crop has them (`OfflineFraming`). Of 24
-    foils tilted 8 degrees, 21 were given as the ordinary card and sure before, and none since. In 515 saved
-    scans, 4 ordinary cards that were sure now ask for a check.
-  - *What it decides:* only between printings that look alike, and never against a printed code. A star picks
-    one that carries it. A clear corner rules out foils that would show it. An unclear corner leaves the card
-    uncertain, and so does a star that no lookalike can have, or one shared by a promo and an ordinary foil.
+    Old-frame foils from other years, such as Time Spiral Timeshifted and Dominaria Remastered, get
+    `may_have_foil_star`: 237 of the 1,359 published pictures show the star. 104 of them share their name and
+    picture with a 1999 to 2003 card.
+  - *Tilted, loose, long or short crops:* the star then lies outside the searched corner, so a missing star only
+    counts when the title and the type line are where a straight, tight crop has them, and the star's height
+    worked out from both lines is well inside that corner (`OfflineFraming`). With 6% extra at the bottom, 18 of
+    20 promo pictures lost their star and still counted as tight before. Of 960 pictures cropped 48 ways, none
+    does now. Of 78 tilted 2 degrees to the left, 4 still do, because Vision reports their lines as level. In 515
+    saved scans, 8 that were sure without this check now ask for one.
+  - *What it decides:* only between printings that look alike, and not when both the set code and the number
+    were read. A star picks one that carries it or may carry it, and the year and number decide between those.
+    A clear corner rules out foils that would show it. An unclear corner leaves the card uncertain, and so does a
+    star that no lookalike can have, or one shared by a promo and an ordinary foil.
   - *Printed codes:* newer Friday Night Magic cards print a short number and a set code, such as "8/12 F11",
     which `OfflineFooter` now reads anywhere on the card.
   - *35 promo foils scanned on the station:* exact and sure went from 18 to 32, and wrong but sure from 7 to 0.
@@ -236,7 +242,8 @@ python3 scripts/stage-offline-recognition.py ~/Development/mtg-recognition-spike
 open apps/ios/MTGScanner.xcworkspace
 ```
 
-The staging command refuses to overwrite an existing stage. It never downloads
+The staging command refuses to overwrite an existing stage, so delete
+`tmp/offline-recognition/OfflineRecognition` first to stage again. It never downloads
 anything. The stage contains about 563 MB of model, vectors and metadata, a 38 MB
 card details database, plus the ignored arm64 device/simulator decoder XCFramework. No scan photos or
 derived query fixtures are packaged. Start a fresh Xcode build after staging,

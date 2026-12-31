@@ -79,6 +79,24 @@
       }
     }
 
+    /// With a little more or less at the bottom the star leaves the searched corner, while the title hardly moves.
+    func testAMissingStarMeansNothingWhenTheCropIsTooLongOrTooShort() throws {
+      for extra in [0.06, 0.08, -0.04, -0.06] {
+        let place = { (y: Double) in CGPoint(x: 0.12, y: (y + extra) / (1 + extra)) }
+        let choice = try choose([ordinary, promo], star: 0.15, title: place(0.916), type: place(0.42))
+        XCTAssertFalse(choice.confident, "\(extra)")
+      }
+    }
+
+    func testARulesLineIsNotTakenForTheTypeLine() throws {
+      for line in ["Creatures you control get +1/+1", "Creature gains flying.", "Land, destroy target"] {
+        XCTAssertFalse(try choose([ordinary, promo], star: 0.15, typeText: line).confident, line)
+      }
+      for line in ["Creature - Goblin", "Enchant Creature", "Enchantment", "Land", "Legendary Land"] {
+        XCTAssertTrue(try choose([ordinary, promo], star: 0.15, typeText: line).confident, line)
+      }
+    }
+
     func testAnUnclearStarLeavesLookalikesUncertain() throws {
       for star in [0.47, nil] {
         let choice = try choose([ordinary, promo], star: star)

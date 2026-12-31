@@ -72,6 +72,7 @@ Or via Makefile: `make ios-test`
 ### UI workflow command and artifacts
 
 ```bash
+make ios-test-all   # everything, on iOS 18.6 and 26.5; run before a phone build
 make ios-ui-test
 make ios-ui-test IOS_UI_TEST_FILTER=MTGScannerUITests/CardFinishTests/testEditFinishPersistsAfterRelaunch
 make ios-ui-test IOS_UI_TEST_DESTINATION='platform=iOS Simulator,name=iPhone 17,OS=26.5'

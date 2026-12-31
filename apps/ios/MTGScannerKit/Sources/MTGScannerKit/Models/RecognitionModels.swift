@@ -257,8 +257,8 @@ struct CardPrinting: Codable, Identifiable, Equatable, Hashable, Sendable {
         case finishes
     }
 
-    /// True if this printing is available in foil. Defaults to true when finishes data is absent.
-    var hasFoil: Bool { finishes.map { $0.split(separator: ",").contains("foil") } ?? true }
+    /// True if this printing is available in foil, etched included. Defaults to true when finishes data is absent.
+    var hasFoil: Bool { finishes.map { $0.split(separator: ",").contains { $0 != "nonfoil" } } ?? true }
     /// True if this printing is available in non-foil. Defaults to true when finishes data is absent.
     var hasNonFoil: Bool { finishes.map { $0.split(separator: ",").contains("nonfoil") } ?? true }
     /// True if this printing is available only in foil (no non-foil option).

@@ -28,6 +28,17 @@ final class PrintingFinishTests: XCTestCase {
         XCTAssertTrue(draft.printing.isFoilOnly)
     }
 
+    func testAnEtchedCardStaysFoilInTheEditor() async {
+        for (finishes, isFoilOnly) in [("etched,nonfoil", false), ("nonfoil,etched", false), ("etched", true)] {
+            let draft = CardEditDraft(card: RecognizedCard(title: "A", edition: "Set", foil: true, scryfallId: "a"))
+            await draft.loadFinishes { _, _ in finishes }
+            XCTAssertTrue(draft.isFoil, finishes)
+            XCTAssertTrue(draft.printing.hasFoil, finishes)
+            XCTAssertFalse(draft.printing.isNonFoilOnly, finishes)
+            XCTAssertEqual(draft.printing.isFoilOnly, isFoilOnly, finishes)
+        }
+    }
+
     func testTheEditorKeepsTheFinishWhenFinishesAreUnknown() async {
         let draft = CardEditDraft(card: RecognizedCard(title: "A", edition: "Promo", foil: true, scryfallId: "promo"))
         await draft.loadFinishes { _, _ in nil }

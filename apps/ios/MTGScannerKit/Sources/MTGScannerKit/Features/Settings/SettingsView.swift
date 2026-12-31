@@ -140,7 +140,7 @@ private struct SettingsForm: View {
             Toggle("Main Camera in Table", isOn: $appModel.debugMainCameraInTable)
                 .accessibilityIdentifier("debug-main-camera-in-table")
             Text("Table takes photos with the main camera instead of the ultra-wide one. "
-                 + "Zoom starts near 2×, and the same zoom shows a page at the same size with either camera. "
+                 + "Its 1× shows about the same as 2× on the ultra-wide camera. "
                  + "If the picture stays blurry, move the phone farther away. Station doesn’t change.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)

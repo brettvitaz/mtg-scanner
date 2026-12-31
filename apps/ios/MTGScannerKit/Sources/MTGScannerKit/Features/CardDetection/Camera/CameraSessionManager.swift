@@ -67,8 +67,6 @@ final class CameraSessionManager: NSObject, CameraFrameSource, @unchecked Sendab
     private var captureGeneration = 0
     private var _activeHandler: PhotoCaptureHandler?
     private(set) var captureDevice: AVCaptureDevice?
-    /// What the camera shows at its own 1x, in the zoom units of the close-up lens. See ``CameraLens``.
-    private(set) var zoomScale: CGFloat = 1
     private(set) var configuredCamera: AutoScanCamera?
     private var workAfterCapture: [() -> Void] = []
     private var mountedPhotoAngle: CGFloat = 90
@@ -139,7 +137,6 @@ final class CameraSessionManager: NSObject, CameraFrameSource, @unchecked Sendab
             maxPhotoDimensions = largest
         }
         mountedPhotoAngle = photoOutput.connection(with: .video)?.videoRotationAngle ?? mountedPhotoAngle
-        zoomScale = CameraLens.zoomScale(of: device)
         captureDevice = device
     }
 

@@ -32,3 +32,14 @@ enum AutoScanCamera: String, Sendable {
         return true
     }
 }
+
+extension AutoScanCamera {
+    /// The main lens offers photos of up to 48 MP, and finding the cards in one takes over 1 GB of memory.
+    private static let mostPixels: Int64 = 13_000_000
+
+    func photoDimensions(from supported: [CMVideoDimensions]) -> [CMVideoDimensions] {
+        guard self == .standard else { return supported }
+        let small = supported.filter { Int64($0.width) * Int64($0.height) <= Self.mostPixels }
+        return small.isEmpty ? supported : small
+    }
+}

@@ -307,7 +307,7 @@ extension CameraViewController {
             return
         }
         appliedZoom = device.currentFactor?() ?? appliedZoom
-        let destination = Self.clampedZoom(start: factor, scale: 1, min: device.minimum, max: min(5, device.maximum))
+        let destination = Self.clampedZoom(start: factor, scale: 1, max: min(5, device.maximum))
         guard shouldChangeZoom?(destination) ?? true else { return }
         zoomGeneration &+= 1
         let generation = zoomGeneration
@@ -446,9 +446,7 @@ extension CameraViewController {
         }
     }
 
-    nonisolated static func clampedZoom(
-        start: CGFloat, scale: CGFloat, min minFactor: CGFloat = 1, max maxFactor: CGFloat
-    ) -> CGFloat {
-        Swift.max(minFactor, Swift.min(maxFactor, start * scale))
+    nonisolated static func clampedZoom(start: CGFloat, scale: CGFloat, max maxFactor: CGFloat) -> CGFloat {
+        Swift.max(1, Swift.min(maxFactor, start * scale))
     }
 }

@@ -80,6 +80,11 @@ struct ScanView: View {
             autoScanViewModel.pauseForNavigation()
             needsZoomRestore = true
         }
+        .onChange(of: camera) { _, _ in
+            // The same number shows another framing on another lens, so the new one starts at its widest.
+            savedZoom = 1
+            needsZoomRestore = true
+        }
         .onChange(of: autoScanViewModel.canChangeZoom) { _, available in
             if available && isActive { synchronizeCameraZoom() }
         }

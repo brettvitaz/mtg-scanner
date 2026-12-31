@@ -295,6 +295,42 @@ final class CapturePresentationWiringTests: XCTestCase {
         XCTAssertEqual(camera.appliedZoom, 1)
     }
 
+#if DEBUG
+    func testAnotherLensStartsAtItsWidestAndEveryZoomButtonWorks() async throws {
+        let name = "lens-zoom-tests-\(UUID())"
+        let app = AppModel(preferences: try XCTUnwrap(UserDefaults(suiteName: name)))
+        defer { UserDefaults.standard.removePersistentDomain(forName: name) }
+        let context = try makeScanCountContext()
+        let model = AutoScanViewModel(detector: nil)
+        let detection = CardDetectionViewModel()
+        let coordinator = CameraCaptureCoordinator()
+        let camera = CameraViewController()
+        camera.zoomDevice = immediateZoomDevice(maximum: 4)
+        let state = CaptureHostState()
+        let view = CaptureZoomHost(state: state, mode: .scan, model: model, detection: detection,
+                                   coordinator: coordinator, camera: camera)
+            .environment(app).modelContainer(context.container)
+        let window = makeScanCountWindow(view: view)
+        defer { closeScanCountWindow(window) }
+        try await waitForScanCount { coordinator.controller != nil && model.appModel != nil }
+        camera.setZoom(2)
+        try await waitForScanCount { detection.zoomFactor == 2 }
+
+        state.active = false
+        app.debugMainCameraInTable = true
+        try await Task.sleep(for: .milliseconds(50))
+        state.active = true
+
+        try await waitForScanCount { camera.appliedZoom == 1 && detection.zoomFactor == 1 }
+        let control = try view.inspect().find(ZoomPresetControl.self).actualView()
+        for zoom: CGFloat in [2, 3, 1] {
+            control.onSelect(zoom)
+            try await waitForScanCount { !camera.isZoomMoving && detection.zoomFactor == zoom }
+            XCTAssertEqual(camera.appliedZoom, zoom)
+        }
+    }
+#endif
+
     func testBothCaptureModesWireTheCloseFocusPolicyAndItsWideFallback() async throws {
         for mode in DetectionMode.allCases {
             let app = AppModel()

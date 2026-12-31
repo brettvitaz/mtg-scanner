@@ -55,6 +55,8 @@ struct RecognizedCard: Codable, Identifiable, Sendable {
     let cropImageData: String?
     /// If the match is uncertain, the card itself may be wrong, not just its printing.
     var isNameUncertain = false
+    /// How often scans with evidence like this had the right printing. Nil when it was not measured.
+    var printingConfidence: Double?
     /// What to check on a saved card, or nil for a sure match.
     var uncertainty: String?
 

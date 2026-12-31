@@ -6,6 +6,8 @@
     /// True only when the text or the image clearly separates this printing from every other one.
     let confident: Bool
     let nameScore: Double
+    /// How far the name leads the next best one.
+    let nameMargin: Double
     let printingMargin: Double
     let listMark: Double?
     /// Nil when neither the printing nor the card's own marks settle the finish.
@@ -78,7 +80,7 @@
     func choose(
       search: OfflineSearchResult, text: OfflineText, listMark: () throws -> Double?
     ) throws -> OfflineChoice {
-      guard let best = search.top.first, let bestScore = search.scores[best.id] else {
+      guard let closest = search.top.first, let bestScore = search.scores[closest.id] else {
         throw OfflineError.noCandidates
       }
       let image = { (row: OfflineCatalogRow) in
@@ -86,18 +88,18 @@
       }
       let footer = OfflineFooter(text.full + text.footer, validSets: validSets, normalizer: normalizer)
       let titleScores = titleScores(text, top: search.top)
-      guard let name = bestName(titleScores, top: search.top, footer: footer, image: image) else {
+      guard let best = bestName(titleScores, top: search.top, footer: footer, image: image) else {
         throw OfflineError.noCandidates
       }
-      let ranked = rank(rowsByName[name] ?? [], footer: footer, image: image)
+      let ranked = rank(rowsByName[best.name] ?? [], footer: footer, image: image)
       let list = try applyListMark(ranked, showsCorner: footer.showsCorner, listMark: listMark)
       guard let first = list.ranked.first else { throw OfflineError.noCandidates }
       let margin = list.ranked.count > 1 ? first.score - list.ranked[1].score : 9
-      let nameScore = titleScores[name] ?? 0
+      let nameScore = titleScores[best.name] ?? 0
       let identified = matchesCode(first.row, footer) || nameScore >= 0.85
       let confident = list.settled && margin >= Self.clearMargin && identified
       return OfflineChoice(
-        row: first.row, confident: confident, nameScore: nameScore, printingMargin: margin,
+        row: first.row, confident: confident, nameScore: nameScore, nameMargin: best.margin, printingMargin: margin,
         listMark: list.mark, foil: (confident ? first.row.foil : nil) ?? footer.foil,
         verdict: verdict(text, confident: confident, nameScore: nameScore, similarity: bestScore),
         isNameSure: identified
@@ -133,7 +135,7 @@
     private func bestName(
       _ titleScores: [String: Double], top: [OfflineCatalogRow], footer: OfflineFooter,
       image: (OfflineCatalogRow) -> Double
-    ) -> String? {
+    ) -> (name: String, margin: Double)? {
       var scores = [String: Double]()
       for name in Set(titleScores.keys).union(top.map(\.name)) {
         let rows = rowsByName[name] ?? []
@@ -145,7 +147,8 @@
       for (name, rows) in Dictionary(grouping: identifiedRows(footer), by: \.name) {
         scores[name] = 2.5 + (scores[name] ?? rows.map(image).max() ?? 0)
       }
-      return scores.max { ($0.value, $0.key) < ($1.value, $1.key) }?.key
+      let ordered = scores.sorted { ($0.value, $0.key) > ($1.value, $1.key) }
+      return ordered.first.map { ($0.key, ordered.count > 1 ? $0.value - ordered[1].value : 9) }
     }
 
     private func identifiedRows(_ footer: OfflineFooter) -> [OfflineCatalogRow] {

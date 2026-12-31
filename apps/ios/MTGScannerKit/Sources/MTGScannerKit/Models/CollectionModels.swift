@@ -34,6 +34,8 @@ public final class CollectionItem {
     public var isPrintingUncertain: Bool = false
     /// Counts only while `isPrintingUncertain` is set: the card itself may be wrong, not just its printing.
     public var isNameUncertain: Bool = false
+    /// Counts only while `isPrintingUncertain` is set: how often scans with evidence like this were right.
+    public var printingConfidence: Double?
     /// Raw value of `review`. Only cards in Results have one.
     public var reviewStatus: String?
 
@@ -101,7 +103,10 @@ public final class CollectionItem {
     /// What to check, or nil for a sure match.
     var uncertainty: String? {
         guard isPrintingUncertain else { return nil }
-        return isNameUncertain ? "Card uncertain" : "Printing uncertain"
+        let problem = isNameUncertain ? "Card uncertain" : "Printing uncertain"
+        guard let printingConfidence else { return problem }
+        let percent = Int((printingConfidence * 100).rounded())
+        return percent < 10 ? "\(problem), under 10% likely" : "\(problem), about \(percent)% likely"
     }
 
     /// The match confidence shown on the card's detail page.
@@ -134,6 +139,7 @@ public final class CollectionItem {
             colorIdentity: colorIdentity
         )
         card.isNameUncertain = isNameUncertain
+        card.printingConfidence = printingConfidence
         card.uncertainty = uncertainty
         return card
     }
@@ -194,7 +200,10 @@ public final class CollectionItem {
     /// Adds copies of the same card to this row. One confirmed copy confirms the row.
     func addCopies(_ count: Int, of other: CollectionItem) {
         quantity += count
-        isPrintingUncertain = isPrintingUncertain && other.isPrintingUncertain
+        guard isPrintingUncertain && !other.isPrintingUncertain else { return }
+        isPrintingUncertain = false
+        isNameUncertain = other.isNameUncertain
+        printingConfidence = other.printingConfidence
     }
 
     /// Create a copy of this item (for operations that need a standalone duplicate).
@@ -225,6 +234,7 @@ public final class CollectionItem {
         )
         copy.isPrintingUncertain = isPrintingUncertain
         copy.isNameUncertain = isNameUncertain
+        copy.printingConfidence = printingConfidence
         return copy
     }
 }
@@ -294,6 +304,7 @@ extension CollectionItem {
             colorIdentity: printing?.colorIdentity ?? card.colorIdentity
         )
         isNameUncertain = card.isNameUncertain
+        printingConfidence = card.printingConfidence
     }
 
     /// Create a CollectionItem from a specific card printing selected manually by the user.

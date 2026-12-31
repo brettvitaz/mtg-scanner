@@ -44,6 +44,7 @@
     func card(automatic: Bool) throws -> RecognizedCard {
       var card = try matchedCard(automatic: automatic)
       card.isNameUncertain = !choice.isNameSure || card.scryfallId == nil
+      card.printingConfidence = choice.printingConfidence
       return card
     }
 

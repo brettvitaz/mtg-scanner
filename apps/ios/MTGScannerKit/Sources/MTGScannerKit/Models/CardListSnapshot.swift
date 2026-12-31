@@ -2,7 +2,7 @@ import Foundation
 
 struct CardItemSnapshot: Equatable, Identifiable {
     var id: UUID
-    let card: RecognizedCard
+    private(set) var card: RecognizedCard
     let priceRetail: String?
     let priceBuy: String?
     let qtyBuying: Int?
@@ -38,7 +38,10 @@ struct CardItemSnapshot: Equatable, Identifiable {
 
     /// One confirmed copy confirms the row it joins.
     mutating func confirm(ifSureIn other: Self) {
-        isPrintingUncertain = isPrintingUncertain && other.isPrintingUncertain
+        guard isPrintingUncertain && !other.isPrintingUncertain else { return }
+        isPrintingUncertain = false
+        card.isNameUncertain = other.card.isNameUncertain
+        card.printingConfidence = other.card.printingConfidence
     }
 
     func hasSameInventory(as other: Self) -> Bool {
@@ -76,6 +79,7 @@ struct CardItemSnapshot: Equatable, Identifiable {
         item.originalRecognition = originalRecognition
         item.isPrintingUncertain = isPrintingUncertain
         item.isNameUncertain = card.isNameUncertain
+        item.printingConfidence = card.printingConfidence
         item.review = review
     }
 

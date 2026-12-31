@@ -65,8 +65,8 @@
         id: "example", name: "Storm Crow", set: "abc", collectorNumber: "7", artist: "", year: 2020,
         promo: false, odd: false, foil: nil)
       let choice = OfflineChoice(
-        row: row, confident: false, nameScore: 1, printingMargin: 0, listMark: nil, foil: nil, verdict: verdict,
-        isNameSure: isNameSure)
+        row: row, confident: false, nameScore: 1, nameMargin: 3, printingMargin: 0, listMark: nil, foil: nil,
+        verdict: verdict, isNameSure: isNameSure)
       return OfflineRecognition(choice: choice, text: OfflineText(), seconds: [:], repeatMatch: match, details: nil)
     }
 
@@ -116,7 +116,8 @@
         id: "example", name: "Card", set: "abc", collectorNumber: "7", artist: "", year: 2020,
         promo: false, odd: false, foil: nil)
       let choice = OfflineChoice(
-        row: row, confident: true, nameScore: 1, printingMargin: 3, listMark: nil, foil: true, verdict: .covered)
+        row: row, confident: true, nameScore: 1, nameMargin: 3, printingMargin: 3, listMark: nil, foil: true,
+        verdict: .covered)
       OfflineRunLog(directory: directory).record(
         OfflineRecognition(
           choice: choice, text: OfflineText(), seconds: ["encode": 0.5],

@@ -111,6 +111,15 @@ with the reference image of its pick (pick visible, so not blind).
   because an unfolded phone's screen is not aligned with its camera. Station photos stay fixed to
   the phone body. Simulators have no folding phone, so this still needs a check on the device.
 
+- **Confidence of an uncertain printing:** `OfflineChoice.printingConfidence` says how often saved scans
+  with similar evidence had the right printing. It replaces a fixed 70% on screen. The steps come from how
+  far the printing leads the next one (under 0.25, under 0.5, more): 20%, 60% and 90% when the title or
+  printed code was read, and 15%, 50% and 75% when it wasn't. An unread name that leads by less than 0.5
+  gets 5%, shown as "under 10%". On 163 uncertain scans with a known printing (1,200 older scans, 600
+  others and 40 binder foils) the steps predict 78 right and 79 were. The steps were chosen with all of
+  them in view, so they are not proven on unseen scans. They are too high for old promo foils: 8 predicted
+  and 1 right of 40. The scans were read with rules text matching on.
+  The value never changes what counts as uncertain.
 - **Saved like other cards:** `details.sqlite` in the bundle holds what the API would add (set name,
   rarity, type, rules text, color identity, Card Kingdom links) for 108,367 printings; 6,304 of them
   have no rules text. At launch, `OfflineCardDetails.completeSavedCards` fills in cards that earlier

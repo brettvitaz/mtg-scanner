@@ -94,6 +94,13 @@
       XCTAssertNil(try finish(nil))
     }
 
+    func testACardThatIsNotInTheDataDoesNotTakeTheFinishOfItsGuess() throws {
+      let rows = ["dom", "m19"].map { row($0, set: $0, number: "10", foil: true) }
+      let choice = try choose(rows, scores: [0.68, 0.67], footer: [])
+      XCTAssertEqual(choice.verdict, .unlisted)
+      XCTAssertNil(choice.foil)
+    }
+
     // MARK: - Landing
 
     func testACardLyingOverAnotherIsCovered() throws {

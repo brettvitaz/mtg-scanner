@@ -126,13 +126,16 @@
       let nameScore = titleScores[best.name] ?? 0
       let identified = matchesCode(first.row, footer) || nameScore >= Self.clearTitle
       let confident = list.settled && margin >= Self.clearMargin && identified
+      let verdict = verdict(
+        text, confident: confident, similarity: bestScore,
+        isNamed: nameScore > 0 || (rulesScores[best.name] ?? 0) >= Self.clearRules)
+      // A foil-only printing is saved as foil even when unsure, because no other card with that printing exists.
+      // The finish of the guess says nothing about a card that is not in the data.
+      let onlyFoil = first.row.foil == true && verdict != .unlisted
+      let finish = star.isFoil || onlyFoil ? true : (confident ? first.row.foil : nil) ?? footer.foil
       return OfflineChoice(
         row: first.row, confident: confident, nameScore: nameScore, nameMargin: best.margin, printingMargin: margin,
-        listMark: list.mark, foil: finish(of: first.row, confident: confident, star: star.isFoil, footer: footer),
-        verdict: verdict(
-          text, confident: confident, similarity: bestScore,
-          isNamed: nameScore > 0 || (rulesScores[best.name] ?? 0) >= Self.clearRules),
-        isNameSure: identified, foilStar: star.score
+        listMark: list.mark, foil: finish, verdict: verdict, isNameSure: identified, foilStar: star.score
       )
     }
 
@@ -246,12 +249,6 @@
     }
 
     // MARK: - Old foils
-
-    /// A foil-only printing is saved as foil even when unsure, because no other card with that printing exists.
-    private func finish(of row: OfflineCatalogRow, confident: Bool, star: Bool, footer: OfflineFooter) -> Bool? {
-      if star || row.foil == true { return true }
-      return (confident ? row.foil : nil) ?? footer.foil
-    }
 
     /// The star only decides between printings that look alike, and never when both the set code and the number of
     /// the best one were read.

@@ -77,7 +77,7 @@ public struct ResultsView: View {
                     .environment(appModel)
             }
             .navigationDestination(item: $selection.sendRequest) { request in
-                CardKingdomSendView(list: request.list)
+                CardKingdomSendView(list: request.list, allowsExactPrinting: appModel.sendsExactPrintings)
             }
             .navigationDestination(item: $verifySession) { VerifyView(session: $0) }
         }
@@ -118,7 +118,7 @@ public struct ResultsView: View {
         .sheet(isPresented: $showFilterSheet) {
             FilterSheet(filterState: filterState, items: inboxItems)
         }
-        .task(id: inboxItems.map(\.id)) {
+        .task(id: appModel.priceRefreshTrigger(for: inboxItems)) {
             await appModel.refreshPrices(for: inboxItems)
         }
     }

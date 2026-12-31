@@ -93,6 +93,7 @@ final class CardKingdomPriceStoreTests: XCTestCase {
         let model = AppModel(
             feedbackUploader: RecognitionFeedbackUploader(), preferences: defaults, priceStore: store)
         XCTAssertNil(model.pricesUpdatedAt)
+        model.selectTab(.results)
         await model.updatePrices()
         XCTAssertNotNil(model.pricesUpdatedAt)
         let price = try await model.fetchPrice(name: "Lightning Bolt", scryfallId: bolt, isFoil: true)
@@ -114,8 +115,8 @@ final class CardKingdomPriceStoreTests: XCTestCase {
     }
 }
 
-private actor FakePriceSite {
-    enum Answer { case file, unchanged, offline, blocked, garbage, empty }
+actor FakePriceSite {
+    enum Answer { case file, newer, newerSameDate, unchanged, offline, blocked, garbage, empty }
 
     private(set) var requests = [URLRequest]()
     private var answer = Answer.file
@@ -126,6 +127,8 @@ private actor FakePriceSite {
         requests.append(request)
         switch answer {
         case .file: return try respond(200, Self.catalog)
+        case .newer: return try respond(200, Self.newCatalog, modified: "Thu, 31 Dec 2026 09:11:02 GMT")
+        case .newerSameDate: return try respond(200, Self.newCatalog)
         case .unchanged: return try respond(304, "")
         case .offline: throw URLError(.notConnectedToInternet)
         case .blocked: return try respond(403, "<html></html>")
@@ -134,16 +137,20 @@ private actor FakePriceSite {
         }
     }
 
-    private func respond(_ status: Int, _ body: String) throws -> (URL, URLResponse) {
+    private func respond(
+        _ status: Int, _ body: String, modified: String = "Wed, 30 Dec 2026 09:11:02 GMT"
+    ) throws -> (URL, URLResponse) {
         let file = FileManager.default.temporaryDirectory.appending(path: "price-file-\(UUID())")
         try Data(body.utf8).write(to: file)
         let url = CardKingdomPriceStore.source
-        let headers = ["Etag": "\"one\"", "Last-Modified": "Wed, 30 Dec 2026 09:11:02 GMT"]
+        let headers = ["Etag": "\"one\"", "Last-Modified": modified]
         guard let response = HTTPURLResponse(
             url: url, statusCode: status, httpVersion: nil, headerFields: headers
         ) else { throw URLError(.badServerResponse) }
         return (file, response)
     }
+
+    private static let newCatalog = catalog.replacingOccurrences(of: "1.50", with: "2.50")
 
     /// The second Lightning Bolt shares its Scryfall ID with the first, as some variations do.
     private static let catalog = """

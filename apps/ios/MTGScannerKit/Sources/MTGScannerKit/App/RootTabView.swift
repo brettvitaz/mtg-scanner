@@ -58,7 +58,10 @@ public struct RootTabView: View {
                 .tag(AppTab.settings)
         }
         .onAppear { updateCameraVisibility() }
-        .onChange(of: appModel.selectedTab) { _, _ in updateCameraVisibility() }
+        .onChange(of: appModel.selectedTab) { _, _ in
+            updateCameraVisibility()
+            Task { await appModel.updatePrices() }
+        }
         .background(NativeTabPresentation(value: appModel.resultsBadgeAccessibilityValue))
         .onChange(of: appModel.shouldShowResults) { _, newValue in
             if newValue {
@@ -90,9 +93,8 @@ public struct RootTabView: View {
         .environment(\.undoSelectedTab, appModel.selectedTab.rawValue)
     }
     private func updateCameraVisibility() {
-        let captureSelected = appModel.selectedTab == .table || appModel.selectedTab == .station
         captureModel.setSceneActive(scenePhase == .active)
-        cameraSession.setCaptureVisible(captureSelected && scenePhase == .active)
+        cameraSession.setCaptureVisible(appModel.selectedTab.usesCamera && scenePhase == .active)
     }
 
     @ViewBuilder

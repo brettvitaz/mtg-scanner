@@ -58,7 +58,7 @@ enum CardTransfer {
         let items = try validate(rows: rows, destination: destination, context: context)
         // Persist pre-existing edits so a failed transfer only rolls back its own mutations.
         try context.save()
-        let sources = items.map { (item: $0, quantity: $0.quantity, collection: $0.collection, deck: $0.deck) }
+        let sources = items.map { (item: $0, before: CardItemSnapshot($0), collection: $0.collection, deck: $0.deck) }
         var removedIDs: Set<UUID> = []
         do {
             destination.insertIfNeeded(in: context)
@@ -74,9 +74,12 @@ enum CardTransfer {
         } catch {
             // Detach sources before rollback invalidates a newly inserted destination.
             for source in sources {
-                source.item.quantity = source.quantity
+                source.item.quantity = source.before.quantity
                 source.item.collection = source.collection
                 source.item.deck = source.deck
+                source.item.review = source.before.review
+                source.item.resultScanJPEG = source.before.resultScanJPEG
+                source.item.originalRecognition = source.before.originalRecognition
             }
             context.rollback()
             throw error

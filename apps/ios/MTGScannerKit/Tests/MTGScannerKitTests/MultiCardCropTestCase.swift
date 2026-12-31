@@ -35,15 +35,11 @@ class MultiCardCropTestCase: XCTestCase {
             let detectCards: CardBoxDetector = { model.detect(in: $0) }
             return CardCropService { detectCards }
         }
-        return try await makeSimulatorService()
-    }
-
-    /// Always runs the card model in the simulator.
-    static func makeSimulatorService() async throws -> CardCropService {
         let detectCards = try await simulatorDetector()
         return CardCropService { detectCards }
     }
 
+    /// Always runs the card model in the simulator.
     static func simulatorDetector() async throws -> CardBoxDetector {
         let modelURL = try await model.value
         return CardCropService.cardBoxDetector(try XCTUnwrap(YOLOCardDetector(modelURL: modelURL)))

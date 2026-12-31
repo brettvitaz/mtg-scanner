@@ -3,12 +3,12 @@ import UIKit
 import XCTest
 @testable import MTGScannerKit
 
-/// These run the card model in the simulator. With the Mac's, whose boxes differ by a pixel or so, the search gives only
-/// half of one of the split cards.
 final class SplitCardCropTests: MultiCardCropTestCase {
     func testSplitCardStaysWhole() async throws {
         let url = try XCTUnwrap(Bundle.module.url(forResource: "IMG_1973", withExtension: "jpeg"))
-        let service = try await Self.makeSimulatorService()
+        // With the Mac's model, the crop cuts through the top of the "Wear" title, so this uses the simulator's.
+        let detectCards = try await Self.simulatorDetector()
+        let service = CardCropService { detectCards }
         let photo = try XCTUnwrap(UIImage(contentsOfFile: url.path))
 
         let crops = await service.detectAndCrop(image: photo).crops
@@ -41,14 +41,12 @@ final class SplitCardCropTests: MultiCardCropTestCase {
     }
 
     func testSplitCardsBesideAnotherCardStayWholeAndUpright() async throws {
-        let service = try await Self.makeSimulatorService()
+        let service = try await makeService()
         let url = try XCTUnwrap(Bundle.module.url(forResource: "IMG_1973", withExtension: "jpeg"))
         let photo = try XCTUnwrap(UIImage(contentsOfFile: url.path))
         let splitCrops = await service.detectAndCrop(image: photo).crops
         let split = try XCTUnwrap(splitCrops.first)
-        // Not the shared `binderCards()`, which may come from the Mac's model and then differ from Mac to Mac.
-        let binderCrops = await service.detectAndCrop(image: try loadSample("binder_page_1.jpg")).crops
-        let ordinary = try XCTUnwrap(binderCrops.first)
+        let ordinary = try await binderCards()[0]
         let row = [ordinary, split, split]
         let wide = try XCTUnwrap(drawnPage(
             row, cardWidth: 500, start: CGPoint(x: 300, y: 400), size: CGSize(width: 2230, height: 1600)).cgImage)

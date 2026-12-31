@@ -131,6 +131,16 @@ with the reference image of its pick (pick visible, so not blind).
   text, and only one of those was named. The index takes about 0.9 seconds to build on a Mac, once per
   launch, when it is first needed. Contrast changes, enlarging and reading single color channels were
   tried and added little.
+- **Old promo foils:** foils from 1999 to 2003 carry a shooting star at the lower left of the text box, and
+  often only that tells a promo from an ordinary card. `OfflineFoilStar` compares the corner with a small
+  picture averaged from 13 station scans. With the tested card left out, it found all 13 stars, and it
+  found none on 303 ordinary cards of the time. A star selects a printing that exists in foil, a clear
+  corner rules out foil-only printings, and anything in between leaves lookalikes uncertain. Newer Friday
+  Night Magic cards print a short number and a set code, such as "8/12 F11", which `OfflineFooter` now
+  reads anywhere on the card. On 35 promo foils scanned on the station, exact and sure printings went from
+  18 to 32, and sure but wrong ones from 7 to 0. The star picture was made from 11 of those 35 cards. On
+  1,800 older scans no right printing was lost, 17 more are sure and 1 is no longer. Shines that wash out the
+  code still leave a few newer promos uncertain.
 - **Saved like other cards:** `details.sqlite` in the bundle holds what the API would add (set name,
   rarity, type, rules text, color identity, Card Kingdom links) for 108,367 printings; 6,304 of them
   have no rules text. At launch, `OfflineCardDetails.completeSavedCards` fills in cards that earlier

@@ -67,8 +67,10 @@ final class CaptureControlsTests: CaptureTestCase {
         XCTAssertTrue(notification.appears(within: 5))
         screenshot("recognition-foil")
         launch("capture-recognition-disabled")
-        XCTAssertFalse(notification.exists)
         XCTAssertTrue(app.images["Last captured card"].appears(within: 5))
+        // The card is recognized after its thumbnail appears, so give a wrong notice time to show.
+        settle()
+        XCTAssertFalse(notification.exists)
         screenshot("recognition-disabled")
     }
 

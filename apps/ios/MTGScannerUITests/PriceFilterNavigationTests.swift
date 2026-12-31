@@ -148,9 +148,9 @@ final class PriceFilterNavigationTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-UI_PREVIEW_ROUTE", "pricing-filter-editing",
                                "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        // The text size belongs to this launch, so the next test must not go on using it. A failure skips `defer`.
+        addTeardownBlock { @MainActor in app.terminate() }
         app.launch()
-        // The text size belongs to this launch, so the next test must not go on using it.
-        defer { app.terminate() }
         waitForKeyboardLayout(in: app)
         let field = app.textFields["Min Retail"]
         XCTAssertTrue(field.appears(within: 5))

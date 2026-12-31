@@ -11,7 +11,7 @@ import Vision
 /// - Results are dispatched to the main queue via `onDetection`.
 ///
 /// Detection paths:
-/// - Scan mode: VNDetectRectanglesRequest filtered by RectangleFilter and validated by YOLO.
+/// - Scan mode: LiveRectangleSearch filtered by RectangleFilter and validated by YOLO.
 /// - Auto mode: YOLO card detection for the scanning-station flow.
 public final class CardDetectionEngine: @unchecked Sendable {
 
@@ -38,6 +38,8 @@ public final class CardDetectionEngine: @unchecked Sendable {
     private let tracker = CardTracker()
     /// Guarded by visionQueue — caches throttled YOLO validation for scan mode.
     private var scanYOLOValidationState = ScanYOLOValidationState()
+    /// Guarded by visionQueue — remembers the cards found in parts of recent frames.
+    private var rectangleSearch = LiveRectangleSearch()
 
     #if DEBUG
     var debugScanFrameCount = 0
@@ -77,6 +79,7 @@ public final class CardDetectionEngine: @unchecked Sendable {
             guard detectionMode != mode else { return }
             detectionMode = mode
             scanYOLOValidationState.reset()
+            rectangleSearch = LiveRectangleSearch()
         }
     }
 
@@ -123,12 +126,7 @@ public final class CardDetectionEngine: @unchecked Sendable {
         timestamp: TimeInterval,
         isLandscape: Bool
     ) -> [DetectedCard] {
-        let observations = runRectangleRequest(
-            pixelBuffer: pixelBuffer,
-            maxObservations: 10,
-            minAspectRatio: RectangleFilter.visionMinAspectRatio,
-            maxAspectRatio: RectangleFilter.visionMaxAspectRatio
-        )
+        let observations = rectangleSearch.observations(in: pixelBuffer)
         let filterResult = RectangleFilter().filterResult(observations, isLandscape: isLandscape)
         let filtered = filterResult.observations
         let validationResult = validateScanObservations(
@@ -178,36 +176,6 @@ public final class CardDetectionEngine: @unchecked Sendable {
             )
         }
     }
-
-    // MARK: - Rectangle Request
-
-    private func runRectangleRequest(
-        pixelBuffer: CVPixelBuffer,
-        maxObservations: Int,
-        minAspectRatio: Float,
-        maxAspectRatio: Float
-    ) -> [VNRectangleObservation] {
-        var results: [VNRectangleObservation] = []
-
-        let request = VNDetectRectanglesRequest { req, _ in
-            results = (req.results as? [VNRectangleObservation]) ?? []
-        }
-        request.maximumObservations = maxObservations
-        request.minimumConfidence = RectangleFilter.minConfidence
-        request.minimumAspectRatio = minAspectRatio
-        request.maximumAspectRatio = maxAspectRatio
-        request.quadratureTolerance = 15.0
-
-        // No orientation hint — pass native landscape buffer so Vision returns corners
-        // in native sensor coordinates, matching layerPointConverted's expected input space.
-        // Vision detects cards of any aspect ratio within the specified range regardless of
-        // whether the card is portrait or landscape relative to the sensor, so no hint is needed
-        // to support landscape device orientation.
-        let handler = VNImageRequestHandler(cvPixelBuffer: pixelBuffer, options: [:])
-        try? handler.perform([request])
-        return results
-    }
-
 }
 
 // MARK: - YOLO validation helpers

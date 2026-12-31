@@ -7,15 +7,18 @@ struct CameraZoomDevice: Sendable {
     typealias Completion = @MainActor (Bool) -> Void
     typealias Progress = @MainActor (CGFloat) -> Void
     typealias Ramp = @MainActor (CGFloat, @escaping Authorization, @escaping Progress, @escaping Completion) -> Void
+    /// Above 1 for a lens that can't show as much as the close-up lens does at 1x.
+    let minimum: CGFloat
     let maximum: CGFloat
     let currentFactor: (@MainActor () -> CGFloat)?
     let ramp: Ramp?
     let cancel: (@MainActor (@escaping Progress) -> Void)?
     let change: @MainActor (CGFloat, @escaping Authorization, @escaping Completion) -> Void
 
-    init(maximum: CGFloat, currentFactor: (@MainActor () -> CGFloat)? = nil, ramp: Ramp? = nil,
+    init(minimum: CGFloat = 1, maximum: CGFloat, currentFactor: (@MainActor () -> CGFloat)? = nil, ramp: Ramp? = nil,
          cancel: (@MainActor (@escaping Progress) -> Void)? = nil,
          change: @escaping @MainActor (CGFloat, @escaping Authorization, @escaping Completion) -> Void) {
+        self.minimum = minimum
         self.maximum = maximum
         self.currentFactor = currentFactor
         self.ramp = ramp
@@ -29,15 +32,18 @@ struct CameraZoomDevice: Sendable {
 
     init?(_ manager: CameraSessionManager, owner: UUID) {
         guard let device = manager.captureDevice else { return nil }
-        maximum = device.activeFormat.videoMaxZoomFactor
-        currentFactor = { device.videoZoomFactor }
+        let scale = manager.zoomScale
+        minimum = scale
+        maximum = device.activeFormat.videoMaxZoomFactor * scale
+        currentFactor = { device.videoZoomFactor * scale }
         change = { factor, authorize, complete in
-            manager.changeZoom(factor, owner: owner, authorize: authorize, complete: complete)
+            manager.changeZoom(max(1, factor / scale), owner: owner, authorize: authorize, complete: complete)
         }
         ramp = { factor, authorize, progress, complete in
-            manager.rampZoom(factor, owner: owner, authorize: authorize, progress: progress, complete: complete)
+            manager.rampZoom(max(1, factor / scale), owner: owner, authorize: authorize,
+                             progress: { progress($0 * scale) }, complete: complete)
         }
-        cancel = { progress in manager.cancelZoomRamp(owner: owner, progress: progress) }
+        cancel = { progress in manager.cancelZoomRamp(owner: owner, progress: { progress($0 * scale) }) }
     }
 }
 

@@ -235,6 +235,13 @@ struct ScanView: View {
                                onSelect: captureCoordinator.setZoom)
     }
 
+    private var camera: AutoScanCamera {
+#if DEBUG
+        if !isAutoScanMode, appModel.debugMainCameraInTable { return .standard }
+#endif
+        return .automatic
+    }
+
     private var cameraPreviewID: String {
         "\(detectionMode.rawValue)-\(detectionViewModel.cameraPermissionGranted)"
     }
@@ -242,7 +249,7 @@ struct ScanView: View {
     private var cameraPreview: some View {
         let preview = CameraPreviewRepresentable(
             detectionMode: $detectionMode,
-            camera: .automatic,
+            camera: camera,
             sessionManager: cameraSession,
             onDetectedCardsChanged: { cards in
                 detectionViewModel.handleDetectedCards(cards)

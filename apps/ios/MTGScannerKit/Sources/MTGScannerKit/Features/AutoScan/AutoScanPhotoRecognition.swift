@@ -11,7 +11,7 @@ extension AutoScanViewModel {
         let offline = usesOfflineRecognition
         let photoTakenAt = Date()
         lastCroppedImage = payload.displayImage
-        let crops = offline || cropEnabled ? await cropsOfEveryCard(in: payload.displayImage) : []
+        let crops = offline || cropEnabled ? await cropsOfEveryCard(in: payload) : []
         guard !crops.isEmpty else {
             enqueueAfterCapture(payload: payload, cropped: nil, offlineStation: offline, automatic: false)
             return
@@ -33,7 +33,8 @@ extension AutoScanViewModel {
 
     // MARK: - Finding cards
 
-    private func cropsOfEveryCard(in image: UIImage) async -> [UIImage] {
+    private func cropsOfEveryCard(in payload: RecognitionImagePayload) async -> [UIImage] {
+        let image = payload.displayImage
         let crop = cropImage
         let start = ContinuousClock.now
         let crops = await Task.detached(priority: .userInitiated) { await crop(image, nil).crops }.value
@@ -42,7 +43,8 @@ extension AutoScanViewModel {
             let size = CGSize(width: image.size.width * image.scale, height: image.size.height * image.scale)
             let seconds = (ContinuousClock.now - start) / .seconds(1)
             await Task.detached {
-                OfflineRunLog.standard.recordPhoto(cards: crops.count, size: size, seconds: seconds)
+                let camera = PhotoCameraSettings(photo: payload.uploadData)
+                OfflineRunLog.standard.recordPhoto(cards: crops.count, size: size, seconds: seconds, camera: camera)
             }.value
         }
 #endif

@@ -196,6 +196,21 @@ final class CameraSessionManagerTests: XCTestCase {
         XCTAssertTrue(receivedFailure, "stop() must resolve pending completion with a failure")
     }
 
+    func testAnotherCameraWaitsForThePhotoBeingTaken() {
+        let manager = makeReadyManager()
+        manager.configure(camera: .automatic)
+        manager.sessionQueue.sync { manager.isSessionReady = true }
+        manager.captureFocusedPhoto(focusPoint: nil) { _ in }
+
+        manager.configure(camera: .standard)
+
+        manager.sessionQueue.sync {
+            XCTAssertEqual(manager.configuredCamera, .automatic)
+            manager.finishCaptureForTesting(handler: manager.activeHandlerForTesting())
+            XCTAssertEqual(manager.configuredCamera, .standard)
+        }
+    }
+
     // MARK: - isCaptureInFlight cleared after stop()
 
     func testStopClearsInFlightSoSubsequentCaptureIsAccepted() {

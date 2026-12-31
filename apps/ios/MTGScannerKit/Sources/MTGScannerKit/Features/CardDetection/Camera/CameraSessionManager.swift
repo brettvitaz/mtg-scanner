@@ -67,6 +67,10 @@ final class CameraSessionManager: NSObject, CameraFrameSource, @unchecked Sendab
     private var captureGeneration = 0
     private var _activeHandler: PhotoCaptureHandler?
     private(set) var captureDevice: AVCaptureDevice?
+    /// What the camera shows at its own 1x, in the zoom units of the close-up lens. See ``CameraLens``.
+    private(set) var zoomScale: CGFloat = 1
+    private(set) var configuredCamera: AutoScanCamera?
+    private var workAfterCapture: [() -> Void] = []
     private var mountedPhotoAngle: CGFloat = 90
     private var maxPhotoDimensions = CMVideoDimensions(width: 0, height: 0)
 
@@ -82,16 +86,19 @@ final class CameraSessionManager: NSObject, CameraFrameSource, @unchecked Sendab
 
     /// Configures the capture session.
     ///
-    /// Must be called once before `start()`. Safe to call from any queue.
+    /// Must be called before `start()`. Safe to call from any queue. Another `camera` replaces the one in use,
+    /// after a photo that is being taken.
     func configure(camera: AutoScanCamera = .standard) {
         sessionQueue.async { [weak self] in
-            self?.configureOnSessionQueue(camera: camera)
+            guard let self, camera != self.configuredCamera || !self.workAfterCapture.isEmpty else { return }
+            self.afterCapture { $0.configureOnSessionQueue(camera: camera) }
         }
     }
 
     private func configureOnSessionQueue(camera: AutoScanCamera) {
-        guard session.inputs.isEmpty else { return }
+        guard session.inputs.isEmpty || camera != configuredCamera else { return }
         session.beginConfiguration()
+        clearSession(for: camera)
         defer {
             session.commitConfiguration()
             if let device = captureDevice {
@@ -126,12 +133,28 @@ final class CameraSessionManager: NSObject, CameraFrameSource, @unchecked Sendab
             photoOutput.maxPhotoQualityPrioritization = .quality
         }
 
-        if let largest = Self.largestPhotoDimensions(in: device.activeFormat.supportedMaxPhotoDimensions) {
+        let photoSizes = device.activeFormat.supportedMaxPhotoDimensions
+        if let largest = Self.largestPhotoDimensions(in: camera.photoDimensions(from: photoSizes)) {
             photoOutput.maxPhotoDimensions = largest
             maxPhotoDimensions = largest
         }
         mountedPhotoAngle = photoOutput.connection(with: .video)?.videoRotationAngle ?? mountedPhotoAngle
+        zoomScale = CameraLens.zoomScale(of: device)
         captureDevice = device
+    }
+
+    private func clearSession(for camera: AutoScanCamera) {
+        session.inputs.forEach(session.removeInput)
+        session.outputs.forEach(session.removeOutput)
+        captureDevice = nil
+        zoomRampGeneration &+= 1
+        configuredCamera = camera
+    }
+
+    /// Runs `work` at once, or after the photo that is being taken. Must be called on the session queue.
+    private func afterCapture(_ work: @escaping (CameraSessionManager) -> Void) {
+        guard isCaptureInFlight else { return work(self) }
+        workAfterCapture.append { [weak self] in if let self { work(self) } }
     }
 
     private func makeBackCameraDevice(camera: AutoScanCamera) -> AVCaptureDevice? {
@@ -189,6 +212,9 @@ final class CameraSessionManager: NSObject, CameraFrameSource, @unchecked Sendab
         isCaptureInFlight = false
         _activeHandler = nil
         if stopAfterCapture { stopSession() }
+        let work = workAfterCapture
+        workAfterCapture = []
+        work.forEach { $0() }
     }
 
     /// Test-only accessor for queue-confined capture state.
@@ -449,9 +475,14 @@ extension CameraSessionManager {
 
     func start(owner: UUID?, onStarted: @escaping @MainActor @Sendable () -> Void) {
         sessionQueue.async { [weak self] in
-            guard let self, self.ownsCamera(owner) else { return }
-            self.resumeSession()
-            Task { @MainActor in onStarted() }
+            guard let self else { return }
+            let resume = { (manager: CameraSessionManager) in
+                guard manager.ownsCamera(owner) else { return }
+                manager.resumeSession()
+                Task { @MainActor in onStarted() }
+            }
+            // Another camera is waiting for the photo to finish, and this start is for that one.
+            if self.workAfterCapture.isEmpty { resume(self) } else { self.afterCapture(resume) }
         }
     }
 

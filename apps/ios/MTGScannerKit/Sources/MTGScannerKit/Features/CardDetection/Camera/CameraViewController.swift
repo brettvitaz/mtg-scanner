@@ -32,7 +32,9 @@ final class CameraViewController: UIViewController {
     // Device boundary injection allows hosted controls to exercise the real zoom path.
     var zoomDevice: CameraZoomDevice?
 
-    var camera: AutoScanCamera = .standard
+    var camera: AutoScanCamera = .standard {
+        didSet { if camera != oldValue, isVisible { startCamera() } }
+    }
     private(set) var previewAngle: CGFloat = 90
     lazy var makePreviewAngleSource: (CALayer) -> PreviewAngleSource? = { [sessionManager] layer in
         sessionManager.captureDevice.map { AVCaptureDevice.RotationCoordinator(device: $0, previewLayer: layer) }
@@ -46,6 +48,8 @@ final class CameraViewController: UIViewController {
     private let engine = CardDetectionEngine()
     private var renderer: DetectionOverlayRenderer?
     private var isVisible = false
+    /// False until the session runs with this controller's camera; until then its zoom can be another camera's.
+    private var isCameraReady = false
     private var desiredTorchLevel: Float = 0
     private var desiredExposureBias: Float = 0
 
@@ -103,7 +107,6 @@ final class CameraViewController: UIViewController {
         setupDetectionLayer()
         setupPinchGesture()
         wireComponents()
-        sessionManager.configure(camera: camera)
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -117,6 +120,12 @@ final class CameraViewController: UIViewController {
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         isVisible = true
+        startCamera()
+    }
+
+    private func startCamera() {
+        isCameraReady = false
+        sessionManager.configure(camera: camera)
         let engine = engine
         let autoScanFrame = onAutoScanFrame
         sessionManager.setFrameHandler(owner: frameOwner) { buffer in
@@ -125,6 +134,7 @@ final class CameraViewController: UIViewController {
         }
         startSession { [weak self] in
             guard let self, self.isVisible else { return }
+            self.isCameraReady = true
             self.followCameraAngle()
             self.applyTorchLevel(self.desiredTorchLevel)
             self.configureExposure(self.desiredExposureBias)
@@ -135,6 +145,7 @@ final class CameraViewController: UIViewController {
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         isVisible = false
+        isCameraReady = false
         stopFollowingCameraAngle()
         cancelZoom()
         sessionManager.setTorchLevel(0)
@@ -296,7 +307,7 @@ extension CameraViewController {
             return
         }
         appliedZoom = device.currentFactor?() ?? appliedZoom
-        let destination = Self.clampedZoom(start: factor, scale: 1, max: min(5, device.maximum))
+        let destination = Self.clampedZoom(start: factor, scale: 1, min: device.minimum, max: min(5, device.maximum))
         guard shouldChangeZoom?(destination) ?? true else { return }
         zoomGeneration &+= 1
         let generation = zoomGeneration
@@ -321,7 +332,7 @@ extension CameraViewController {
     }
 
     func synchronizeZoom() {
-        guard zoomDevice != nil || isVisible,
+        guard zoomDevice != nil || isCameraReady,
               let device = zoomDevice ?? CameraZoomDevice(sessionManager, owner: frameOwner) else { return }
         appliedZoom = device.currentFactor?() ?? appliedZoom
         onZoomFactorChanged?(appliedZoom)
@@ -435,7 +446,9 @@ extension CameraViewController {
         }
     }
 
-    nonisolated static func clampedZoom(start: CGFloat, scale: CGFloat, max maxFactor: CGFloat) -> CGFloat {
-        Swift.max(1, Swift.min(maxFactor, start * scale))
+    nonisolated static func clampedZoom(
+        start: CGFloat, scale: CGFloat, min minFactor: CGFloat = 1, max maxFactor: CGFloat
+    ) -> CGFloat {
+        Swift.max(minFactor, Swift.min(maxFactor, start * scale))
     }
 }

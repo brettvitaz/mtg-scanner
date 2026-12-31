@@ -31,6 +31,7 @@
       let height: Int
       let seconds: Double
       let thermalState: Int
+      let camera: PhotoCameraSettings?
     }
 
     static let standard = OfflineRunLog(
@@ -71,11 +72,11 @@
       write(entry, jpeg: jpeg, to: "\(Self.milliseconds)-\(UUID().uuidString.prefix(8))")
     }
 
-    /// Writes `<time>-photo.json` with how long finding the cards in a whole photo took.
-    func recordPhoto(cards: Int, size: CGSize, seconds: Double) {
+    /// Writes `<time>-photo.json` with how the photo was taken and how long finding its cards took.
+    func recordPhoto(cards: Int, size: CGSize, seconds: Double, camera: PhotoCameraSettings? = nil) {
       let entry = PhotoEntry(
         cards: cards, width: Int(size.width), height: Int(size.height), seconds: seconds,
-        thermalState: ProcessInfo.processInfo.thermalState.rawValue)
+        thermalState: ProcessInfo.processInfo.thermalState.rawValue, camera: camera)
       write(entry, jpeg: nil, to: "\(Self.milliseconds)-photo")
     }
 

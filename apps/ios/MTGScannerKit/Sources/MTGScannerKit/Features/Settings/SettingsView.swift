@@ -137,6 +137,14 @@ private struct SettingsForm: View {
                 .font(.footnote)
                 .foregroundStyle(.secondary)
 
+            Toggle("Main Camera in Table", isOn: $appModel.debugMainCameraInTable)
+                .accessibilityIdentifier("debug-main-camera-in-table")
+            Text("Table takes photos with the main camera instead of the ultra-wide one. "
+                 + "Zoom starts near 2×, and the same zoom shows a page at the same size with either camera. "
+                 + "If the picture stays blurry, move the phone farther away. Station doesn’t change.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+
             Toggle("Save Raw Captures to Photos", isOn: $appModel.debugSaveRawCapturesToPhotoLibrary)
 
             Text("Saves the original camera JPEG before crop or recognition for crop diagnosis.")

@@ -9,6 +9,7 @@ extension AutoScanViewModel {
     @MainActor
     func enqueueCapturedImage(_ payload: RecognitionImagePayload, cropEnabled: Bool) async {
         let offline = usesOfflineRecognition
+        let photoTakenAt = Date()
         lastCroppedImage = payload.displayImage
         let crops = offline || cropEnabled ? await cropsOfEveryCard(in: payload.displayImage) : []
         guard !crops.isEmpty else {
@@ -19,7 +20,7 @@ extension AutoScanViewModel {
             guard let cropPayload = RecognitionImagePayload.generatedJPEG(from: crop) else { continue }
             recognitionQueue.enqueue(
                 payload: cropPayload, isCropped: true, apiBaseURL: apiBaseURL, modelContext: modelContext,
-                offlineStation: offline
+                offlineStation: offline, photoTakenAt: photoTakenAt
             )
         }
     }

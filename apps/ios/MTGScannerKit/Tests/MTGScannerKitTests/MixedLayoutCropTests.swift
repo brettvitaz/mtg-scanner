@@ -94,6 +94,24 @@ final class MixedLayoutCropTests: MultiCardCropTestCase {
         try assertNames(["Liliana", "Sigarda", "Witness"], in: crops)
     }
 
+    func testWholeCardAtAnotherAngleStaysAtThePhotosEdge() async throws {
+        let service = try await makeService()
+        let cards = try await binderCards()
+        // Reya Dawnbringer's colors are close to a card back's.
+        for (degrees, distance): (CGFloat, CGFloat) in [(90, 218), (160, 380)] {
+            let photo = drawnTable([
+                PlacedCard(image: cards[0], center: CGPoint(x: 500, y: 600)),
+                PlacedCard(image: cards[1], center: CGPoint(x: 1050, y: 600)),
+                PlacedCard(image: cards[4], center: CGPoint(x: 1750, y: 1800 - distance), degrees: degrees)
+            ], cardWidth: 420, size: table)
+
+            let crops = await service.detectAndCrop(image: photo).crops
+
+            XCTAssertEqual(crops.count, 3, "turned \(degrees)")
+            try assertNames(["Liliana", "Sigarda", "Reya"], in: crops)
+        }
+    }
+
     private func binderCards() async throws -> [UIImage] {
         let cards = try await crops(in: "binder_page_1.jpg")
         return try XCTUnwrap(cards.count == 9 ? cards : nil)

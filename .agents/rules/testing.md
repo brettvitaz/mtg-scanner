@@ -40,11 +40,11 @@
 
 ## Which iOS tests to run
 Run the tests that cover the change, not the full set. The full set runs once before each phone build, on both iOS versions.
-`make ios-test` (all unit tests) takes one to two minutes, so run it for any Swift change. The interface tests take about eight, so choose from this table and pass each one as `make ios-ui-test IOS_UI_TEST_FILTER=MTGScannerUITests/<class>`.
+`make ios-test` (all unit tests) takes one to two minutes, so run it for any Swift change. The interface tests take six to eight, so choose from this table and pass each one as `make ios-ui-test IOS_UI_TEST_FILTER=MTGScannerUITests/<class>`.
 
 | Changed code | Also run |
 |---|---|
-| `Features/Scan`, `Features/AutoScan`, camera, zoom, tab bar | `CaptureControlsTests` (about 4 minutes; add `/<test>` for one control) |
+| `Features/Scan`, `Features/AutoScan`, camera, zoom, tab bar | `CaptureControlsTests` (about 3 minutes; add `/<test>` for one control) |
 | Price filter page or price fields | `PriceFilterNavigationTests`, and `MTGScannerTests` (command below) |
 | Confidence filter | `ConfidenceFilterTests` |
 | Card details, card editor, Settings, saved storage | `CardFinishTests` |

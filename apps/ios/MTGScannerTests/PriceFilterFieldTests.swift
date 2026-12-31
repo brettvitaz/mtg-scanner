@@ -28,7 +28,10 @@ final class PriceFilterFieldTests: XCTestCase {
         for key in PriceFilterEditor.Field.allCases {
             XCTAssertTrue(editor.move(to: key))
             let field = try await priceField(key, in: window)
-            field.becomeFirstResponder()
+            // Edit only once SwiftUI has shown the focus change, or its pending update can undo the first edit.
+            try await wait("focus to reach the field") {
+                field.isFirstResponder && (field.placeholder ?? "").isEmpty
+            }
             try select(1..<2, in: field)
             field.copy(nil)
             XCTAssertEqual(UIPasteboard.general.string, "2")

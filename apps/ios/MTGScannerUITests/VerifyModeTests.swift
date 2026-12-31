@@ -50,7 +50,7 @@ final class VerifyModeTests: XCTestCase {
         XCTAssertTrue(start.waitForExistence(timeout: 5))
         start.tap()
         XCTAssertTrue(app.navigationBars["1 of 1"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Counterspell"].exists)
+        XCTAssertTrue(name("Counterspell", in: app).exists)
     }
 
     func testDeletingKeepsThePictureSizeAndCanBeUndone() {
@@ -64,14 +64,14 @@ final class VerifyModeTests: XCTestCase {
         let frame = picture.frame
         app.buttons["verify-more"].tap()
         app.buttons["verify-delete"].tap()
-        XCTAssertTrue(app.staticTexts["Counterspell"].waitForExistence(timeout: 5))
+        XCTAssertTrue(name("Counterspell", in: app).waitForExistence(timeout: 5))
         XCTAssertTrue(picture.waitForExistence(timeout: 10))
         XCTAssertEqual(picture.frame.midY, frame.midY, accuracy: 1)
         XCTAssertEqual(picture.frame.height, frame.height, accuracy: 8, "Only the picture files' shapes differ")
         attachScreenshot(of: app, named: "verify-deleted")
         app.buttons["verify-undo-delete"].tap()
         XCTAssertTrue(app.navigationBars["1 of 2"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Teferi’s Protection"].exists)
+        XCTAssertTrue(name("Teferi’s Protection", in: app).exists)
     }
 
     func testSwipingUpDeletesAndTheArrowUndoesIt() {
@@ -82,11 +82,11 @@ final class VerifyModeTests: XCTestCase {
         XCTAssertTrue(picture.waitForExistence(timeout: 5))
         let start = picture.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
         start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -100)))
-        XCTAssertTrue(app.staticTexts["Teferi’s Protection"].exists, "A short swipe keeps the card")
+        XCTAssertTrue(name("Teferi’s Protection", in: app).exists, "A short swipe keeps the card")
         start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -300)))
-        XCTAssertTrue(app.staticTexts["Counterspell"].waitForExistence(timeout: 5))
+        XCTAssertTrue(name("Counterspell", in: app).waitForExistence(timeout: 5))
         app.buttons["verify-undo"].tap()
-        XCTAssertTrue(app.staticTexts["Teferi’s Protection"].waitForExistence(timeout: 5))
+        XCTAssertTrue(name("Teferi’s Protection", in: app).waitForExistence(timeout: 5))
     }
 
     func testClearingMarksMakesEveryCardUnverified() {
@@ -172,6 +172,25 @@ final class VerifyModeTests: XCTestCase {
         return CGFloat(pixel[0]) / 255
     }
 
+    func testAnUncertainCardSaysHowLikelyItIsUntilItIsDecided() {
+        let app = launchResults()
+        defer { app.terminate() }
+        openVerify(in: app)
+        let printing = app.buttons["verify-printing"]
+        XCTAssertTrue(printing.waitForExistence(timeout: 5))
+        let picture = app.images["Recognized card"].frame
+        XCTAssertEqual(printing.value as? String ?? "", "")
+        app.buttons["verify-accept"].tap()
+        XCTAssertTrue(app.navigationBars["2 of 2"].waitForExistence(timeout: 5))
+        XCTAssertEqual(printing.value as? String, "Printing uncertain, about 60% likely")
+        XCTAssertEqual(app.images["Recognized card"].frame.size, picture.size)
+        attachScreenshot(of: app, named: "verify-confidence")
+        app.buttons["verify-accept"].tap()
+        app.buttons["verify-undo"].tap()
+        XCTAssertTrue(printing.waitForExistence(timeout: 5))
+        XCTAssertEqual(printing.value as? String ?? "", "")
+    }
+
     func testShowScanIsAlwaysOneTapAway() {
         let app = launchResults()
         defer { app.terminate() }
@@ -182,6 +201,17 @@ final class VerifyModeTests: XCTestCase {
         button.tap()
         XCTAssertEqual(button.label, "Show Artwork")
         attachScreenshot(of: app, named: "verify-scan")
+    }
+
+    func testTappingTheNameChangesTheCard() {
+        let app = launchResults()
+        defer { app.terminate() }
+        openVerify(in: app)
+        let title = name("Teferi’s Protection", in: app)
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        title.tap()
+        XCTAssertTrue(app.textFields["Card name"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Change Card"].exists)
     }
 
     func testChangeCardOpensReadyToType() {
@@ -196,6 +226,10 @@ final class VerifyModeTests: XCTestCase {
         app.typeText("Coun")
         XCTAssertEqual(field.value as? String, "Coun")
         attachScreenshot(of: app, named: "verify-change-card")
+    }
+
+    private func name(_ title: String, in app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(identifier: "verify-name").matching(NSPredicate(format: "label == %@", title)).firstMatch
     }
 
     private func openVerify(in app: XCUIApplication) {

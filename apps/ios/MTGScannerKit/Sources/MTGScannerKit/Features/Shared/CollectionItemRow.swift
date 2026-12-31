@@ -156,9 +156,7 @@ private extension CollectionItemRow {
                 .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                 .truncationMode(.tail)
             if item.foil {
-                Image(systemName: "sparkles")
-                    .font(.system(size: 10))
-                    .foregroundStyle(Rarity.rare.badgeColor)
+                FoilMark(isFoil: true, size: 10)
                     .accessibilityHidden(true)
             }
         }

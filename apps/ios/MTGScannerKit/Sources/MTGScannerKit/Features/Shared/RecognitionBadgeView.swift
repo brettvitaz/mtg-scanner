@@ -45,7 +45,7 @@ struct RecognitionBadgeView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text(summary)
+            Text([summary, recognitionQueue.problem].compactMap(\.self).joined(separator: "\n"))
         }
     }
 
@@ -87,5 +87,34 @@ struct RecognitionBadgeView: View {
         guard showsThumbnail else { return summary }
         if recognitionQueue.pendingCount > 0 { return "\(recognitionQueue.pendingCount) pending" }
         return "\(recognitionQueue.failedCount) failed"
+    }
+}
+
+/// Says why the latest scan failed, next to the capture controls.
+struct RecognitionProblemView: View {
+    let message: String
+    var onDismiss: (() -> Void)?
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Label(message, systemImage: "exclamationmark.triangle.fill")
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.leading, 12)
+                .padding(.trailing, onDismiss == nil ? 12 : 0)
+                .padding(.vertical, 8)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("capture-recognition-problem")
+            if let onDismiss {
+                Button("Dismiss message", systemImage: "xmark", action: onDismiss)
+                    .labelStyle(.iconOnly)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+                    .accessibilityIdentifier("capture-recognition-problem-dismiss")
+            }
+        }
+        .font(.caption)
+        .foregroundStyle(.white)
+        .background(.black.opacity(0.65), in: RoundedRectangle(cornerRadius: 16))
+        .captureControlSurface(in: RoundedRectangle(cornerRadius: 16))
     }
 }

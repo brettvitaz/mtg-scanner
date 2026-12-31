@@ -56,6 +56,25 @@ struct RecognitionImagePayload: @unchecked Sendable {
         )
     }
 
+    /// The part of a camera photo that the preview shows. The preview keeps the middle of the picture and
+    /// cuts off what doesn't fit the screen, which on an unfolded phone is much of the top and bottom.
+    /// `aspect` is the preview's width divided by its height.
+    func visible(inPreviewAspect aspect: CGFloat) -> RecognitionImagePayload {
+        guard let source = displayImage.cgImage else { return self }
+        let isStoredSideways = [.left, .right, .leftMirrored, .rightMirrored].contains(displayImage.imageOrientation)
+        let target = isStoredSideways ? 1 / aspect : aspect
+        let full = CGSize(width: source.width, height: source.height)
+        let size = CGSize(
+            width: min(full.width, (full.height * target).rounded()),
+            height: min(full.height, (full.width / target).rounded()))
+        guard full.width - size.width > 1 || full.height - size.height > 1 else { return self }
+        let origin = CGPoint(
+            x: ((full.width - size.width) / 2).rounded(), y: ((full.height - size.height) / 2).rounded())
+        guard let cut = source.cropping(to: CGRect(origin: origin, size: size)) else { return self }
+        let image = UIImage(cgImage: cut, scale: displayImage.scale, orientation: displayImage.imageOrientation)
+        return Self.generatedJPEG(from: image) ?? self
+    }
+
     private static func isJPEG(_ data: Data) -> Bool {
         data.count >= 2 && data[data.startIndex] == 0xFF && data[data.startIndex + 1] == 0xD8
     }

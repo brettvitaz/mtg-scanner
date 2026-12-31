@@ -59,6 +59,7 @@ final class RecognitionQueue {
         let capturedAt: Date
         let offlineStation: Bool
         let automatic: Bool
+        let sessionID: UUID?
         var retryCount: Int = 0
     }
 
@@ -104,13 +105,14 @@ final class RecognitionQueue {
         modelContext: ModelContext?,
         offlineStation: Bool = false,
         automatic: Bool = false,
+        sessionID: UUID? = nil,
         capturedAt: Date = Date()
     ) {
         let filename = "scan-\(UUID().uuidString.prefix(8)).\(payload.preferredFilenameExtension)"
         let job = Job(
             payload: payload, filename: filename, apiBaseURL: apiBaseURL,
             modelContext: modelContext, isCropped: isCropped, capturedAt: capturedAt, offlineStation: offlineStation,
-            automatic: automatic
+            automatic: automatic, sessionID: sessionID
         )
         pendingJobs.append(job)
         pendingCount += 1
@@ -224,10 +226,12 @@ final class RecognitionQueue {
             item.attachOfflineResultEvidence(payload: job.payload)
             item.isPrintingUncertain = RecognizedCard.isLowConfidence(scan.card.confidence)
             item.addedAt = job.capturedAt
-            let earlier = lastOffline?.untouchedItem(replacedBy: scan, capturedAt: job.capturedAt, in: context)
+            let earlier = lastOffline?.untouchedItem(
+                replacedBy: scan, capturedAt: job.capturedAt, sessionID: job.sessionID, in: context)
             let saved = earlier.map { $0.replaced(by: item, in: context) } ?? item
             if earlier == nil { context.insert(item) }
-            lastOffline = OfflineSavedScan(id: scan.id, item: saved, capturedAt: job.capturedAt)
+            lastOffline = OfflineSavedScan(
+                id: scan.id, item: saved, capturedAt: job.capturedAt, sessionID: job.sessionID)
             // A replaced card was already counted and announced.
             guard earlier == nil else { return }
             onCardIdentified?(scan.card)

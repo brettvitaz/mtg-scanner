@@ -10,19 +10,23 @@ struct OfflineSavedScan {
     private let id: UUID
     private let saved: CardItemSnapshot
     private let capturedAt: Date
+    private let sessionID: UUID?
 
-    init(id: UUID, item: CollectionItem, capturedAt: Date) {
+    init(id: UUID, item: CollectionItem, capturedAt: Date, sessionID: UUID?) {
         self.id = id
         saved = CardItemSnapshot(item)
         self.capturedAt = capturedAt
+        self.sessionID = sessionID
     }
 
     /// The saved card, if the scan replaces it and nobody has edited, filed or deleted it since.
+    /// Another session can have another zoom, which makes a second copy look like the first one lying flatter.
     @MainActor
     func untouchedItem(
-        replacedBy scan: OfflineScan, capturedAt later: Date, in context: ModelContext
+        replacedBy scan: OfflineScan, capturedAt later: Date, sessionID: UUID?, in context: ModelContext
     ) -> CollectionItem? {
-        guard scan.replaces == id, (0...Self.longestPush).contains(later.timeIntervalSince(capturedAt)) else {
+        guard scan.replaces == id, let sessionID, sessionID == self.sessionID,
+              (0...Self.longestPush).contains(later.timeIntervalSince(capturedAt)) else {
             return nil
         }
         let itemID = saved.id

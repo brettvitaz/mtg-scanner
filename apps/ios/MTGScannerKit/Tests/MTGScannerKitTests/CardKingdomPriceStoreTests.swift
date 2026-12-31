@@ -116,7 +116,7 @@ final class CardKingdomPriceStoreTests: XCTestCase {
 }
 
 actor FakePriceSite {
-    enum Answer { case file, newer, unchanged, offline, blocked, garbage, empty }
+    enum Answer { case file, newer, newerSameDate, unchanged, offline, blocked, garbage, empty }
 
     private(set) var requests = [URLRequest]()
     private var answer = Answer.file
@@ -127,9 +127,8 @@ actor FakePriceSite {
         requests.append(request)
         switch answer {
         case .file: return try respond(200, Self.catalog)
-        case .newer:
-            return try respond(200, Self.catalog.replacingOccurrences(of: "1.50", with: "2.50"),
-                               modified: "Thu, 31 Dec 2026 09:11:02 GMT")
+        case .newer: return try respond(200, Self.newCatalog, modified: "Thu, 31 Dec 2026 09:11:02 GMT")
+        case .newerSameDate: return try respond(200, Self.newCatalog)
         case .unchanged: return try respond(304, "")
         case .offline: throw URLError(.notConnectedToInternet)
         case .blocked: return try respond(403, "<html></html>")
@@ -150,6 +149,8 @@ actor FakePriceSite {
         ) else { throw URLError(.badServerResponse) }
         return (file, response)
     }
+
+    private static let newCatalog = catalog.replacingOccurrences(of: "1.50", with: "2.50")
 
     /// The second Lightning Bolt shares its Scryfall ID with the first, as some variations do.
     private static let catalog = """

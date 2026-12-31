@@ -12,7 +12,7 @@ struct CardListPricing {
 
 struct PriceRefreshTrigger: Equatable {
     let itemIDs: [UUID]
-    let pricesUpdatedAt: Date?
+    let priceListInstallCount: Int
 }
 
 struct CardPriceTotal {

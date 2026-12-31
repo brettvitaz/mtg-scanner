@@ -17,26 +17,11 @@ final class OfflineTableRecognitionTests: XCTestCase {
         XCTAssertNil(table.queue.problem)
     }
 
-    func testEveryCardTheModelFindsIsRecognizedWhenCroppingSeparatesFewer() async throws {
-        // Measured on a photo of four cards: the cropper separated one of them, the card model found all four.
-        let boxes = [0.0, 0.25, 0.5, 0.75].map { CGRect(x: $0, y: 0.3, width: 0.2, height: 0.3) }
-        let table = try makeTable(crops: 1, boxes: boxes) { _, _ in
-            RecognizedCard(title: "Lightning Bolt", confidence: 0.98)
-        }
-        await table.scan.enqueueCapturedImage(try makePayload(), cropEnabled: true)
+    func testOnDeviceRecognitionAlwaysSeparatesCards() async throws {
+        let table = try makeTable(crops: 4) { _, _ in RecognizedCard(title: "Lightning Bolt", confidence: 0.98) }
+        await table.scan.enqueueCapturedImage(try makePayload(), cropEnabled: false)
         let titles = try await table.titles()
         XCTAssertEqual(titles.count, 4)
-    }
-
-    func testTablePhotoWithoutSeparateCardsUsesTheCardModel() async throws {
-        for cropEnabled in [true, false] {
-            let table = try makeTable(crops: 0, boxes: [CGRect(x: 0.2, y: 0.2, width: 0.4, height: 0.6)]) { _, _ in
-                RecognizedCard(title: "Lightning Bolt", confidence: 0.98)
-            }
-            await table.scan.enqueueCapturedImage(try makePayload(), cropEnabled: cropEnabled)
-            let titles = try await table.titles()
-            XCTAssertEqual(titles, ["Lightning Bolt"], "Cropping: \(cropEnabled)")
-        }
     }
 
     func testTablePhotoWithoutACardSaysWhy() async throws {
@@ -112,7 +97,7 @@ final class OfflineTableRecognitionTests: XCTestCase {
 
     /// A Table scanner with on-device recognition turned on. `crops` is how many cards the photo splits into.
     private func makeTable(
-        crops: Int, boxes: [CGRect] = [],
+        crops: Int,
         recognize: @escaping @Sendable (Data, Bool) async throws -> RecognizedCard
     ) throws -> Table {
         let name = "offline-table-tests-\(UUID())"
@@ -123,10 +108,9 @@ final class OfflineTableRecognitionTests: XCTestCase {
         let queue = makeQueue(offline: recognize)
         let scan = AutoScanViewModel(
             recognitionQueue: queue,
-            detectBoxes: { _ in boxes },
             cropImage: { image, hint in
-                let found = hint == nil ? crops : 1
-                return CardCropResult(crops: Array(repeating: image, count: found), detectedCount: found)
+                XCTAssertNil(hint, "The cropper looks for the cards itself")
+                return CardCropResult(crops: Array(repeating: image, count: crops), detectedCount: crops)
             }
         )
         let container = try makeContainer()

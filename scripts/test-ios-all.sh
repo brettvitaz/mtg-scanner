@@ -4,9 +4,14 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 versions=(18.6 26.5)
-# Two simulators for each version, one for each interface test part below. Three are no faster, and with four
-# the Mac is so busy that tests fail.
-devices=("iPhone 16" "iPhone 16 Pro" "iPhone 17" "iPhone 17 Pro")
+# At most two simulators for each version, one for each interface test part below. Three are no faster, and with
+# four the Mac is so busy that tests fail. With one, it runs both parts, which takes longer.
+# Only simulators that already exist are used; none are created or erased.
+per_version=${IOS_TEST_ALL_SIMULATORS:-2}
+if [[ $per_version != 1 && $per_version != 2 ]]; then
+  echo "IOS_TEST_ALL_SIMULATORS must be 1 or 2"
+  exit 1
+fi
 ui=MTGScannerUITests
 second=("$ui/CaptureControlsTests" "$ui/ConfidenceFilterTests" "$ui/PriceFilterNavigationTests")
 # The first part is everything the second leaves out, so that a new test class always runs.
@@ -27,18 +32,6 @@ build() {
   }
 }
 
-simulator() { # <iOS version> <name>
-  xcrun simctl list devices available -j | python3 -c '
-import json, sys
-runtime = "iOS-" + sys.argv[1].replace(".", "-")
-for key, devices in json.load(sys.stdin)["devices"].items():
-    if key.endswith(runtime):
-        for device in devices:
-            if device["name"] == sys.argv[2]:
-                print(device["udid"]); sys.exit()
-sys.exit(f"No {sys.argv[2]} simulator for iOS {sys.argv[1]}")' "$1" "$2"
-}
-
 run() { # <label> <xctestrun> <simulator> [test filters]
   local label=$1 products=$2 id=$3
   shift 3
@@ -48,14 +41,23 @@ run() { # <label> <xctestrun> <simulator> [test filters]
     -resultBundlePath "$out/$label.xcresult" "$@" >"$out/$label.log" 2>&1
 }
 
-ids=()
 booted=()
-for i in "${!devices[@]}"; do ids+=("$(simulator "${versions[i / 2]}" "${devices[i]}")"); done
-for id in "${ids[@]}"; do
-  if xcrun simctl boot "$id" 2>/dev/null; then booted+=("$id"); fi
-done
 # Leave simulators that were already running alone.
 trap 'for id in ${booted[@]+"${booted[@]}"}; do xcrun simctl shutdown "$id" || true; done' EXIT
+ids=()      # every simulator used
+first=()    # the first and the second one for each version; the second can be empty
+other=()
+for version in "${versions[@]}"; do
+  found=$(python3 scripts/ios_test_simulators.py "$version" "$per_version")
+  echo "iOS $version: $(cut -d' ' -f2- <<<"$found" | paste -sd, - | sed 's/,/, /')"
+  first+=("$(sed -n '1s/ .*//p' <<<"$found")")
+  other+=("$(sed -n '2s/ .*//p' <<<"$found")")
+done
+for id in "${first[@]}" "${other[@]}"; do
+  [[ -n $id ]] || continue
+  ids+=("$id")
+  if xcrun simctl boot "$id" 2>/dev/null; then booted+=("$id"); fi
+done
 
 echo "Building..."
 rm -f "$derived"/Build/Products/*.xctestrun
@@ -69,16 +71,22 @@ echo "Simulators ready at ${SECONDS}s"
 
 pids=()
 labels=()
-for v in 0 1; do
-  run "kit-${versions[v]}" "$kit" "${ids[v * 2]}" &
+start() { # same arguments as run
+  run "$@" &
   pids+=($!)
-  labels+=("kit-${versions[v]}")
-  for part in "${!parts[@]}"; do
+  labels+=("$1")
+}
+for v in "${!versions[@]}"; do
+  version=${versions[v]}
+  start "kit-$version" "$kit" "${first[v]}"
+  if [[ -n ${other[v]} ]]; then
     # shellcheck disable=SC2086 # each part is a list of arguments
-    run "app$((part + 1))-${versions[v]}" "$app" "${ids[v * 2 + part]}" ${parts[part]} &
-    pids+=($!)
-    labels+=("app$((part + 1))-${versions[v]}")
-  done
+    start "app1-$version" "$app" "${first[v]}" ${parts[0]}
+    # shellcheck disable=SC2086
+    start "app2-$version" "$app" "${other[v]}" ${parts[1]}
+  else
+    start "app-$version" "$app" "${first[v]}"
+  fi
 done
 
 failed=0

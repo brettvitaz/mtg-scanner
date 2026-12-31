@@ -39,8 +39,7 @@ final class CardFinishTests: XCTestCase {
         XCTAssertEqual(foil.value as? String, "0")
         // SwiftUI exposes the whole row as a switch; its center is outside the thumb.
         foil.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
-        let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '1'"), object: foil)
-        XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 5), .completed)
+        XCTAssertTrue(foil.waitUntil("value == '1'", timeout: 5))
         capture("editor")
         app.buttons["card-edit-save"].tap()
         XCTAssertTrue(foil.waitForNonExistence(timeout: 5), "Save must dismiss the editor")
@@ -67,8 +66,7 @@ final class CardFinishTests: XCTestCase {
         let toggle = openOfflineRecognitionToggle()
         XCTAssertEqual(toggle.value as? String, "0")
         toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
-        let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '1'"), object: toggle)
-        XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 5), .completed)
+        XCTAssertTrue(toggle.waitUntil("value == '1'", timeout: 5))
         capture("offline-station-recognition-opt-in")
 
         app.terminate()
@@ -112,9 +110,8 @@ final class CardFinishTests: XCTestCase {
 
     private func assertFinish(_ expected: String) {
         let finish = app.otherElements["card-detail-finish"]
-        let predicate = NSPredicate(format: "value == %@", expected)
-        let result = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: predicate, object: finish)], timeout: 5)
-        XCTAssertEqual(result, .completed, "Expected saved finish \(expected); found \(finish.debugDescription)")
+        XCTAssertTrue(finish.waitUntil("value == %@", expected, timeout: 5),
+                      "Expected saved finish \(expected); found \(finish.debugDescription)")
     }
 
     private func capture(_ name: String) {

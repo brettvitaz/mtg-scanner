@@ -31,3 +31,17 @@ def test_foil_star_needs_an_old_frame_foil_that_shows_it(change: dict, expected:
     card = PROMO | change
     assert stage.has_foil_star(card) is expected
     assert stage.catalog_row(card).get("foil_star", False) is expected
+
+
+@pytest.mark.parametrize(("change", "expected"), [
+    ({"set": "tsb", "released_at": "2006-10-06", "finishes": ["nonfoil", "foil"]}, True),
+    ({"set": "dmr", "released_at": "2023-01-13", "finishes": ["nonfoil", "foil"]}, True),
+    ({"released_at": "1998-09-26"}, True),
+    ({"released_at": "2006-10-06", "finishes": ["nonfoil"]}, False),
+    ({"frame": "2015", "released_at": "2023-01-13"}, False),
+    ({"id": SILENT_SPECTER}, False),
+    ({}, False),
+])
+def test_old_frame_foils_from_other_years_may_have_the_star(change: dict, expected: bool) -> None:
+    row = stage.catalog_row(PROMO | change)
+    assert row.get("may_have_foil_star", False) is expected

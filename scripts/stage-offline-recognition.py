@@ -93,14 +93,23 @@ def catalog_row(card: dict) -> dict:
         row["foil"] = "nonfoil" not in card["finishes"]
     if has_foil_star(card):
         row["foil_star"] = True
+    elif has_old_frame_foil(card) and card["id"] not in STARLESS_FOILS:
+        row["may_have_foil_star"] = True
     return row
 
 
+def has_old_frame_foil(card: dict) -> bool:
+    return "foil" in card["finishes"] and card["frame"] == "1997"
+
+
 def has_foil_star(card: dict) -> bool:
-    """Whether this printing's foil copies carry the shooting star; see OfflineFoilStar."""
+    """Whether this printing's foil copies carry the shooting star; see OfflineFoilStar.
+
+    Old-frame foils from other years, such as Time Spiral Timeshifted, may have it too, but that wasn't checked.
+    """
     return (
-        "foil" in card["finishes"] and card["frame"] == "1997"
-        and "1999" <= card["released_at"][:4] <= "2003" and card["id"] not in STARLESS_FOILS
+        has_old_frame_foil(card) and "1999" <= card["released_at"][:4] <= "2003"
+        and card["id"] not in STARLESS_FOILS
     )
 
 

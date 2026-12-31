@@ -16,11 +16,14 @@
     let foil: Bool?
     /// True when this printing's foil copies carry the shooting star; see `OfflineFoilStar`.
     var foilStar: Bool?
+    /// True for an old-frame foil from another year, which nobody checked for the star.
+    var mayHaveFoilStar: Bool?
 
     enum CodingKeys: String, CodingKey {
       case id, name, set, artist, year, promo, odd, foil
       case collectorNumber = "collector_number"
       case foilStar = "foil_star"
+      case mayHaveFoilStar = "may_have_foil_star"
     }
 
     /// The full name plus the name of each face.

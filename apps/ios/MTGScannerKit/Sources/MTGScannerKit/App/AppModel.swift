@@ -346,10 +346,12 @@ extension AppModel {
 // MARK: - Prices
 
 extension AppModel {
-    /// Brings the local price list up to date when it is due.
+    /// Brings the local price list up to date when it is due. The download is large, so it never
+    /// starts while a camera tab is open.
     func updatePrices() async {
         guard let priceStore else { return }
         pricesUpdatedAt = await priceStore.updatedAt
+        guard !selectedTab.usesCamera else { return }
         await priceStore.updateIfNeeded()
         pricesUpdatedAt = await priceStore.updatedAt
     }
@@ -364,6 +366,11 @@ extension AppModel {
         return try await apiClient.fetchPrice(
             name: name, scryfallId: scryfallId, isFoil: isFoil, baseURL: apiBaseURL
         )
+    }
+
+    /// Changes when a list's saved prices need another look: other cards, or a newer price list.
+    func priceRefreshTrigger(for items: [CollectionItem]) -> PriceRefreshTrigger {
+        PriceRefreshTrigger(itemIDs: items.map(\.id), pricesUpdatedAt: pricesUpdatedAt)
     }
 
     func refreshPrices(for items: [CollectionItem]) async {

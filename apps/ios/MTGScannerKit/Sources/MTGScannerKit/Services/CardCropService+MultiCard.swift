@@ -1,4 +1,5 @@
 import CoreGraphics
+import OSLog
 import UIKit
 import Vision
 
@@ -7,13 +8,21 @@ extension CardCropService {
     /// so weaker boxes count here than in live detection.
     static let modelConfidence: Float = 0.4
 
-    /// The bundled card model, or nil where the bundle has none, such as in package tests.
-    static let bundledDetector: CardBoxDetector? = YOLOCardDetector().map(cardBoxDetector)
+    /// The bundled card model, loaded on first use. Nil where the bundle has none, such as in package tests.
+    static let bundledDetector: CardBoxDetector? = {
+        guard let detector = YOLOCardDetector() else {
+            Logger(subsystem: "MTGScanner", category: "CardCrop")
+                .error("The card model could not be loaded. Photos are searched for rectangles instead.")
+            return nil
+        }
+        return cardBoxDetector(detector)
+    }()
 
     static func cardBoxDetector(_ detector: YOLOCardDetector) -> CardBoxDetector {
         detector.confidenceThreshold = modelConfidence
         nonisolated(unsafe) let detector = detector
-        return { detector.detect(in: $0) }
+        // A photo takes hundreds of pictures, whose memory would otherwise be held until the whole search ends.
+        return { picture in autoreleasepool { detector.detect(in: picture) } }
     }
 
     /// How closely corners found by Vision must match the card model's box.
@@ -33,6 +42,9 @@ extension CardCropService {
     private static let searchSide: CGFloat = 1080
     /// The model copes with this much tilt in degrees.
     private static let toleratedTilt: CGFloat = 4
+
+    /// Crops of sideways cards are turned clockwise to stand upright; see `cropCard`.
+    private static let sidewaysTurn: CGFloat = 90
 
     private struct SearchedView {
         let degrees: CGFloat
@@ -72,11 +84,16 @@ extension CardCropService {
         var image: UIImage
         /// Where the card is in the photo, whichever way the photo was turned to find it.
         let center: CGPoint
-        let area: CGFloat
+        /// Pixels in the photo.
+        let size: CGSize
         /// False when the card reaches the photo's edge, so a part of it may be missing.
         let isInsidePhoto: Bool
+        /// True when the card's own corners were found, so that `size` is right even for a tilted card.
+        let hasCorners: Bool
         /// How far to turn the photo, in degrees clockwise, for the card to stand as in `image`.
         var turn: CGFloat
+
+        var area: CGFloat { size.width * size.height }
 
         func covers(_ point: CGPoint) -> Bool {
             // A third of the longer side stays inside the card at any angle. The center of half a split card is
@@ -96,8 +113,13 @@ extension CardCropService {
             return CardCropResult(crops: [], detectedCount: 0)
         }
         for view in views {
-            cards += extraCards(in: view, of: cgImage, besides: cards, detect: detect)
+            cards += autoreleasepool { extraCards(in: view, of: cgImage, besides: cards, detect: detect) }
         }
+        // Each view already did this for its own cards, but a card at another angle may be the only one in its view.
+        // A tilted card's box is larger than the card, so at the photo's edge only corners show that it is whole.
+        cards = MultiCardSearch.droppingPartialCards(
+            cards, size: { $0.isInsidePhoto || $0.hasCorners ? $0.size : .zero }, isInside: \.isInsidePhoto
+        )
         let fronts = cards.filter { !$0.isBack }
         if !fronts.isEmpty { cards = fronts }
         for index in CropOrientation.indicesUpsideDown(in: cards.map(\.image)) {
@@ -112,7 +134,8 @@ extension CardCropService {
         in views: [SearchedView], of cgImage: CGImage, detect: CardBoxDetector
     ) -> [FoundCard]? {
         for view in views {
-            if let main = mainCards(in: view, among: views, of: cgImage, detect: detect) { return main }
+            let main = autoreleasepool { mainCards(in: view, among: views, of: cgImage, detect: detect) }
+            if let main { return main }
         }
         return nil
     }
@@ -150,10 +173,12 @@ extension CardCropService {
     /// Searches the reduced photo at each turn, best first.
     private func searchedViews(of cgImage: CGImage, detect: CardBoxDetector) -> [SearchedView] {
         let scale = min(1, Self.searchSide / CGFloat(min(cgImage.width, cgImage.height)))
-        return Self.turns.compactMap { degrees -> SearchedView? in
-            guard let photo = TurnedPhoto(cgImage, degrees: degrees, scale: scale) else { return nil }
-            let cards = search(photo, detect: detect)
-            return cards.isEmpty ? nil : SearchedView(degrees: degrees, photo: photo, cards: cards)
+        return Self.turns.compactMap { degrees in
+            autoreleasepool {
+                guard let photo = TurnedPhoto(cgImage, degrees: degrees, scale: scale) else { return nil }
+                let cards = search(photo, detect: detect)
+                return cards.isEmpty ? nil : SearchedView(degrees: degrees, photo: photo, cards: cards)
+            }
         }.sorted { $0.score > $1.score }
     }
 
@@ -260,12 +285,13 @@ extension CardCropService {
         _ box: CGRect, in photo: TurnedPhoto, from cgImage: CGImage, mayBeHalf: Bool
     ) -> FoundCard? {
         if mayBeHalf, let whole = splitCard(around: photo.photoRect(box), in: cgImage) { return whole }
-        return crop(box: box, from: photo.image, photo: photo.size).map {
-            FoundCard(
-                image: $0, center: photo.photoPoint(CGPoint(x: box.midX, y: box.midY)),
-                area: photo.photoArea(box), isInsidePhoto: photo.isInsidePhoto(box), turn: photo.degrees
-            )
-        }
+        guard let crop = crop(box: box, from: photo.image, photo: photo.size) else { return nil }
+        let size = crop.outline ?? box.size
+        return FoundCard(
+            image: crop.image, center: photo.photoPoint(CGPoint(x: box.midX, y: box.midY)),
+            size: photo.photoSize(size), isInsidePhoto: photo.isInsidePhoto(box), hasCorners: crop.outline != nil,
+            turn: photo.degrees + (size.width > size.height ? Self.sidewaysTurn : 0)
+        )
     }
 
     /// The whole split card, such as Wear // Tear, when `half` is one of its two card-shaped halves.
@@ -281,8 +307,8 @@ extension CardCropService {
                   let image = cropCard(from: cgImage, observation: quad) else { continue }
             return FoundCard(
                 image: image, center: CGPoint(x: box.midX, y: box.midY),
-                area: box.width * box.height, isInsidePhoto: true,
-                turn: box.width > box.height ? 90 : 0 // `cropCard` turns sideways cards clockwise.
+                size: box.size, isInsidePhoto: true, hasCorners: true,
+                turn: box.width > box.height ? Self.sidewaysTurn : 0
             )
         }
         return nil
@@ -316,11 +342,16 @@ extension CardCropService {
         )
     }
 
-    private func crop(box: CGRect, from cgImage: CGImage, photo: CGSize) -> UIImage? {
+    /// `outline` is the size of the card's own outline, or nil when its corners weren't found.
+    private func crop(
+        box: CGRect, from cgImage: CGImage, photo: CGSize
+    ) -> (image: UIImage, outline: CGSize?)? {
         let visionBox = visionBox(box, in: photo)
-        let match = corners(near: visionBox, in: cgImage, photo: photo)
-        return match.flatMap { cropCard(from: cgImage, observation: $0) }
-            ?? axisAlignedVisionCrop(from: cgImage, visionBox: visionBox)
+        if let match = corners(near: visionBox, in: cgImage, photo: photo),
+           let image = cropCard(from: cgImage, observation: match) {
+            return (image, sides(of: match, photo: photo))
+        }
+        return axisAlignedVisionCrop(from: cgImage, visionBox: visionBox).map { ($0, nil) }
     }
 
     /// The card's real corners, so that tilted cards are straightened.
@@ -338,6 +369,15 @@ extension CardCropService {
     }
 
     private func isCardShaped(_ observation: VNRectangleObservation, photo: CGSize) -> Bool {
+        let sides = sides(of: observation, photo: photo)
+        guard sides.width > 0, sides.height > 0 else { return false }
+        let target = RectangleFilter.targetAspectRatio
+        return abs(min(sides.width, sides.height) / max(sides.width, sides.height) - target)
+            <= target * Self.shapeTolerance
+    }
+
+    /// The outline's average width and height in pixels.
+    private func sides(of observation: VNRectangleObservation, photo: CGSize) -> CGSize {
         func side(_ a: CGPoint, _ b: CGPoint) -> CGFloat {
             hypot((a.x - b.x) * photo.width, (a.y - b.y) * photo.height)
         }
@@ -345,9 +385,7 @@ extension CardCropService {
             + side(observation.bottomLeft, observation.bottomRight)
         let height = side(observation.topLeft, observation.bottomLeft)
             + side(observation.topRight, observation.bottomRight)
-        guard width > 0, height > 0 else { return false }
-        let target = RectangleFilter.targetAspectRatio
-        return abs(min(width, height) / max(width, height) - target) <= target * Self.shapeTolerance
+        return CGSize(width: width / 2, height: height / 2)
     }
 }
 

@@ -123,7 +123,21 @@ enum MultiCardSearch {
         for candidate in ranked where !kept.contains(where: { overlap($0.rect, candidate.rect) >= maximumOverlap }) {
             kept.append(candidate)
         }
-        return droppingPartialCards(kept, isInside: isInside)
+        return droppingPartialCards(kept, size: \.rect.size) { isInside($0.rect) }
+    }
+
+    /// Drops cards cut off by the photo's edge, unless nothing else was found.
+    static func droppingPartialCards<Card>(
+        _ cards: [Card], size: (Card) -> CGSize, isInside: (Card) -> Bool
+    ) -> [Card] {
+        let whole = cards.filter(isInside).map(size)
+        guard !whole.isEmpty else { return cards }
+        let short = median(whole.map { min($0.width, $0.height) }) * wholeCardSide
+        let long = median(whole.map { max($0.width, $0.height) }) * wholeCardSide
+        return cards.filter { card in
+            let size = size(card)
+            return isInside(card) || (min(size.width, size.height) >= short && max(size.width, size.height) >= long)
+        }
     }
 
     /// The part of the smaller rectangle that the other one covers.
@@ -183,18 +197,6 @@ private extension MultiCardSearch {
             RectangleFilter.iou(candidate.rect, other.rect) > sameBoxIoU ? sum + other.confidence : sum
         }
         return support * (1 - abs(aspect(candidate.rect) - RectangleFilter.targetAspectRatio))
-    }
-
-    /// Drops cards cut off by the photo's edge, unless nothing else was found.
-    static func droppingPartialCards(_ cards: [Candidate], isInside: (CGRect) -> Bool) -> [Candidate] {
-        let inside = cards.map(\.rect).filter(isInside)
-        guard !inside.isEmpty else { return cards }
-        let short = median(inside.map { min($0.width, $0.height) }) * wholeCardSide
-        let long = median(inside.map { max($0.width, $0.height) }) * wholeCardSide
-        return cards.filter { card in
-            let sides = (min(card.rect.width, card.rect.height), max(card.rect.width, card.rect.height))
-            return isInside(card.rect) || (sides.0 >= short && sides.1 >= long)
-        }
     }
 
     static func median(_ values: [CGFloat]) -> CGFloat {

@@ -26,17 +26,19 @@ class MultiCardCropTestCase: XCTestCase {
         return try XCTUnwrap(cards.count == 9 ? cards : nil)
     }
 
-    func makeService() async throws -> CardCropService {
-        try await Self.makeService()
+    /// `moved` changes the card model's boxes.
+    func makeService(
+        moved: @escaping @Sendable (CGRect) -> CGRect = { $0 }
+    ) async throws -> CardCropService {
+        let detectCards = try await Self.detector()
+        return CardCropService {
+            { detectCards($0).map { CardBoundingBox(rect: moved($0.rect), confidence: $0.confidence) } }
+        }
     }
 
-    private static func makeService() async throws -> CardCropService {
-        if let model = try MacCardModel.ifRunning() {
-            let detectCards: CardBoxDetector = { model.detect(in: $0) }
-            return CardCropService { detectCards }
-        }
-        let detectCards = try await simulatorDetector()
-        return CardCropService { detectCards }
+    private static func detector() async throws -> CardBoxDetector {
+        if let model = try MacCardModel.ifRunning() { return { model.detect(in: $0) } }
+        return try await simulatorDetector()
     }
 
     /// Always runs the card model in the simulator.
@@ -50,7 +52,8 @@ class MultiCardCropTestCase: XCTestCase {
     }
 
     static func crops(in photo: UIImage) async throws -> [UIImage] {
-        try await makeService().detectAndCrop(image: photo).crops
+        let detectCards = try await detector()
+        return await CardCropService { detectCards }.detectAndCrop(image: photo).crops
     }
 
     func loadSample(_ name: String) throws -> UIImage {

@@ -28,6 +28,9 @@ extension CardCropService {
     /// How closely corners found by Vision must match the card model's box.
     private static let minimumCornerMatch: CGFloat = 0.80
     private static let cornerSearchMargin: CGFloat = 0.08
+    /// How much further out the repeated outline searches look, as a share of the area's size. An edge can come out
+    /// far inside the card for one area and right for the next.
+    private static let outlineSearchSteps: [CGFloat] = [-0.02, 0.02, 0.04, 0.06]
     /// Relative tolerance on a card's shape, measured in pixels.
     private static let shapeTolerance: CGFloat = 0.15
     /// Two cards that overlap by a fifth have an outline 8% too short for a split card. One seen at a slant can be
@@ -365,20 +368,48 @@ extension CardCropService {
     private func splitCard(around half: CGRect, in cgImage: CGImage, tolerance: CGFloat) -> FoundCard? {
         let photo = CGSize(width: cgImage.width, height: cgImage.height)
         let region = visionBox(MultiCardSearch.splitCardRegion(around: half), in: photo)
-            .intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
-        guard !region.isNull else { return nil }
-        for quad in runRectangleDetection(in: cgImage, regionOfInterest: region)
-        where isCardShaped(quad, photo: photo, tolerance: tolerance) {
-            let box = pixelBox(quad.boundingBox, in: photo)
-            guard MultiCardSearch.isSplitCard(box, withHalf: half),
-                  let image = cropCard(from: cgImage, observation: quad) else { continue }
-            return FoundCard(
-                image: image, center: CGPoint(x: box.midX, y: box.midY),
-                size: box.size, outline: box.size, isInsidePhoto: true,
-                turn: box.width > box.height ? Self.sidewaysTurn : 0
-            )
+        func isWhole(_ outline: VNRectangleObservation) -> Bool {
+            isCardShaped(outline, photo: photo, tolerance: tolerance)
+                && MultiCardSearch.isSplitCard(pixelBox(outline.boundingBox, in: photo), withHalf: half)
         }
-        return nil
+        let found = steadyOutline(in: region, of: cgImage) { quads in
+            quads.first(where: isWhole)
+        }
+        guard let found else { return nil }
+        // The area shifts with the half's box, so one more search around the whole card settles its edges.
+        let settled = steadyCorners(near: found.boundingBox, in: cgImage, photo: photo)
+        let outline = settled.flatMap { isWhole($0) ? $0 : nil } ?? found
+        guard let image = cropCard(from: cgImage, observation: outline) else { return nil }
+        let box = pixelBox(outline.boundingBox, in: photo)
+        return FoundCard(
+            image: image, center: CGPoint(x: box.midX, y: box.midY),
+            size: box.size, outline: box.size, isInsidePhoto: true,
+            turn: box.width > box.height ? Self.sidewaysTurn : 0
+        )
+    }
+
+    /// Searches slightly different areas and returns the outline that the others agree with most. When most areas
+    /// show none, the outline in `region` itself has to do.
+    private func steadyOutline(
+        in region: CGRect, of cgImage: CGImage, pick: ([VNRectangleObservation]) -> VNRectangleObservation?
+    ) -> VNRectangleObservation? {
+        let first = outline(in: region, of: cgImage, pick: pick)
+        let others = Self.outlineSearchSteps.compactMap { step in
+            outline(in: region.insetBy(dx: -region.width * step, dy: -region.height * step), of: cgImage, pick: pick)
+        }
+        let outlines = [first].compactMap { $0 } + others
+        guard outlines.count > (Self.outlineSearchSteps.count + 1) / 2 else { return first }
+        func agreement(_ outline: VNRectangleObservation) -> CGFloat {
+            outlines.map { RectangleFilter.iou($0.boundingBox, outline.boundingBox) }.reduce(0, +)
+        }
+        return outlines.max { agreement($0) < agreement($1) }
+    }
+
+    private func outline(
+        in region: CGRect, of cgImage: CGImage, pick: ([VNRectangleObservation]) -> VNRectangleObservation?
+    ) -> VNRectangleObservation? {
+        let area = region.intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
+        return area.isNull ? nil : pick(runRectangleDetection(in: cgImage, regionOfInterest: area))
     }
 
     /// The split card that another view shows around `half`, for when its outline isn't found.
@@ -425,7 +456,7 @@ extension CardCropService {
         box: CGRect, from cgImage: CGImage, photo: CGSize
     ) -> (image: UIImage, outline: CGSize?)? {
         let visionBox = visionBox(box, in: photo)
-        if let match = corners(near: visionBox, in: cgImage, photo: photo),
+        if let match = steadyCorners(near: visionBox, in: cgImage, photo: photo),
            let image = cropCard(from: cgImage, observation: match) {
             return (image, sides(of: match, photo: photo))
         }
@@ -433,13 +464,23 @@ extension CardCropService {
     }
 
     /// The card's real corners, so that tilted cards are straightened.
+    private func steadyCorners(near box: CGRect, in cgImage: CGImage, photo: CGSize) -> VNRectangleObservation? {
+        steadyOutline(in: cornerRegion(around: box), of: cgImage) { bestCorners(among: $0, near: box, photo: photo) }
+    }
+
+    /// One quick search, for judging a box.
     private func corners(near box: CGRect, in cgImage: CGImage, photo: CGSize) -> VNRectangleObservation? {
-        let margin = Self.cornerSearchMargin
-        let region = box.insetBy(dx: -box.width * margin, dy: -box.height * margin)
-            .intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
-        guard !region.isNull else { return nil }
-        return runRectangleDetection(in: cgImage, regionOfInterest: region)
-            .filter { isCardShaped($0, photo: photo) }
+        outline(in: cornerRegion(around: box), of: cgImage) { bestCorners(among: $0, near: box, photo: photo) }
+    }
+
+    private func cornerRegion(around box: CGRect) -> CGRect {
+        box.insetBy(dx: -box.width * Self.cornerSearchMargin, dy: -box.height * Self.cornerSearchMargin)
+    }
+
+    private func bestCorners(
+        among quads: [VNRectangleObservation], near box: CGRect, photo: CGSize
+    ) -> VNRectangleObservation? {
+        quads.filter { isCardShaped($0, photo: photo) }
             .map { (observation: $0, match: RectangleFilter.iou($0.boundingBox, box)) }
             .filter { $0.match >= Self.minimumCornerMatch }
             .max { $0.match < $1.match }?

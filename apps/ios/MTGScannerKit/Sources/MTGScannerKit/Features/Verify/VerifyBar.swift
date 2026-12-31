@@ -76,18 +76,13 @@ struct VerifyBar: View {
 
     private var foilButton: some View {
         Button(action: onToggleFoil) {
-            Image(systemName: "sparkles")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(card.foil ? Color.white : Color.dsAccent)
-                .padding(.horizontal, Spacing.sm)
+            FoilMark(isFoil: card.foil, isLocked: isFinishSettled)
                 .frame(maxHeight: .infinity)
-                .background(card.foil ? Color.dsAccent : Color.dsSurface, in: Capsule())
                 // Reaches further away from the name, which opens another page.
                 .contentShape(Rectangle().inset(by: -10).offset(x: 6))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SteadyButtonStyle())
         .disabled(isFinishSettled)
-        .opacity(isFinishSettled ? 0.5 : 1)
         .accessibilityLabel("Foil")
         .accessibilityHint(isFinishSettled ? "This printing comes in one finish" : "")
         .accessibilityAddTraits(card.foil ? .isSelected : [])
@@ -157,5 +152,12 @@ struct VerifyBar: View {
                 .foregroundStyle(isOffered ? Color.dsTextPrimary : Color.dsTextSecondary)
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Keeps its look when disabled, because a dimmed foil mark reads as non-foil.
+private struct SteadyButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.opacity(configuration.isPressed ? 0.6 : 1)
     }
 }

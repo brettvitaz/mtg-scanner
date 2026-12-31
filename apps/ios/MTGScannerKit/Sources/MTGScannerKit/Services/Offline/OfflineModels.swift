@@ -14,10 +14,16 @@
     let odd: Bool
     /// Set only when the printing exists in one finish: true for foil, false for nonfoil.
     let foil: Bool?
+    /// True when this printing's foil copies carry the shooting star; see `OfflineFoilStar`.
+    var foilStar: Bool?
+    /// True for an old-frame foil from another year, which nobody checked for the star.
+    var mayHaveFoilStar: Bool?
 
     enum CodingKeys: String, CodingKey {
       case id, name, set, artist, year, promo, odd, foil
       case collectorNumber = "collector_number"
+      case foilStar = "foil_star"
+      case mayHaveFoilStar = "may_have_foil_star"
     }
 
     /// The full name plus the name of each face.
@@ -67,6 +73,9 @@
     var full: [OfflineTextLine] = []
     var title: [OfflineTextLine] = []
     var footer: [OfflineTextLine] = []
+
+    /// Every line read on the card. The enlarged title comes last, because it repeats the top of the card.
+    var topToBottom: [String] { (full.sorted { $0.y > $1.y } + title).map(\.text) }
   }
 
   enum OfflineError: LocalizedError {

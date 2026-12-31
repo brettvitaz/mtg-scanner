@@ -89,7 +89,7 @@ struct DeckDetailView: View {
             Text("This card will be removed from the deck.")
         }
         .navigationDestination(item: $selection.sendRequest) { request in
-            CardKingdomSendView(list: request.list)
+            CardKingdomSendView(list: request.list, allowsExactPrinting: appModel.sendsExactPrintings)
         }
         .sheet(item: $exportFile) { item in
             ShareSheet(activityItem: item)
@@ -111,7 +111,7 @@ struct DeckDetailView: View {
                 deck.updatedAt = Date()
             }
         }
-        .task(id: isDeleted ? [] : deck.items.map(\.id)) {
+        .task(id: appModel.priceRefreshTrigger(for: isDeleted ? [] : deck.items)) {
             if !isDeleted { await appModel.refreshPrices(for: deck.items) }
         }
         .onChange(of: showListOperation) { _, presented in

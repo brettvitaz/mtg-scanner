@@ -20,6 +20,8 @@ final class RecognitionQueue {
     private(set) var failedCount = 0
     /// Why the latest scan could not be recognized, in words for the person scanning.
     private(set) var problem: String?
+    /// When the photo behind `problem` was taken.
+    private var problemPhotoTakenAt: Date?
 
     // MARK: - Callbacks
 
@@ -57,6 +59,7 @@ final class RecognitionQueue {
         let modelContext: ModelContext?
         let isCropped: Bool
         let capturedAt: Date
+        let photoTakenAt: Date
         let offlineStation: Bool
         let automatic: Bool
         let sessionID: UUID?
@@ -98,6 +101,8 @@ final class RecognitionQueue {
 
     // MARK: - Public API
 
+    /// - Parameter photoTakenAt: Shared by all cards cropped from one photo. `capturedAt` differs, because it
+    ///   sorts them in Results.
     func enqueue(
         payload: RecognitionImagePayload,
         isCropped: Bool = false,
@@ -106,13 +111,15 @@ final class RecognitionQueue {
         offlineStation: Bool = false,
         automatic: Bool = false,
         sessionID: UUID? = nil,
-        capturedAt: Date = Date()
+        capturedAt: Date = Date(),
+        photoTakenAt: Date? = nil
     ) {
         let filename = "scan-\(UUID().uuidString.prefix(8)).\(payload.preferredFilenameExtension)"
         let job = Job(
             payload: payload, filename: filename, apiBaseURL: apiBaseURL,
-            modelContext: modelContext, isCropped: isCropped, capturedAt: capturedAt, offlineStation: offlineStation,
-            automatic: automatic, sessionID: sessionID
+            modelContext: modelContext, isCropped: isCropped, capturedAt: capturedAt,
+            photoTakenAt: photoTakenAt ?? capturedAt, offlineStation: offlineStation, automatic: automatic,
+            sessionID: sessionID
         )
         pendingJobs.append(job)
         pendingCount += 1
@@ -168,20 +175,21 @@ final class RecognitionQueue {
         let uploadData = job.payload.uploadData
         let contentType = job.payload.contentType
         guard !uploadData.isEmpty else {
-            pendingCount -= 1
-            failedJobs.append(job)
-            failedCount += 1
-            problem = "The photo was empty."
+            fail(job, saying: "The photo was empty.")
             return
         }
 
         do {
             let result = try await callAPI(data: uploadData, contentType: contentType, job: job)
             guard !Task.isCancelled else { return }
+            guard !result.cards.isEmpty else {
+                fail(job, saying: "No card was found in the photo.")
+                return
+            }
             persist(result: result, modelContext: job.modelContext, capturedAt: job.capturedAt)
             pendingCount -= 1
             completedCount += 1
-            clearSettledProblem()
+            clearSettledProblem(after: job)
         } catch {
             guard !Task.isCancelled else { return }
             handleFailure(job: job, error: error)
@@ -217,9 +225,10 @@ final class RecognitionQueue {
     private func finishOffline(_ scan: OfflineScan, job: Job) {
         pendingCount -= 1
         if scan.card.title == nil {
-            problem = [scan.card.notes, "It’s in Results as Unknown."].compactMap(\.self).joined(separator: " ")
+            let reason = [scan.card.notes, "It’s in Results as Unknown."].compactMap(\.self).joined(separator: " ")
+            report(reason, for: job)
         } else {
-            clearSettledProblem()
+            clearSettledProblem(after: job)
         }
         if let context = job.modelContext {
             let item = CollectionItem(from: scan.card)
@@ -240,9 +249,24 @@ final class RecognitionQueue {
     }
 #endif
 
-    /// A success clears an earlier problem unless failed scans are still waiting.
-    private func clearSettledProblem() {
-        if failedCount == 0 { problem = nil }
+    private func report(_ reason: String, for job: Job) {
+        problem = reason
+        problemPhotoTakenAt = job.photoTakenAt
+    }
+
+    private func fail(_ job: Job, saying reason: String) {
+        pendingCount -= 1
+        failedJobs.append(job)
+        failedCount += 1
+        report(reason, for: job)
+    }
+
+    /// A success in a later photo clears an earlier problem unless failed scans are still waiting.
+    /// Another card in the same photo doesn't, because the failed one would be left unexplained.
+    private func clearSettledProblem(after job: Job) {
+        guard failedCount == 0 else { return }
+        if let problemPhotoTakenAt, job.photoTakenAt <= problemPhotoTakenAt { return }
+        problem = nil
     }
 
     private func handleFailure(job: Job, error: Error) {
@@ -252,10 +276,7 @@ final class RecognitionQueue {
             // Re-insert at front to retry before new work.
             pendingJobs.insert(retried, at: 0)
         } else {
-            pendingCount -= 1
-            failedJobs.append(job)
-            failedCount += 1
-            problem = RecognitionProblem.message(for: error)
+            fail(job, saying: RecognitionProblem.message(for: error))
         }
     }
 

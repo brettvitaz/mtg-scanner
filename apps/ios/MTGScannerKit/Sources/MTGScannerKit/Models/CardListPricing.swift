@@ -10,6 +10,11 @@ struct CardListPricing {
     }
 }
 
+struct PriceRefreshTrigger: Equatable {
+    let itemIDs: [UUID]
+    let priceListInstallCount: Int
+}
+
 struct CardPriceTotal {
     private(set) var amount: Decimal = 0
     private(set) var pricedQuantity = 0

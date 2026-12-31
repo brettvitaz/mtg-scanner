@@ -72,8 +72,25 @@
       }
     }
 
-    func testAPrintedCodeOutweighsTheStamp() throws {
-      XCTAssertEqual(try choose(stamp: 0.6, footer: "APC • EN 005/143").row.set, "apc")
+    /// Ordinary cards with a busy picture or text reached 0.42 in a trial.
+    func testAWeakMatchIsNotTheStamp() throws {
+      XCTAssertEqual(try choose(stamp: 0.42).row.set, "apc")
+    }
+
+    func testPrintedEvidenceOfTheOrdinaryCardOutweighsTheStamp() throws {
+      for footer in ["APC • EN 005/143", "APC • EN", "5/143", "™ & © 2014 Wizards of the Coast"] {
+        let choice = try choose(stamp: 0.6, footer: footer)
+        XCTAssertEqual(choice.row.set, "apc", footer)
+        XCTAssertNil(choice.promoStamp, "Not even read: \(footer)")
+      }
+    }
+
+    func testThePromosOwnPrintDoesNotRuleItOut() throws {
+      for footer in ["6/12 F07", "™ & © 1993-2007 Wizards of the Coast, Inc."] {
+        let choice = try choose(stamp: 0.6, footer: footer)
+        XCTAssertEqual(choice.row.set, "f07", footer)
+        XCTAssertTrue(choice.confident, footer)
+      }
     }
 
     func testAnUnreadNameStaysUnsure() throws {

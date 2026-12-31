@@ -4,8 +4,9 @@
   /// Finds the boxed "FNM" stamp behind the rules text of Friday Night Magic promos from late 2003 to early 2011.
   /// They are foils of ordinary cards, and otherwise only the tiny copyright line tells them apart.
   enum OfflinePromoStamp {
-    /// On published pictures all 90 promos scored 0.60 or more, and 1,285 other printings of the same cards 0.34 or less.
-    static let seen = 0.38
+    /// On published pictures all 90 promos scored 0.66 or more, and 1,067 other printings of the same cards 0.40 or
+    /// less. Turned, cropped, blurred or with other contrast, the others reached 0.444.
+    static let seen = 0.45
     static let width = 81
     static let height = 36
 

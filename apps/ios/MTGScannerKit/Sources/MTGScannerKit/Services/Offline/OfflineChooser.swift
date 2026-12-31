@@ -260,14 +260,19 @@
 
     // MARK: - Promo stamp
 
-    /// Only a promo carries the stamp, but blur or glare can hide it, so a missing one means nothing.
+    /// Only a promo carries the stamp, but blur or glare can hide it, so a missing one means nothing. Other cards
+    /// can look like they have one, so print that belongs to the best printing or to a later year rules it out.
     private func applyPromoStamp(
       _ ranked: [Ranked], footer: OfflineFooter, promoStamp: () throws -> Double?
     ) throws -> StampDecision {
       let stamped = ranked.filter(\.row.hasPromoStamp)
-      guard let best = ranked.first?.row, !stamped.isEmpty, !matchesCode(best, footer) else {
+      guard let best = ranked.first?.row, let latest = stamped.map(\.row.year).max() else {
         return StampDecision(ranked: ranked)
       }
+      let code = Self.printedCode(best, normalizer)
+      let showsCode = footer.sets.contains(code.set) || Self.reads(code.number, in: footer)
+      let isLater = footer.years.contains { $0 > latest }
+      guard best.hasPromoStamp || !(showsCode || isLater) else { return StampDecision(ranked: ranked) }
       let score = try promoStamp()
       let isSeen = (score ?? 0) >= OfflinePromoStamp.seen
       return StampDecision(ranked: isSeen ? stamped : ranked, score: score, isSeen: isSeen)

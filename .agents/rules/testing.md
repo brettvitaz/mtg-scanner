@@ -40,7 +40,7 @@
 
 ## Which iOS tests to run
 Run the tests that cover the change, not the full set. The full set runs once before each phone build, on both iOS versions, with `make ios-test-all`. It builds once, runs everything at the same time on up to two existing iPhone simulators for each version, and takes about 14 minutes on an M3 Mac with two, most of it for the photo tests. It never creates or erases simulators. To stop it early, press Ctrl-C or end the `make` process, and it stops its tests and simulators first. Do not run anything else heavy meanwhile: tests time out on an overloaded Mac.
-`make ios-test` (all unit tests) takes one to two minutes, so run it for any Swift change. For the interface tests, choose from this table and pass each one as `make ios-ui-test IOS_UI_TEST_FILTER=MTGScannerUITests/<class>`.
+`make ios-test` (all unit tests) takes over ten minutes with the photo tests. Run it for any Swift change. For the interface tests, choose from this table and pass each one as `make ios-ui-test IOS_UI_TEST_FILTER=MTGScannerUITests/<class>`.
 
 | Changed code | Also run |
 |---|---|

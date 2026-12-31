@@ -59,6 +59,44 @@ final class OfflineTableRecognitionTests: XCTestCase {
         XCTAssertTrue(try XCTUnwrap(table.queue.problem).contains(reason))
     }
 
+    func testAnotherCardInThePhotoDoesNotHideAFailure() async throws {
+        let attempts = Attempts()
+        let table = try makeTable(crops: 2) { _, _ in
+            guard await attempts.next() > 1 else { throw OfflineError.missingAssets }
+            return RecognizedCard(title: "Lightning Bolt", confidence: 0.98)
+        }
+        table.queue.maxConcurrent = 1
+        await table.scan.enqueueCapturedImage(try makePayload(), cropEnabled: true)
+        let titles = try await table.titles()
+        XCTAssertEqual(Set(titles), ["Unknown", "Lightning Bolt"])
+        XCTAssertNotNil(table.queue.problem, "The Unknown card in Results is still explained")
+
+        await table.scan.enqueueCapturedImage(try makePayload(), cropEnabled: true)
+        _ = try await table.titles()
+        XCTAssertNil(table.queue.problem, "A later photo that works clears it")
+    }
+
+    func testLocalFailureCanBeDismissed() async throws {
+        let table = try makeTable(crops: 1) { _, _ in throw OfflineError.missingAssets }
+        await table.scan.enqueueCapturedImage(try makePayload(), cropEnabled: true)
+        _ = try await table.titles()
+        XCTAssertNotNil(table.queue.problem)
+        XCTAssertEqual(table.queue.failedCount, 0, "There is no recognition menu to dismiss it from")
+        table.queue.clearFailed()
+        XCTAssertNil(table.queue.problem)
+        let titles = try await table.titles()
+        XCTAssertEqual(titles, ["Unknown"], "The card stays in Results")
+    }
+
+    private actor Attempts {
+        private var count = 0
+
+        func next() -> Int {
+            count += 1
+            return count
+        }
+    }
+
     private struct Table {
         let scan: AutoScanViewModel
         let queue: RecognitionQueue

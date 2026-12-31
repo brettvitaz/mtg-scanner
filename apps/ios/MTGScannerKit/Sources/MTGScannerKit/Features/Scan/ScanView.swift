@@ -194,9 +194,7 @@ struct ScanView: View {
             if isAutoScanMode, let failure = autoScanViewModel.captureFailure {
                 StationCaptureFailureView(message: failure, retry: autoScanViewModel.captureManually)
             }
-            if let problem = autoScanViewModel.recognitionQueue.problem {
-                RecognitionProblemView(message: problem)
-            }
+            recognitionProblem
             if let failure = captureCoordinator.zoomFailure {
                 Button(action: captureCoordinator.retryZoom) {
                     Label(failure, systemImage: "arrow.clockwise").font(.caption)
@@ -218,6 +216,15 @@ struct ScanView: View {
         .padding(.horizontal, 20)
         .padding(.bottom, 24)
         .frame(maxWidth: .infinity)
+    }
+
+    @ViewBuilder
+    private var recognitionProblem: some View {
+        let queue = autoScanViewModel.recognitionQueue
+        if let problem = queue.problem {
+            // Failed scans are dismissed from the recognition menu, where they can also be retried.
+            RecognitionProblemView(message: problem, onDismiss: queue.failedCount > 0 ? nil : { queue.clearFailed() })
+        }
     }
 
     private var framingControls: some View {

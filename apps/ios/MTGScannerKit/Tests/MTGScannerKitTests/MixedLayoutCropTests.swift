@@ -159,6 +159,18 @@ final class MixedLayoutCropTests: MultiCardCropTestCase {
         XCTAssertEqual(found.count, 2)
     }
 
+    /// Here the model finds only one of the two cards, so nothing shows that they are a pair.
+    func testTwoOverlappingCardsAloneWhenTheModelFindsOnlyOne() async throws {
+        let cards = try await binderCards()
+        let photo = drawnTable(overlapping(cards[4], cards[5], by: 0.2), cardWidth: 420, size: table)
+
+        let found = await (try makeService()).detectAndCrop(image: photo).crops
+
+        // Not strict, as the model may find both cards on another chip.
+        XCTExpectFailure("The two cards come out as one crop", strict: false)
+        XCTAssertEqual(found.count, 2)
+    }
+
     private func overlapping(_ left: UIImage, _ right: UIImage, by overlap: CGFloat) -> [PlacedCard] {
         [
             PlacedCard(image: left, center: CGPoint(x: 600, y: 700)),

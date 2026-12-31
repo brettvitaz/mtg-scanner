@@ -38,6 +38,20 @@ final class LiveRectangleSearchTests: XCTestCase {
         XCTAssertTrue(outlines(after: LiveRectangleSearch.parts.count, framesOf: empty, in: &search).isEmpty)
     }
 
+    func testSmallCardsKeepTheirOutlinesThroughAMissedLook() throws {
+        let page = try LiveFrame.make(showing: page(cardSize: CGSize(width: 168, height: 120), spacing: 24))
+        let empty = try LiveFrame.make(showing: [])
+        let feed = FrameFeed(engine: CardDetectionEngine())
+        for _ in 0..<20 { _ = try feed.outlines(of: page) }
+
+        // Four frames until each part's finds are replaced, and four more until its next turn.
+        var counts = try (0..<8).map { _ in try feed.outlines(of: empty).count }
+        XCTAssertEqual(counts, Array(repeating: 9, count: 8))
+
+        counts = try (0..<8).map { _ in try feed.outlines(of: empty).count }
+        XCTAssertEqual(counts.last, 0, "Outlines of cards that are gone must go too: \(counts)")
+    }
+
     func testARealBinderPageKeepsItsOutlinesInAShakyHand() throws {
         let page = try LiveFrame.binderPage()
         let engine = CardDetectionEngine()

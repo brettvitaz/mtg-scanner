@@ -81,10 +81,16 @@ final class CardFinishTests: XCTestCase {
         XCTAssertTrue(settings.waitForExistence(timeout: 10))
         settings.tap()
         let toggle = app.switches["debug-offline-station-recognition"]
-        for _ in 0..<6 where !toggle.isHittable {
-            app.swipeUp()
+        // A switch is hittable with only its top edge on screen, where taps would miss it.
+        let window = app.windows.firstMatch.frame
+        for _ in 0..<8 where !toggle.isHittable || !window.contains(toggle.frame) {
+            // Drag in the margin: a slider under the finger would keep the page from scrolling.
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.75))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.35))
+            start.press(forDuration: 0.05, thenDragTo: end)
         }
         XCTAssertTrue(toggle.isHittable)
+        XCTAssertTrue(window.contains(toggle.frame), "The whole switch must be on screen")
         return toggle
     }
 

@@ -26,24 +26,48 @@ SECONDS=0
 build() {
   xcodebuild build-for-testing -workspace apps/ios/MTGScanner.xcworkspace -scheme "$1" \
     -destination 'generic/platform=iOS Simulator' -derivedDataPath "$derived" \
-    ONLY_ACTIVE_ARCH=YES ARCHS="$(uname -m)" CODE_SIGNING_ALLOWED=NO >"$out/build-$1.log" 2>&1 || {
+    ONLY_ACTIVE_ARCH=YES ARCHS="$(uname -m)" CODE_SIGNING_ALLOWED=NO >"$out/build-$1.log" 2>&1 &
+  # In the background, because the shell acts on a signal only after a foreground command ends.
+  wait $! || {
     grep -E 'error:|BUILD' "$out/build-$1.log"
     exit 1
   }
 }
 
-run() { # <label> <xctestrun> <simulator> [test filters]
+run() { # in the background only: <label> <xctestrun> <simulator> [test filters]
   local label=$1 products=$2 id=$3
   shift 3
   # Xcode's own parallel testing starts several copies of a simulator, which overloads the Mac here.
-  xcodebuild test-without-building -xctestrun "$products" -destination "platform=iOS Simulator,id=$id" \
+  # exec makes the background job xcodebuild itself, so that cleanup stops it and not only a shell around it.
+  exec xcodebuild test-without-building -xctestrun "$products" -destination "platform=iOS Simulator,id=$id" \
     -parallel-testing-enabled NO \
     -resultBundlePath "$out/$label.xcresult" "$@" >"$out/$label.log" 2>&1
 }
 
 booted=()
-# Leave simulators that were already running alone.
-trap 'for id in ${booted[@]+"${booted[@]}"}; do xcrun simctl shutdown "$id" || true; done' EXIT
+cleanup() {
+  trap '' INT TERM HUP
+  local id pid running
+  running=$(jobs -pr)
+  if [[ -n $running ]]; then
+    echo "Stopping the tests..."
+    # shellcheck disable=SC2086 # a list of process ids
+    kill $running 2>/dev/null || true
+    for _ in {1..50}; do
+      [[ -n $(jobs -pr) ]] || break
+      sleep 0.2
+    done
+    for pid in $(jobs -pr); do kill -KILL "$pid" 2>/dev/null || true; done
+    wait || true
+  fi
+  # Leave simulators that were already running alone.
+  for id in ${booted[@]+"${booted[@]}"}; do xcrun simctl shutdown "$id" & done
+  wait || true
+}
+trap cleanup EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 ids=()      # every simulator used
 first=()    # the first and the second one for each version; the second can be empty
 other=()
@@ -53,10 +77,13 @@ for version in "${versions[@]}"; do
   first+=("$(sed -n '1s/ .*//p' <<<"$found")")
   other+=("$(sed -n '2s/ .*//p' <<<"$found")")
 done
+running=$(xcrun simctl list devices booted)
 for id in "${first[@]}" "${other[@]}"; do
   [[ -n $id ]] || continue
   ids+=("$id")
-  if xcrun simctl boot "$id" 2>/dev/null; then booted+=("$id"); fi
+  # Look first: simctl can report success for a simulator that is already running.
+  if grep -q "$id" <<<"$running"; then continue; fi
+  xcrun simctl boot "$id" && booted+=("$id")
 done
 
 echo "Building..."

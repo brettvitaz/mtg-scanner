@@ -16,6 +16,10 @@ ui=MTGScannerUITests
 second=("$ui/CaptureControlsTests" "$ui/ConfidenceFilterTests" "$ui/PriceFilterNavigationTests")
 # The first part is everything the second leaves out, so that a new test class always runs.
 parts=("${second[*]/#/-skip-testing:}" "${second[*]/#/-only-testing:}")
+# The package tests in groups of about the same length. The first is again everything the others leave out.
+kit_tests=MTGScannerKitTests
+photos=("$kit_tests/BinderPageCropTests" "$kit_tests/MixedLayoutCropTests $kit_tests/FaceDownCardCropTests"
+  "$kit_tests/TablePhotoCropTests $kit_tests/SplitCardCropTests")
 
 derived=tmp/ios-all-derived
 out=tmp/ios-all-tests
@@ -78,7 +82,13 @@ start() { # same arguments as run
 }
 for v in "${!versions[@]}"; do
   version=${versions[v]}
-  start "kit-$version" "$kit" "${first[v]}"
+  # shellcheck disable=SC2046,SC2086 # lists of arguments
+  start "kit-$version" "$kit" "${first[v]}" $(printf -- '-skip-testing:%s ' ${photos[*]})
+  for group in "${!photos[@]}"; do
+    # shellcheck disable=SC2046,SC2086
+    start "photos$((group + 1))-$version" "$kit" "${other[v]:-${first[v]}}" \
+      $(printf -- '-only-testing:%s ' ${photos[group]})
+  done
   if [[ -n ${other[v]} ]]; then
     # shellcheck disable=SC2086 # each part is a list of arguments
     start "app1-$version" "$app" "${first[v]}" ${parts[0]}

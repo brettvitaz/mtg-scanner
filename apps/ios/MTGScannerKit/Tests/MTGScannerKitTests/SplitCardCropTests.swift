@@ -2,10 +2,12 @@ import UIKit
 import XCTest
 @testable import MTGScannerKit
 
+/// These run the card model in the simulator. With the Mac's, whose boxes differ by a pixel or so, the search gives only
+/// half of one of the split cards.
 final class SplitCardCropTests: MultiCardCropTestCase {
     func testSplitCardStaysWhole() async throws {
         let url = try XCTUnwrap(Bundle.module.url(forResource: "IMG_1973", withExtension: "jpeg"))
-        let service = try await makeService()
+        let service = try await Self.makeSimulatorService()
         let photo = try XCTUnwrap(UIImage(contentsOfFile: url.path))
 
         let crops = await service.detectAndCrop(image: photo).crops
@@ -18,7 +20,7 @@ final class SplitCardCropTests: MultiCardCropTestCase {
     }
 
     func testSplitCardsBesideAnotherCardStayWholeAndUpright() async throws {
-        let service = try await makeService()
+        let service = try await Self.makeSimulatorService()
         let url = try XCTUnwrap(Bundle.module.url(forResource: "IMG_1973", withExtension: "jpeg"))
         let photo = try XCTUnwrap(UIImage(contentsOfFile: url.path))
         let splitCrops = await service.detectAndCrop(image: photo).crops

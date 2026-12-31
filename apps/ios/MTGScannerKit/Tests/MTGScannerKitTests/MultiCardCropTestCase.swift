@@ -31,10 +31,22 @@ class MultiCardCropTestCase: XCTestCase {
     }
 
     private static func makeService() async throws -> CardCropService {
-        let modelURL = try await model.value
-        let detector = try XCTUnwrap(YOLOCardDetector(modelURL: modelURL))
-        let detectCards = CardCropService.cardBoxDetector(detector)
+        if let model = try MacCardModel.ifRunning() {
+            let detectCards: CardBoxDetector = { model.detect(in: $0) }
+            return CardCropService { detectCards }
+        }
+        return try await makeSimulatorService()
+    }
+
+    /// Always runs the card model in the simulator.
+    static func makeSimulatorService() async throws -> CardCropService {
+        let detectCards = try await simulatorDetector()
         return CardCropService { detectCards }
+    }
+
+    static func simulatorDetector() async throws -> CardBoxDetector {
+        let modelURL = try await model.value
+        return CardCropService.cardBoxDetector(try XCTUnwrap(YOLOCardDetector(modelURL: modelURL)))
     }
 
     func crops(in sample: String) async throws -> [UIImage] {

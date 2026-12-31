@@ -111,7 +111,7 @@ struct CollectionDetailView: View {
                 collection.updatedAt = Date()
             }
         }
-        .task(id: isDeleted ? [] : collection.items.map(\.id)) {
+        .task(id: appModel.priceRefreshTrigger(for: isDeleted ? [] : collection.items)) {
             if !isDeleted { await appModel.refreshPrices(for: collection.items) }
         }
         .onChange(of: showListOperation) { _, presented in

@@ -102,6 +102,8 @@ public final class AppModel {
     private let priceStore: CardKingdomPriceStore?
     /// When Card Kingdom made the price list in use. Nil when prices come from the server.
     private(set) var pricesUpdatedAt: Date?
+    /// Changes when a new price list arrives, so open screens know to refresh.
+    private(set) var priceListInstallCount = 0
 
     /// Tests and previews leave `downloadsPrices` off, so they never reach Card Kingdom's site.
     public convenience init(preferences: UserDefaults = .standard, downloadsPrices: Bool = false) {
@@ -358,24 +360,43 @@ extension AppModel {
 // MARK: - Prices
 
 extension AppModel {
-    /// Brings the local price list up to date when it is due.
+    /// Brings the local price list up to date when it is due. The download is large, so it never
+    /// starts while a camera tab is open.
     func updatePrices() async {
         guard let priceStore else { return }
         pricesUpdatedAt = await priceStore.updatedAt
+        guard !selectedTab.usesCamera else { return }
         await priceStore.updateIfNeeded()
         pricesUpdatedAt = await priceStore.updatedAt
+        priceListInstallCount = await priceStore.installCount
     }
 
     /// With a local price list, only the exact printing counts, never another one of the same name.
     /// A card that isn't listed gets an empty price, as from the server, so an old one is cleared.
     func fetchPrice(name: String, scryfallId: String?, isFoil: Bool) async throws -> CardPrice {
-        if let priceStore, await priceStore.hasPrices {
-            guard let scryfallId else { return .unlisted }
-            return try await priceStore.price(scryfallId: scryfallId, isFoil: isFoil) ?? .unlisted
+        if let price = try await localPrice(scryfallId: scryfallId, isFoil: isFoil) { return price }
+        do {
+            let price = try await apiClient.fetchPrice(
+                name: name, scryfallId: scryfallId, isFoil: isFoil, baseURL: apiBaseURL
+            )
+            // A list that arrived during the request replaces the server's answer, or its failure.
+            return try await localPrice(scryfallId: scryfallId, isFoil: isFoil) ?? price
+        } catch {
+            guard let price = try await localPrice(scryfallId: scryfallId, isFoil: isFoil) else { throw error }
+            return price
         }
-        return try await apiClient.fetchPrice(
-            name: name, scryfallId: scryfallId, isFoil: isFoil, baseURL: apiBaseURL
-        )
+    }
+
+    /// Nil until a price list is on the phone.
+    private func localPrice(scryfallId: String?, isFoil: Bool) async throws -> CardPrice? {
+        guard let priceStore, await priceStore.hasPrices else { return nil }
+        guard let scryfallId else { return .unlisted }
+        return try await priceStore.price(scryfallId: scryfallId, isFoil: isFoil) ?? .unlisted
+    }
+
+    /// Changes when a list's saved prices need another look: other cards, or a newer price list.
+    func priceRefreshTrigger(for items: [CollectionItem]) -> PriceRefreshTrigger {
+        PriceRefreshTrigger(itemIDs: items.map(\.id), priceListInstallCount: priceListInstallCount)
     }
 
     func refreshPrices(for items: [CollectionItem]) async {

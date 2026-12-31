@@ -10,6 +10,7 @@ final class CardFinishTests: XCTestCase {
     }
 
     func testEditFinishPersistsAfterRelaunch() {
+        closeAppAtEnd()
         addTeardownBlock { @MainActor [app, runID] in
             XCTContext.runActivity(named: "Final screen, including failures") { activity in
                 let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
@@ -21,8 +22,7 @@ final class CardFinishTests: XCTestCase {
             app.launchEnvironment["UI_TEST_RUN_ID"] = runID
             app.launchEnvironment["UI_TEST_MODE"] = "cleanup"
             app.launch()
-            XCTAssertTrue(app.staticTexts["ui-test-cleanup"].waitForExistence(timeout: 10))
-            app.terminate()
+            XCTAssertTrue(app.staticTexts["ui-test-cleanup"].appears(within: 10))
         }
         launch(mode: "fresh")
         openSavedCard()
@@ -30,20 +30,19 @@ final class CardFinishTests: XCTestCase {
         capture("initial-detail")
 
         app.buttons["card-detail-edit"].tap()
-        XCTAssertTrue(app.buttons["card-edit-save"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["card-edit-save"].appears(within: 5))
         // The artwork can leave Options below the screen, and the list only creates the switch once it is near.
         app.collectionViews.firstMatch.swipeUp()
         let foil = app.switches["card-edit-foil"]
-        XCTAssertTrue(foil.waitForExistence(timeout: 5))
+        XCTAssertTrue(foil.appears(within: 5))
         XCTAssertTrue(foil.isHittable)
         XCTAssertEqual(foil.value as? String, "0")
         // SwiftUI exposes the whole row as a switch; its center is outside the thumb.
         foil.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
-        let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '1'"), object: foil)
-        XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 5), .completed)
+        XCTAssertTrue(foil.waitUntil("value == '1'", timeout: 5))
         capture("editor")
         app.buttons["card-edit-save"].tap()
-        XCTAssertTrue(foil.waitForNonExistence(timeout: 5), "Save must dismiss the editor")
+        XCTAssertTrue(foil.disappears(within: 5), "Save must dismiss the editor")
         assertFinish("Foil")
         capture("saved-detail")
 
@@ -55,20 +54,19 @@ final class CardFinishTests: XCTestCase {
     }
 
     func testOfflineStationToggleStartsOffAndPersistsAfterRelaunch() {
+        closeAppAtEnd()
         addTeardownBlock { @MainActor [app, runID] in
             app.terminate()
             app.launchEnvironment["UI_TEST_RUN_ID"] = runID
             app.launchEnvironment["UI_TEST_MODE"] = "cleanup"
             app.launch()
-            XCTAssertTrue(app.staticTexts["ui-test-cleanup"].waitForExistence(timeout: 10))
-            app.terminate()
+            XCTAssertTrue(app.staticTexts["ui-test-cleanup"].appears(within: 10))
         }
         launch(mode: "fresh")
         let toggle = openOfflineRecognitionToggle()
         XCTAssertEqual(toggle.value as? String, "0")
         toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
-        let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '1'"), object: toggle)
-        XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 5), .completed)
+        XCTAssertTrue(toggle.waitUntil("value == '1'", timeout: 5))
         capture("offline-station-recognition-opt-in")
 
         app.terminate()
@@ -79,12 +77,12 @@ final class CardFinishTests: XCTestCase {
 
     private func openOfflineRecognitionToggle() -> XCUIElement {
         let settings = app.buttons["ui-test-settings"]
-        XCTAssertTrue(settings.waitForExistence(timeout: 10))
+        XCTAssertTrue(settings.appears(within: 10))
         settings.tap()
         let toggle = app.switches["debug-offline-station-recognition"]
         // A switch is hittable with only its top edge on screen, where taps would miss it.
         let window = app.windows.firstMatch.frame
-        for _ in 0..<8 where !toggle.isHittable || !window.contains(toggle.frame) {
+        for _ in 0..<8 where !toggle.isOnScreen || !window.contains(toggle.frame) {
             // Drag in the margin: a slider under the finger would keep the page from scrolling.
             let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.75))
             let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.35))
@@ -95,6 +93,12 @@ final class CardFinishTests: XCTestCase {
         return toggle
     }
 
+    /// Call before adding other teardown blocks: the first one added runs last, and it runs even when a check in
+    /// another one fails. The next test would take an app left open for the one that shows fixtures.
+    private func closeAppAtEnd() {
+        addTeardownBlock { @MainActor [app] in app.terminate() }
+    }
+
     private func launch(mode: String) {
         app.launchEnvironment["UI_TEST_RUN_ID"] = runID
         app.launchEnvironment["UI_TEST_MODE"] = mode
@@ -103,18 +107,17 @@ final class CardFinishTests: XCTestCase {
 
     private func openSavedCard() {
         let card = app.buttons["ui-test-saved-card"]
-        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        XCTAssertTrue(card.appears(within: 10))
         card.tap()
-        XCTAssertTrue(app.buttons["card-detail-edit"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Card Kingdom Prices"].waitForExistence(timeout: 5),
+        XCTAssertTrue(app.buttons["card-detail-edit"].appears(within: 5))
+        XCTAssertTrue(app.staticTexts["Card Kingdom Prices"].appears(within: 5),
                       "The production price request must receive the offline fixture")
     }
 
     private func assertFinish(_ expected: String) {
         let finish = app.otherElements["card-detail-finish"]
-        let predicate = NSPredicate(format: "value == %@", expected)
-        let result = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: predicate, object: finish)], timeout: 5)
-        XCTAssertEqual(result, .completed, "Expected saved finish \(expected); found \(finish.debugDescription)")
+        XCTAssertTrue(finish.waitUntil("value == %@", expected, timeout: 5),
+                      "Expected saved finish \(expected); found \(finish.debugDescription)")
     }
 
     private func capture(_ name: String) {

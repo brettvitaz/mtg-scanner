@@ -17,20 +17,52 @@ class MultiCardCropTestCase: XCTestCase {
         repository.appendingPathComponent("apps/ios/MTGScanner/Support/MTGCardDetector.mlpackage")
     }
 
+    /// The nine cards of `binder_page_1.jpg`. Several tests build photos from them, and each search takes seconds,
+    /// so they share one.
+    private static let sharedBinderCards = Task { try await crops(in: loadSample("binder_page_1.jpg")) }
+
+    func binderCards() async throws -> [UIImage] {
+        let cards = try await Self.sharedBinderCards.value
+        return try XCTUnwrap(cards.count == 9 ? cards : nil)
+    }
+
     func makeService() async throws -> CardCropService {
-        let modelURL = try await Self.model.value
-        let detector = try XCTUnwrap(YOLOCardDetector(modelURL: modelURL))
-        let detectCards = CardCropService.cardBoxDetector(detector)
+        try await Self.makeService()
+    }
+
+    private static func makeService() async throws -> CardCropService {
+        if let model = try MacCardModel.ifRunning() {
+            let detectCards: CardBoxDetector = { model.detect(in: $0) }
+            return CardCropService { detectCards }
+        }
+        return try await makeSimulatorService()
+    }
+
+    /// Always runs the card model in the simulator.
+    static func makeSimulatorService() async throws -> CardCropService {
+        let detectCards = try await simulatorDetector()
         return CardCropService { detectCards }
     }
 
+    static func simulatorDetector() async throws -> CardBoxDetector {
+        let modelURL = try await model.value
+        return CardCropService.cardBoxDetector(try XCTUnwrap(YOLOCardDetector(modelURL: modelURL)))
+    }
+
     func crops(in sample: String) async throws -> [UIImage] {
-        let service = try await makeService()
-        return await service.detectAndCrop(image: try loadSample(sample)).crops
+        try await Self.crops(in: Self.loadSample(sample))
+    }
+
+    static func crops(in photo: UIImage) async throws -> [UIImage] {
+        try await makeService().detectAndCrop(image: photo).crops
     }
 
     func loadSample(_ name: String) throws -> UIImage {
-        let url = Self.repository.appendingPathComponent("samples/test").appendingPathComponent(name)
+        try Self.loadSample(name)
+    }
+
+    private static func loadSample(_ name: String) throws -> UIImage {
+        let url = repository.appendingPathComponent("samples/test").appendingPathComponent(name)
         return try XCTUnwrap(UIImage(contentsOfFile: url.path), "Could not load \(url.path)")
     }
 
@@ -39,6 +71,12 @@ class MultiCardCropTestCase: XCTestCase {
         let center: CGPoint
         var degrees: CGFloat = 0
         var scale: CGFloat = 1
+    }
+
+    let table = CGSize(width: 2400, height: 1800)
+
+    func turned(_ image: UIImage, _ degrees: CGFloat) throws -> UIImage {
+        UIImage(cgImage: try XCTUnwrap(TurnedPhoto(try XCTUnwrap(image.cgImage), degrees: degrees)).image)
     }
 
     /// Cards on a plain table.

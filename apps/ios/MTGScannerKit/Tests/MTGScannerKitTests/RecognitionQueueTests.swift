@@ -53,15 +53,50 @@ final class RecognitionQueueTests: XCTestCase {
         XCTAssertEqual(queue.failedCount, 1)
     }
 
+    func testAFailureSaysWhyUntilItIsRetriedOrDismissed() async throws {
+        let notFound = NSError(
+            domain: APIClient.errorDomain, code: 404, userInfo: [NSLocalizedDescriptionKey: "<html>Not Found</html>"])
+        let causes: [(Error, String)] = [
+            (URLError(.cannotConnectToHost), "Couldn’t reach the recognition server"),
+            (notFound, "error 404"),
+            (APIClient.APIError.invalidResponse, "couldn’t read"),
+            (APIClient.APIError.invalidBaseURL, "address")
+        ]
+        for (error, expected) in causes {
+            let queue = RecognitionQueue(recognize: { _, _, _, _ in throw error })
+            queue.enqueue(image: makeImage(), apiBaseURL: "http://localhost", modelContext: nil)
+            for _ in 0..<200 where queue.failedCount == 0 { try await Task.sleep(for: .milliseconds(10)) }
+            let problem = try XCTUnwrap(queue.problem)
+            XCTAssertTrue(problem.contains(expected), problem)
+            XCTAssertFalse(problem.contains("<html>"), "A web page is not a reason")
+            queue.clearFailed()
+            XCTAssertNil(queue.problem)
+        }
+    }
+
     // MARK: - Success
 
     func testSuccessfulJobIncrementsCompletedCount() async throws {
-        let queue = RecognitionQueue(recognize: { _, _, _, _ in RecognitionResult(cards: []) })
+        let queue = RecognitionQueue(recognize: { _, _, _, _ in RecognitionResult.sample })
         queue.enqueue(image: makeImage(), apiBaseURL: "http://localhost", modelContext: nil)
         try await Task.sleep(for: .milliseconds(100))
         XCTAssertEqual(queue.completedCount, 1)
         XCTAssertEqual(queue.pendingCount, 0)
         XCTAssertEqual(queue.failedCount, 0)
+    }
+
+    func testAnAnswerWithoutCardsIsAFailureThatSaysWhy() async throws {
+        for isCropped in [false, true] {
+            nonisolated(unsafe) var requests = 0
+            let empty: @Sendable () -> RecognitionResult = { requests += 1; return RecognitionResult(cards: []) }
+            let queue = RecognitionQueue(recognize: { _, _, _, _ in empty() }, recognizeBatch: { _, _, _ in empty() })
+            queue.enqueue(image: makeImage(), isCropped: isCropped, apiBaseURL: "http://localhost", modelContext: nil)
+            for _ in 0..<200 where queue.pendingCount > 0 { try await Task.sleep(for: .milliseconds(10)) }
+            XCTAssertEqual(queue.problem, "No card was found in the photo.")
+            XCTAssertEqual(queue.failedCount, 1, "The scan can be retried or dismissed")
+            XCTAssertEqual(queue.completedCount, 0)
+            XCTAssertEqual(requests, 1, "The server did answer, so it isn't asked again by itself")
+        }
     }
 
     // MARK: - Cropped vs Uncropped Routing
@@ -212,7 +247,7 @@ final class RecognitionQueueCancelTests: XCTestCase {
             if !isCancelled {
                 try await Task.sleep(for: .seconds(10))
             }
-            return RecognitionResult(cards: [])
+            return RecognitionResult.sample
         })
         queue.enqueue(image: makeImage(), apiBaseURL: "http://localhost", modelContext: nil)
         isCancelled = true
@@ -225,14 +260,14 @@ final class RecognitionQueueCancelTests: XCTestCase {
     }
 
     func testCancelAllPreservesCompletedCount() async throws {
-        let queue = RecognitionQueue(recognize: { _, _, _, _ in RecognitionResult(cards: []) })
+        let queue = RecognitionQueue(recognize: { _, _, _, _ in RecognitionResult.sample })
         queue.enqueue(image: makeImage(), apiBaseURL: "http://localhost", modelContext: nil)
         try await Task.sleep(for: .milliseconds(100))
         XCTAssertEqual(queue.completedCount, 1)
 
         let longQueue = RecognitionQueue(recognize: { _, _, _, _ in
             try await Task.sleep(for: .seconds(10))
-            return RecognitionResult(cards: [])
+            return RecognitionResult.sample
         })
         longQueue.enqueue(image: makeImage(), apiBaseURL: "http://localhost", modelContext: nil)
         longQueue.cancelAll()
@@ -255,7 +290,7 @@ final class RecognitionQueueCancelTests: XCTestCase {
         let queue = RecognitionQueue(recognize: { _, _, _, _ in
             callCount += 1
             if callCount == 1 { throw URLError(.networkConnectionLost) }
-            return RecognitionResult(cards: [])
+            return RecognitionResult.sample
         })
         queue.enqueue(image: makeImage(), apiBaseURL: "http://localhost", modelContext: nil)
         try await Task.sleep(for: .milliseconds(300))
@@ -315,7 +350,7 @@ final class RecognitionQueueRetryTests: XCTestCase {
         let queue = RecognitionQueue(recognize: { _, _, _, _ in
             callCount += 1
             if callCount <= 2 { throw URLError(.networkConnectionLost) }
-            return RecognitionResult(cards: [])
+            return RecognitionResult.sample
         })
         queue.enqueue(image: makeImage(), apiBaseURL: "http://localhost", modelContext: nil)
         try await Task.sleep(for: .milliseconds(300))

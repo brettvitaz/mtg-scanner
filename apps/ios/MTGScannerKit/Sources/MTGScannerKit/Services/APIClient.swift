@@ -1,6 +1,8 @@
 import Foundation
 
 struct APIClient {
+    static let errorDomain = "MTGScanner.APIClient"
+
     enum APIError: LocalizedError {
         case invalidBaseURL
         case invalidResponse
@@ -189,7 +191,7 @@ struct APIClient {
         guard (200...299).contains(httpResponse.statusCode) else {
             let serverMessage = String(data: responseData, encoding: .utf8)
             throw NSError(
-                domain: "MTGScanner.APIClient",
+                domain: Self.errorDomain,
                 code: httpResponse.statusCode,
                 userInfo: [NSLocalizedDescriptionKey: serverMessage ?? "Request failed."]
             )

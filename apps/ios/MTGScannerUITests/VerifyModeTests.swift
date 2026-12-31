@@ -56,7 +56,7 @@ final class VerifyModeTests: XCTestCase {
         XCTAssertTrue(name("Counterspell", in: app).exists)
     }
 
-    func testCorrectingTheFinishStaysOnTheCardAndConfirmsIt() {
+    func testUndoKeepsACorrectedFinish() {
         let app = launchResults()
         defer { app.terminate() }
         app.staticTexts["Counterspell"].press(forDuration: 1.2)
@@ -66,8 +66,8 @@ final class VerifyModeTests: XCTestCase {
         XCTAssertTrue(foil.waitForExistence(timeout: 5))
         XCTAssertFalse(foil.isSelected)
         foil.tap()
-        XCTAssertTrue(app.images["Accepted"].waitForExistence(timeout: 5))
         XCTAssertTrue(foil.isSelected)
+        XCTAssertFalse(app.images["Accepted"].exists, "The printing still has to be decided")
         XCTAssertTrue(name("Counterspell", in: app).exists)
         app.buttons["verify-accept"].tap()
         XCTAssertTrue(app.buttons["verify-undo"].waitForExistence(timeout: 5))

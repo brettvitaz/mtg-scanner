@@ -53,7 +53,7 @@ ios-build:
 	  -resultBundlePath $(IOS_SOURCEKIT_RESULT_BUNDLE) build
 
 ios-test:
-	xcodebuild test \
+	./scripts/with-card-model.sh xcodebuild test \
 	  -workspace apps/ios/MTGScanner.xcworkspace -scheme $(IOS_TEST_SCHEME) \
 	  -destination '$(IOS_TEST_DESTINATION)' \
 	  ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO
@@ -68,16 +68,16 @@ ios-ui-test:
 	  ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO
 
 ios-test-all:
-	./scripts/test-ios-all.sh
+	./scripts/with-card-model.sh ./scripts/test-ios-all.sh
 
 ios-test-current:
-	xcodebuild test \
+	./scripts/with-card-model.sh xcodebuild test \
 	  -workspace apps/ios/MTGScanner.xcworkspace -scheme $(IOS_TEST_SCHEME) \
 	  -destination '$(IOS_TEST_CURRENT_DESTINATION)' \
 	  ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO
 
 ios-test-tablet:
-	xcodebuild test \
+	./scripts/with-card-model.sh xcodebuild test \
 	  -workspace apps/ios/MTGScanner.xcworkspace -scheme $(IOS_TEST_SCHEME) \
 	  -destination '$(IOS_TEST_TABLET_DESTINATION)' \
 	  ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO

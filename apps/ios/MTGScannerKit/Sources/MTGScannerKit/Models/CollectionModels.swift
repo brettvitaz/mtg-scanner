@@ -32,6 +32,12 @@ public final class CollectionItem {
     /// True when local recognition could not settle the printing or the server reported a low confidence.
     /// Editing the card clears it.
     public var isPrintingUncertain: Bool = false
+    /// Counts only while `isPrintingUncertain` is set: the card itself may be wrong, not just its printing.
+    public var isNameUncertain: Bool = false
+    /// Counts only while `isPrintingUncertain` is set: how often scans with evidence like this were right.
+    public var printingConfidence: Double?
+    /// Raw value of `review`. Only cards in Results have one.
+    public var reviewStatus: String?
 
     @Relationship(inverse: \CardCollection.items)
     public var collection: CardCollection?
@@ -94,6 +100,15 @@ public final class CollectionItem {
         self.deck = deck
     }
 
+    /// What to check, or nil for a sure match.
+    var uncertainty: String? {
+        guard isPrintingUncertain else { return nil }
+        let problem = isNameUncertain ? "Card uncertain" : "Printing uncertain"
+        guard let printingConfidence else { return problem }
+        let percent = Int((printingConfidence * 100).rounded())
+        return percent < 10 ? "\(problem), under 10% likely" : "\(problem), about \(percent)% likely"
+    }
+
     /// The match confidence shown on the card's detail page.
     var matchConfidence: Double {
         isPrintingUncertain ? RecognizedCard.uncertainConfidence : 1.0
@@ -101,7 +116,7 @@ public final class CollectionItem {
 
     /// Convert to a RecognizedCard for use with CardDetailView.
     func toRecognizedCard() -> RecognizedCard {
-        RecognizedCard(
+        var card = RecognizedCard(
             id: id,
             title: title,
             edition: edition,
@@ -123,6 +138,10 @@ public final class CollectionItem {
             cardKingdomUrl: cardKingdomUrl,
             colorIdentity: colorIdentity
         )
+        card.isNameUncertain = isNameUncertain
+        card.printingConfidence = printingConfidence
+        card.uncertainty = uncertainty
+        return card
     }
 
     /// Returns true if this item represents the same card as another.
@@ -164,6 +183,12 @@ public final class CollectionItem {
         return true
     }
 
+    /// False when this printing is listed with only the finish that the card has.
+    func canToggleFoil(among printings: [CardPrinting]) -> Bool {
+        let printing = printings.first { $0.scryfallId != nil && $0.scryfallId == scryfallId }
+        return CardPrinting.onlyFinishIsFoil(printing?.finishes) != foil
+    }
+
     /// Toggles foil without any collision check.
     /// Used on the results page where users may legitimately hold both
     /// foil and non-foil copies of the same card in their inbox.
@@ -175,7 +200,10 @@ public final class CollectionItem {
     /// Adds copies of the same card to this row. One confirmed copy confirms the row.
     func addCopies(_ count: Int, of other: CollectionItem) {
         quantity += count
-        isPrintingUncertain = isPrintingUncertain && other.isPrintingUncertain
+        guard isPrintingUncertain && !other.isPrintingUncertain else { return }
+        isPrintingUncertain = false
+        isNameUncertain = other.isNameUncertain
+        printingConfidence = other.printingConfidence
     }
 
     /// Create a copy of this item (for operations that need a standalone duplicate).
@@ -205,6 +233,8 @@ public final class CollectionItem {
             quantity: quantity
         )
         copy.isPrintingUncertain = isPrintingUncertain
+        copy.isNameUncertain = isNameUncertain
+        copy.printingConfidence = printingConfidence
         return copy
     }
 }
@@ -273,6 +303,8 @@ extension CollectionItem {
             cardKingdomUrl: printing?.cardKingdomUrl ?? card.cardKingdomUrl,
             colorIdentity: printing?.colorIdentity ?? card.colorIdentity
         )
+        isNameUncertain = card.isNameUncertain
+        printingConfidence = card.printingConfidence
     }
 
     /// Create a CollectionItem from a specific card printing selected manually by the user.

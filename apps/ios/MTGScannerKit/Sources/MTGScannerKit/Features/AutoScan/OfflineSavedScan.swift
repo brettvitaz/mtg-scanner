@@ -32,7 +32,8 @@ struct OfflineSavedScan {
         let itemID = saved.id
         let matches = try? context.fetch(FetchDescriptor<CollectionItem>(predicate: #Predicate { $0.id == itemID }))
         guard let item = matches?.first, item.collection == nil, item.deck == nil else { return nil }
-        return CardItemSnapshot(item).hasSameInventory(as: saved) ? item : nil
+        let current = CardItemSnapshot(item)
+        return current.hasSameInventory(as: saved) && current.review == saved.review ? item : nil
     }
 }
 

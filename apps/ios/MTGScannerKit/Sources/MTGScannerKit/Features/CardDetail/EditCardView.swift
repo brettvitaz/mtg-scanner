@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct EditCardView: View {
+    @Environment(AppModel.self) private var appModel
     @Environment(\.dismiss) private var dismiss
     @State var draft: CardEditDraft
     var scan: UIImage?
@@ -40,6 +41,7 @@ struct EditCardView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { editorToolbar }
         }
+        .task { await draft.loadFinishes(appModel.finishes) }
         .onAppear {
             guard !didSelectInitialImage else { return }
             didSelectInitialImage = true

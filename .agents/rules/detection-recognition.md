@@ -38,7 +38,7 @@
 - Renders at natural output extent — do not force a specific aspect ratio.
 
 ## Uncertain results (iOS)
-- `CollectionItem.isPrintingUncertain` marks a saved card whose match confidence was below 85% (`RecognizedCard.isLowConfidence`), or whose printing on-phone recognition could not settle. It shows as 70% and goes to Card Kingdom by name only.
+- `CollectionItem.isPrintingUncertain` marks a saved card whose match confidence was below 85% (`RecognizedCard.isLowConfidence`), or whose printing on-phone recognition could not settle. It shows how likely the printing is when `printingConfidence` is known, and goes to Card Kingdom by name only.
 - Saving an edit clears the mark. Combining rows keeps it only when every copy has it (`CollectionItem.addCopies`, `CardItemSnapshot.confirm`). Code that combines rows must do the same.
 
 ## On-phone recognition (Debug builds only)

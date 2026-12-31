@@ -6,11 +6,15 @@
     /// True only when the text or the image clearly separates this printing from every other one.
     let confident: Bool
     let nameScore: Double
+    /// How far the name leads the next best one.
+    let nameMargin: Double
     let printingMargin: Double
     let listMark: Double?
     /// Nil when neither the printing nor the card's own marks settle the finish.
     let foil: Bool?
     let verdict: OfflineVerdict
+    /// False when neither the name nor the set and number could be read.
+    var isNameSure = true
     /// Nil when no printing in question could carry the star.
     var foilStar: Double?
   }
@@ -98,7 +102,7 @@
       search: OfflineSearchResult, text: OfflineText, rules: () throws -> [String: Double] = { [:] },
       listMark: () throws -> Double?, foilStar: () throws -> Double? = { nil }
     ) throws -> OfflineChoice {
-      guard let best = search.top.first, let bestScore = search.scores[best.id] else {
+      guard let closest = search.top.first, let bestScore = search.scores[closest.id] else {
         throw OfflineError.noCandidates
       }
       let image = { (row: OfflineCatalogRow) in
@@ -108,25 +112,25 @@
       let titleScores = titleScores(text, top: search.top)
       let isTitleClear = titleScores.values.contains { $0 >= Self.clearTitle }
       let rulesScores = isTitleClear ? [:] : try rules()
-      guard let name = bestName(titleScores, rules: rulesScores, top: search.top, footer: footer, image: image) else {
+      guard let best = bestName(titleScores, rules: rulesScores, top: search.top, footer: footer, image: image) else {
         throw OfflineError.noCandidates
       }
-      let ranked = rank(rowsByName[name] ?? [], footer: footer, image: image)
+      let ranked = rank(rowsByName[best.name] ?? [], footer: footer, image: image)
       let star = try applyFoilStar(ranked, footer: footer, image: image, foilStar: foilStar)
       let list = try applyListMark(star.ranked, showsCorner: footer.showsCorner, listMark: listMark)
       guard let first = list.ranked.first else { throw OfflineError.noCandidates }
       let lead = list.ranked.count > 1 ? first.score - list.ranked[1].score : 9
       let margin = star.settled ? lead : 0
-      let nameScore = titleScores[name] ?? 0
+      let nameScore = titleScores[best.name] ?? 0
       let identified = matchesCode(first.row, footer) || nameScore >= Self.clearTitle
       let confident = list.settled && margin >= Self.clearMargin && identified
       return OfflineChoice(
-        row: first.row, confident: confident, nameScore: nameScore, printingMargin: margin,
+        row: first.row, confident: confident, nameScore: nameScore, nameMargin: best.margin, printingMargin: margin,
         listMark: list.mark, foil: star.isFoil ? true : (confident ? first.row.foil : nil) ?? footer.foil,
         verdict: verdict(
           text, confident: confident, similarity: bestScore,
-          isNamed: nameScore > 0 || (rulesScores[name] ?? 0) >= Self.clearRules),
-        foilStar: star.score
+          isNamed: nameScore > 0 || (rulesScores[best.name] ?? 0) >= Self.clearRules),
+        isNameSure: identified, foilStar: star.score
       )
     }
 
@@ -159,7 +163,7 @@
     private func bestName(
       _ titleScores: [String: Double], rules: [String: Double], top: [OfflineCatalogRow], footer: OfflineFooter,
       image: (OfflineCatalogRow) -> Double
-    ) -> String? {
+    ) -> (name: String, margin: Double)? {
       var scores = [String: Double]()
       for name in Set(titleScores.keys).union(rules.keys).union(top.map(\.name)) {
         let rows = rowsByName[name] ?? []
@@ -172,7 +176,8 @@
       for (name, rows) in Dictionary(grouping: identifiedRows(footer), by: \.name) {
         scores[name] = 2.5 + (scores[name] ?? rows.map(image).max() ?? 0)
       }
-      return scores.max { ($0.value, $0.key) < ($1.value, $1.key) }?.key
+      let ordered = scores.sorted { ($0.value, $0.key) > ($1.value, $1.key) }
+      return ordered.first.map { ($0.key, ordered.count > 1 ? $0.value - ordered[1].value : 9) }
     }
 
     private func identifiedRows(_ footer: OfflineFooter) -> [OfflineCatalogRow] {

@@ -127,6 +127,7 @@ enum CardTransfer {
         } else if operation == .move && quantity == available {
             item.quantity = quantity
             item.clearResultEvidence()
+            item.review = nil
             destination.assign(item)
             return true
         } else {

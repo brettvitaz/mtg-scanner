@@ -181,6 +181,11 @@ final class OfflineRecognitionQueueTests: XCTestCase {
         XCTAssertEqual(items.count, 2)
     }
 
+    func testAVerifiedCardIsNeverReplaced() async throws {
+        let items = try await scanTwice(replacing: true) { item, _ in item.review = .rejected }.items
+        XCTAssertEqual(items.count, 2)
+    }
+
     func testAFiledCardIsNeverReplaced() async throws {
         let items = try await scanTwice(replacing: true) { item, context in
             let collection = CardCollection(name: "Binder")

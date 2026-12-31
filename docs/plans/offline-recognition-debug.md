@@ -110,6 +110,15 @@ with the reference image of its pick (pick visible, so not blind).
 - **Camera angle:** the preview and Table photos follow the camera's own rotation coordinator,
   because an unfolded phone's screen is not aligned with its camera. Station photos stay fixed to
   the phone body. Simulators have no folding phone, so this still needs a check on the device.
+- **Table photos show what the preview shows:** the preview fills the screen and hides the edges of
+  the camera picture. Unfolded, the picture's long side lies across the screen's short side, so about
+  60% of a photo was never on screen, and cards were "found" there. `captureTablePhoto` now cuts the
+  photo to the preview's shape first. This affects ordinary phones too: a current iPhone held upright
+  loses about 18% of the photo's width, calculated from its screen shape and a 16:9 photo. A card keeps the same number of pixels. The debug raw capture
+  still saves the whole photo, and Station and imported photos are not cut. On two of Brett's photos,
+  each with three cards, the card model found 0 cards and 3 false ones in landscape before the cut,
+  and all 3 cards and 1 false one after it. In portrait it found 1 card and 1 false one before, and
+  both fully visible cards and nothing else after.
 
 - **Confidence of an uncertain printing:** `OfflineChoice.printingConfidence` says how often saved scans
   with similar evidence had the right printing. It replaces a fixed 70% on screen. The steps come from how
@@ -177,7 +186,7 @@ was signalled 7 of 7 times (5 of 7 before), and no empty-station photo was newly
 
 Brett approved a separate linked worktree and the proposed debug-only integration. This worktree starts at cached origin/main 0ad1b14 (fetch could not resolve GitHub). Do not copy dirty changes, alter capture/crop, install on a phone, or ship this behavior.
 
-- Default-off Diagnostics toggle: **Offline Station Recognition**. Table and imported photos keep the existing route. Capture-time mode is retained by the recognition job, including during retries.
+- Default-off Diagnostics toggle: **On-Device Recognition**, called Offline Station Recognition in the original spike. Since December 30, 2026 it also covers Table and imported photos, which the spike left on the server. Capture-time mode is retained by the recognition job, including during retries.
 - Station capture keeps its existing JPEG crop; a failed crop in offline mode becomes an unresolved review item with the available image instead of being uploaded. Local errors similarly become unresolved results. Only the existing Results list receives picked identities and evidence. No foil or physical variant claim.
 - Use the audited frozen CoreML/reference bundle staged locally, never new catalog data, example captures or derived fixture data. Keep bulky resources ignored and omit them from Release.
 - Verification: isolated worktree build, toggle preference/default tests, actual queue dispatch and evidence persistence, engine controls, lint and Release build checks. Device accuracy, performance and battery testing are outside this spike.
@@ -202,12 +211,15 @@ can still build without staging; opting in there produces an unresolved result
 rather than contacting the server. No signing or device provisioning is
 configured by this spike.
 
-In Debug, use **Settings > Diagnostics > Offline Station Recognition**. This
-affects new Station captures only, including the Station shutter; Table and
-photo imports still use the normal API. Turning it off restores the normal
+In Debug, use **Settings > Diagnostics > On-Device Recognition**. This
+affects new Station and Table captures and imported photos. In a Table or imported photo,
+every card the card model finds is cropped and recognized by itself. The rectangle search
+is used instead when it separates more cards. The capture screen says why when a scan
+fails. The message goes away when a later photo succeeds or when it is dismissed; another
+card in the same photo doesn't clear it. Turning it off restores the normal
 path for new captures without changing jobs already queued. CoreML, vectors and
 metadata load lazily on first local recognition and stay cached for the queue's
-lifetime. Results retain the Station JPEG, or the source frame when cropping
+lifetime. Results retain the cropped JPEG, or the source frame when cropping
 produced nothing. A local failure becomes an Unknown result, not an upload. The captured image
 remains visible in Results editing. Offline results cannot enqueue correction-feedback uploads,
 and the printings search still uses the API. Results look like any other card.

@@ -130,25 +130,38 @@ final class VerifyModeTests: XCTestCase {
     }
 
     func testRowsFollowAChangeToDarkMode() throws {
+        // Unlike `defer`, this also runs after a failure, so other tests don't start in dark mode.
+        addTeardownBlock { @MainActor in XCUIDevice.shared.appearance = .light }
         XCUIDevice.shared.appearance = .light
-        defer { XCUIDevice.shared.appearance = .light }
         let app = launchResults()
         defer { app.terminate() }
         XCTAssertTrue(app.buttons["More options"].waitForExistence(timeout: 5))
         XCUIDevice.shared.appearance = .dark
-        let settled = expectation(description: "The colors changed")
-        settled.isInverted = true
-        wait(for: [settled], timeout: 2)
+        // A busy simulator can take seconds to pass the change on to the app.
+        XCTAssertTrue(try waitForDark(in: app) { CGPoint(x: $0.frame.midX, y: $0.frame.height * 0.9) },
+                      "The page never turned dark, so this says nothing about the rows")
+        let rowsAreDark = try waitForDark(in: app) { app in
+            // The empty space between the name and the prices of the second row.
+            let row = app.cells.element(boundBy: 1).frame
+            return CGPoint(x: row.midX, y: row.maxY - 6)
+        }
         attachScreenshot(of: app, named: "dark-rows")
-        XCTAssertLessThan(try brightness(ofRowIn: app), 0.4)
+        XCTAssertTrue(rowsAreDark, "The rows stayed light on a dark page")
     }
 
-    /// Samples the empty space between the name and the prices of the second row.
-    private func brightness(ofRowIn app: XCUIApplication) throws -> CGFloat {
-        let row = app.cells.element(boundBy: 1).frame
+    private func waitForDark(in app: XCUIApplication, at spot: (XCUIApplication) -> CGPoint) throws -> Bool {
+        let point = spot(app)
+        let deadline = Date(timeIntervalSinceNow: 15)
+        repeat {
+            if try brightness(at: point, in: app) < 0.4 { return true }
+        } while Date() < deadline
+        return false
+    }
+
+    private func brightness(at point: CGPoint, in app: XCUIApplication) throws -> CGFloat {
         let image = try XCTUnwrap(app.screenshot().image.cgImage)
         let scale = CGFloat(image.width) / app.frame.width
-        let spot = CGRect(x: row.midX * scale, y: (row.maxY - 6) * scale, width: 4, height: 4)
+        let spot = CGRect(x: point.x * scale, y: point.y * scale, width: 4, height: 4)
         let sample = try XCTUnwrap(image.cropping(to: spot))
         var pixel = [UInt8](repeating: 0, count: 4)
         let context = CGContext(

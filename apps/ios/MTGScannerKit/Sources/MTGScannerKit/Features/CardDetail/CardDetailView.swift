@@ -47,7 +47,7 @@ struct CardDetailView: View {
         .navigationTitle(viewModel.displayTitle)
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { initializeViewModel() }
-        .onChange(of: appModel.pricesUpdatedAt) { _, _ in Task { await refreshPrice() } }
+        .onChange(of: appModel.priceListInstallCount) { _, _ in Task { await refreshPrice() } }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Edit") { showEditor = true }

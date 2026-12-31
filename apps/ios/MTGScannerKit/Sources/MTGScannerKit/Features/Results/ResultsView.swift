@@ -77,7 +77,7 @@ public struct ResultsView: View {
                     .environment(appModel)
             }
             .navigationDestination(item: $selection.sendRequest) { request in
-                CardKingdomSendView(list: request.list)
+                CardKingdomSendView(list: request.list, allowsExactPrinting: appModel.sendsExactPrintings)
             }
             .navigationDestination(item: $verifySession) { VerifyView(session: $0) }
         }

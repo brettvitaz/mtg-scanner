@@ -141,6 +141,13 @@ private final class CaptureFixtureState {
 
     private func seedRecognition(_ model: AutoScanViewModel) async {
         guard route.hasPrefix("capture-recognition-") else { return }
+        if route == "capture-recognition-problem" {
+            model.recognitionQueue.maxConcurrent = 1
+            model.recognitionQueue.enqueue(
+                payload: .cameraCapture(image: card, data: Data([1])), apiBaseURL: "", modelContext: nil,
+                offlineStation: true)
+            return
+        }
         if route == "capture-recognition-stack" || route == "capture-recognition-processing" {
             model.recognitionQueue.maxConcurrent = 0
             for _ in 0..<3 { await model.enqueueCapturedImage(card, cropEnabled: false) }

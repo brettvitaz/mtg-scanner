@@ -67,7 +67,7 @@ public struct PreviewGalleryRootView: View {
         case "capture-table-binder", "capture-station-ready", "capture-station-preparing", "capture-station-settling",
              "capture-station-capturing", "capture-station-stopped", "capture-station-error",
              "capture-station-paused", "capture-recognition-foil", "capture-recognition-disabled",
-             "capture-recognition-stack", "capture-recognition-processing",
+             "capture-recognition-stack", "capture-recognition-processing", "capture-recognition-problem",
              "capture-zoom-menu", "capture-brightness", "capture-brightness-adjusted",
              "capture-zoom-open", "capture-zoom-pinch-low", "capture-zoom-pinch-high",
              "capture-zoom-pinch-upper", "capture-zoom-pinch-edge", "capture-zoom-transition",
@@ -332,4 +332,8 @@ public struct PreviewGalleryRootView: View {
 
 #Preview("capture-recognition-processing") {
     PreviewGalleryRootView(route: "capture-recognition-processing")
+}
+
+#Preview("capture-recognition-problem") {
+    PreviewGalleryRootView(route: "capture-recognition-problem")
 }

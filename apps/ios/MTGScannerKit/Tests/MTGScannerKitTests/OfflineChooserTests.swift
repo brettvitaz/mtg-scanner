@@ -82,9 +82,16 @@
       XCTAssertNil(try finish(nil, []))
     }
 
-    func testAnUnsurePrintingDoesNotDecideTheFinish() throws {
-      let rows = [row("a", set: "dom", number: "10", foil: true), row("b", set: "m19", number: "20", foil: true)]
-      XCTAssertNil(try choose(rows, scores: [0.9, 0.89], footer: []).foil)
+    func testAnUnsurePrintingOnlySettlesTheFinishWhenItOnlyComesInFoil() throws {
+      let finish = { (printing: Bool?) in
+        let rows = ["dom", "m19"].map { self.row($0, set: $0, number: "10", foil: printing) }
+        let choice = try self.choose(rows, scores: [0.9, 0.89], footer: [])
+        XCTAssertFalse(choice.confident)
+        return choice.foil
+      }
+      XCTAssertEqual(try finish(true), true, "A saved card has to exist")
+      XCTAssertNil(try finish(false), "The card can be a foil of another printing")
+      XCTAssertNil(try finish(nil))
     }
 
     // MARK: - Landing

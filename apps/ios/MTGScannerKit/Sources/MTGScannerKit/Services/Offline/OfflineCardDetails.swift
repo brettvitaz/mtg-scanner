@@ -36,6 +36,15 @@
         return try? Table(url: url)
       }
 
+      /// The rules text and types of the printings that `include` accepts, by printing.
+      func rulesTexts(where include: (String) -> Bool) throws -> [String: String] {
+        let texts = try file.rows("SELECT id, oracle_text, type_line FROM details") { row -> (String, String)? in
+          guard let id = row.text(0), include(id) else { return nil }
+          return (id, [row.text(1), row.text(2)].compactMap(\.self).joined(separator: " "))
+        }
+        return Dictionary(uniqueKeysWithValues: texts.compactMap(\.self))
+      }
+
       func details(id: String) -> OfflineCardDetails? {
         let columns = """
           set_code, set_name, rarity, type_line, oracle_text, mana_cost, power, toughness, loyalty, defense,

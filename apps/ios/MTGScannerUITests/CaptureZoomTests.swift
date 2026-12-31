@@ -48,7 +48,7 @@ final class CaptureZoomTests: CaptureTestCase {
         assertZoom(1, "1.5×", afterSettling: true)
         screenshot("table-half-step-after-mode-return")
         app.buttons["capture-zoom-1"].tap()
-        assertZoom(1, "1×")
+        assertZoom(1, "1×", afterSettling: true)
         screenshot("table-base-after-restored-zoom-tap")
     }
 
@@ -72,7 +72,7 @@ final class CaptureZoomTests: CaptureTestCase {
             assertZoom(anchor, value, afterSettling: true)
             screenshot("zoom-pinch-\(route)")
             active.tap()
-            assertZoom(anchor, "\(anchor)×")
+            assertZoom(anchor, "\(anchor)×", afterSettling: true)
         }
     }
 
@@ -103,7 +103,7 @@ final class CaptureZoomTests: CaptureTestCase {
         XCTAssertTrue(family.waitUntil("selected == true", timeout: 5), app.debugDescription)
         screenshot("native-pinch-above-three")
         family.tap()
-        assertZoom(3, "3×")
+        assertZoom(3, "3×", afterSettling: true)
         app.images["capture-fixture-pinch-target"].pinch(withScale: 0.5, velocity: -1)
         let low = app.buttons["capture-zoom-1"]
         XCTAssertTrue(low.waitUntil("selected == true", timeout: 5), app.debugDescription)
@@ -122,9 +122,9 @@ final class CaptureZoomTests: CaptureTestCase {
             settle()
             // Real actions wait for native idleness and prove the rotated controls are usable.
             app.buttons["capture-zoom-1"].tap()
-            assertZoom(1, "1×")
+            assertZoom(1, "1×", afterSettling: true)
             app.buttons["capture-zoom-2"].tap()
-            assertZoom(2, "2×")
+            assertZoom(2, "2×", afterSettling: true)
             assertStatus("Ready")
             XCTAssertEqual(app.buttons["capture-zoom-2"].frame.midX,
                            app.buttons["capture-shutter"].frame.midX, accuracy: 1)

@@ -147,8 +147,7 @@ final class CaptureControlsTests: CaptureTestCase {
             if app.alerts.buttons["OK"].exists { app.alerts.buttons["OK"].tap() }
             app.tabBars.buttons[mode].tap()
             XCTAssertTrue(preview.appears(within: 10))
-            let live = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == 'Live'"), object: preview)
-            XCTAssertEqual(XCTWaiter.wait(for: [live], timeout: 5), .completed)
+            XCTAssertTrue(preview.waitUntil("value == 'Live'", timeout: 5))
             XCTAssertTrue(preview.isHittable)
         }
 #endif

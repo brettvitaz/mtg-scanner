@@ -44,15 +44,16 @@ Run the tests that cover the change, not the full set. The full set runs once be
 
 | Changed code | Also run |
 |---|---|
-| `Features/Scan`, `Features/AutoScan`, camera, zoom, tab bar | `CaptureControlsTests` (about 3 minutes; add `/<test>` for one control) |
+| `Features/Scan`, `Features/AutoScan`, camera, zoom, tab bar | `CaptureControlsTests` (about 3 minutes; add `/<test>` for one control), and `MTGScannerTests` (command below) |
 | Price filter page or price fields | `PriceFilterNavigationTests`, and `MTGScannerTests` (command below) |
 | Confidence filter | `ConfidenceFilterTests` |
 | Card details, card editor, Settings, saved storage | `CardFinishTests` |
 | Card Kingdom sending, list selection | `CardKingdomSendTests` |
-| Services, models, or view models with no screen change | None |
+| On-phone recognition (`Services/Offline`) | `MTGScannerTests`. `OfflineRecognitionBundleTests` in it is skipped unless the recognizer files are staged (`scripts/stage-offline-recognition.py`) |
+| Other services, models, or view models with no screen change | None |
 | Tests, docs, or backend only | The changed tests; no interface tests for docs or backend |
 
-`MTGScannerTests` holds the price-field and zoom-action tests that need the app. It takes seconds after the build:
+`MTGScannerTests` holds the price-field, zoom-action, and offline recognition bundle tests, which need the app. `make ios-test` does not run them. They take seconds after the build:
 
 ```bash
 xcodebuild test -workspace apps/ios/MTGScanner.xcworkspace -scheme MTGScanner -only-testing:MTGScannerTests \
@@ -60,7 +61,7 @@ xcodebuild test -workspace apps/ios/MTGScanner.xcworkspace -scheme MTGScanner -o
 ```
 
 A reviewer who has the author's results for the same commit need not repeat them. Run a test again only to check a doubt.
-In interface tests, wait with `waitUntil` (`XCUIElement+FastWait.swift`). `XCTNSPredicateExpectation` takes at least a second for every check.
+In interface tests, wait with `waitUntil` (`XCUIElement+FastWait.swift`). It looks at once, so call `settle()` first when the screen shows the expected value before the work behind it is done, as after a tap on a zoom button. `XCTNSPredicateExpectation` takes at least a second for every check.
 
 ## Regression tests
 - When fixing a bug in detection or cropping, add a regression test with the failing input.

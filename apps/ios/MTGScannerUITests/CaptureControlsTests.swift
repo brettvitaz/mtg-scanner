@@ -77,7 +77,7 @@ final class CaptureControlsTests: XCTestCase {
         assertZoom(1, "1.5×", afterSettling: true)
         screenshot("table-half-step-after-mode-return")
         app.buttons["capture-zoom-1"].tap()
-        assertZoom(1, "1×")
+        assertZoom(1, "1×", afterSettling: true)
         screenshot("table-base-after-restored-zoom-tap")
     }
 
@@ -101,7 +101,7 @@ final class CaptureControlsTests: XCTestCase {
             assertZoom(anchor, value, afterSettling: true)
             screenshot("zoom-pinch-\(route)")
             active.tap()
-            assertZoom(anchor, "\(anchor)×")
+            assertZoom(anchor, "\(anchor)×", afterSettling: true)
             app.terminate()
         }
     }
@@ -133,7 +133,7 @@ final class CaptureControlsTests: XCTestCase {
         XCTAssertTrue(family.waitUntil("selected == true", timeout: 5), app.debugDescription)
         screenshot("native-pinch-above-three")
         family.tap()
-        assertZoom(3, "3×")
+        assertZoom(3, "3×", afterSettling: true)
         app.images["capture-fixture-pinch-target"].pinch(withScale: 0.5, velocity: -1)
         let low = app.buttons["capture-zoom-1"]
         XCTAssertTrue(low.waitUntil("selected == true", timeout: 5), app.debugDescription)
@@ -258,16 +258,14 @@ final class CaptureControlsTests: XCTestCase {
         for orientation in [UIDeviceOrientation.portrait, .landscapeLeft, .landscapeRight] {
             XCUIDevice.shared.orientation = orientation
             let landscape = orientation != .portrait
-            let viewport = XCTNSPredicateExpectation(
-                predicate: NSPredicate { _, _ in (self.app.frame.width > self.app.frame.height) == landscape },
-                object: app
-            )
-            XCTAssertEqual(XCTWaiter.wait(for: [viewport], timeout: 5), .completed)
+            XCTAssertTrue(waitUntil(timeout: 5) { (app.frame.width > app.frame.height) == landscape })
+            // The window has its new size before the turn ends, and a tap during the turn misses the button.
+            settle()
             // Real actions wait for native idleness and prove the rotated controls are usable.
             app.buttons["capture-zoom-1"].tap()
-            assertZoom(1, "1×")
+            assertZoom(1, "1×", afterSettling: true)
             app.buttons["capture-zoom-2"].tap()
-            assertZoom(2, "2×")
+            assertZoom(2, "2×", afterSettling: true)
             assertStatus("Ready")
             XCTAssertEqual(app.buttons["capture-zoom-2"].frame.midX,
                            app.buttons["capture-shutter"].frame.midX, accuracy: 1)
@@ -286,8 +284,7 @@ final class CaptureControlsTests: XCTestCase {
             if app.alerts.buttons["OK"].exists { app.alerts.buttons["OK"].tap() }
             app.tabBars.buttons[mode].tap()
             XCTAssertTrue(preview.waitForExistence(timeout: 10))
-            let live = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == 'Live'"), object: preview)
-            XCTAssertEqual(XCTWaiter.wait(for: [live], timeout: 5), .completed)
+            XCTAssertTrue(preview.waitUntil("value == 'Live'", timeout: 5))
             XCTAssertTrue(preview.isHittable)
         }
 #endif
@@ -298,12 +295,13 @@ final class CaptureControlsTests: XCTestCase {
         app.launch()
     }
 
-    /// Pass `afterSettling` when the value was already on screen, so that a wrong late change is caught, or
-    /// when the next step needs the zoom to have finished.
+    /// Pass `afterSettling` after a tap on a zoom button, because the control shows the chosen zoom before the camera
+    /// gets there. Pass it too when the value was already on screen, so that a wrong late change is caught.
     private func assertZoom(_ family: Int, _ value: String, afterSettling: Bool = false) {
         if afterSettling { settle() }
         let control = app.buttons["capture-zoom-\(family)"]
-        XCTAssertTrue(control.waitUntil("value == %@", value, timeout: 5), app.debugDescription)
+        // A button that isn't the current zoom always shows its own whole number.
+        XCTAssertTrue(control.waitUntil("selected == true AND value == %@", value, timeout: 5), app.debugDescription)
     }
 
     /// Pass `afterSettling` when the status was already on screen, so that a wrong late change is caught.

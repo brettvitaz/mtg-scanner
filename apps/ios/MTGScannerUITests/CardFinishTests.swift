@@ -10,6 +10,7 @@ final class CardFinishTests: XCTestCase {
     }
 
     func testEditFinishPersistsAfterRelaunch() {
+        closeAppAtEnd()
         addTeardownBlock { @MainActor [app, runID] in
             XCTContext.runActivity(named: "Final screen, including failures") { activity in
                 let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
@@ -22,7 +23,6 @@ final class CardFinishTests: XCTestCase {
             app.launchEnvironment["UI_TEST_MODE"] = "cleanup"
             app.launch()
             XCTAssertTrue(app.staticTexts["ui-test-cleanup"].appears(within: 10))
-            app.terminate()
         }
         launch(mode: "fresh")
         openSavedCard()
@@ -54,13 +54,13 @@ final class CardFinishTests: XCTestCase {
     }
 
     func testOfflineStationToggleStartsOffAndPersistsAfterRelaunch() {
+        closeAppAtEnd()
         addTeardownBlock { @MainActor [app, runID] in
             app.terminate()
             app.launchEnvironment["UI_TEST_RUN_ID"] = runID
             app.launchEnvironment["UI_TEST_MODE"] = "cleanup"
             app.launch()
             XCTAssertTrue(app.staticTexts["ui-test-cleanup"].appears(within: 10))
-            app.terminate()
         }
         launch(mode: "fresh")
         let toggle = openOfflineRecognitionToggle()
@@ -91,6 +91,12 @@ final class CardFinishTests: XCTestCase {
         XCTAssertTrue(toggle.isHittable)
         XCTAssertTrue(window.contains(toggle.frame), "The whole switch must be on screen")
         return toggle
+    }
+
+    /// Call before adding other teardown blocks: the first one added runs last, and it runs even when a check in
+    /// another one fails. The next test would take an app left open for the one that shows fixtures.
+    private func closeAppAtEnd() {
+        addTeardownBlock { @MainActor [app] in app.terminate() }
     }
 
     private func launch(mode: String) {

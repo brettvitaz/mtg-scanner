@@ -109,7 +109,7 @@ final class CaptureControlsTests: CaptureTestCase {
         launch("capture-recognition-processing")
         let queue = app.buttons["capture-recognition-queue"]
         XCTAssertTrue(queue.appears(within: 5))
-        XCTAssertEqual(queue.value as? String, "3 pending, 0 failed")
+        XCTAssertTrue(queue.waitUntil("value == %@", "3 pending, 0 failed", timeout: 5), app.debugDescription)
         let queueFrame = settledFrame(queue)
         let shutterFrame = settledFrame(app.buttons["capture-shutter"])
         screenshot("recognition-processing")
@@ -118,7 +118,7 @@ final class CaptureControlsTests: CaptureTestCase {
             NSPredicate(format: "identifier BEGINSWITH %@", "capture-recognition-notice-")
         )
         XCTAssertTrue(queue.appears(within: 5))
-        XCTAssertEqual(notices.count, 3)
+        XCTAssertTrue(waitUntil(timeout: 5) { notices.count == 3 }, app.debugDescription)
         XCTAssertFalse(app.buttons["Dismiss"].exists)
         XCTAssertFalse(app.buttons["Cancel recognition"].exists)
         let stackedQueue = settledFrame(queue)

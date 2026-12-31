@@ -3,10 +3,10 @@ import CoreGraphics
 /// Recognizes the back of a Magic card, which often shows on the facing page of an open binder.
 ///
 /// Every back has the same design, so its coarse colors match a small reference. Whole backs
-/// match at about 0.9, while none of about 2,500 saved pictures of card fronts passed 0.69.
+/// match at about 0.9, while none of about 7,800 saved pictures of card fronts passed 0.73, either way up.
 enum CardBackCheck {
-    private static let columns = 8
-    private static let rows = 11
+    static let columns = 8
+    static let rows = 11
     private static let blockSide = 16
     private static let minimumMatch = 0.8
     /// A back cut off by the photo's edge matches less well.
@@ -18,10 +18,16 @@ enum CardBackCheck {
     }
 
     /// Correlation with the reference, ignoring overall brightness and tint. Nil for a plain picture.
+    /// Backs may lie upside down, since crops are only turned upright by their text, so both ways up count.
     static func match(_ image: CGImage) -> Double? {
         guard let pixels = coarseColors(of: image),
               let found = normalized(pixels), let reference = normalized(referenceColors) else { return nil }
-        return zip(found, reference).reduce(0) { $0 + $1.0 * $1.1 }
+        let upsideDown = stride(from: found.count - 3, through: 0, by: -3).flatMap { found[$0..<$0 + 3] }
+        return max(correlation(found, reference), correlation(upsideDown, reference))
+    }
+
+    private static func correlation(_ first: [Double], _ second: [Double]) -> Double {
+        zip(first, second).reduce(0) { $0 + $1.0 * $1.1 }
     }
 
     /// Averages blocks of pixels. Scaling straight down to 8 by 11 skips most of the picture.
@@ -58,7 +64,7 @@ enum CardBackCheck {
     }
 
     /// Red, green and blue of an 8 by 11 thumbnail, averaged from two photographed backs.
-    private static let referenceColors: [Double] = [
+    static let referenceColors: [Double] = [
         50, 46, 41, 56, 51, 46, 60, 54, 48, 64, 58, 51, 74, 66, 54, 83, 74, 56, 86, 76, 56, 81, 78, 65,
         71, 50, 36, 72, 54, 41, 115, 80, 59, 136, 90, 64, 132, 93, 69, 111, 88, 60, 126, 97, 56, 92, 82, 61,
         66, 52, 41, 103, 82, 72, 118, 87, 72, 120, 91, 76, 124, 91, 76, 119, 96, 86, 110, 91, 66, 90, 78, 60,

@@ -33,7 +33,7 @@
 - `CardCropService` normalizes UIImage orientation upfront before any processing.
 - A photo without a hint goes through `modelCrops`: the card model searches overlapping tiles (`MultiCardSearch`) of the photo at several turns (`TurnedPhoto`). Vision only finds exact corners there. A hinted capture uses Vision rectangles. Do not fall back to them for photos: they add false crops.
 - Check binder pages upright, tilted, sideways, and upside down, plus a split card, an open binder's facing page, and an empty table. `BinderPageCropTests` and `TablePhotoCropTests` cover the photos in `samples/test/`.
-- Package tests have no bundled card model. Inject one with `CardCropService(detectCards:)`; see `MultiCardCropTestCase`.
+- Package tests have no bundled card model. Inject one with `CardCropService(loadDetector:)`; see `MultiCardCropTestCase`.
 - Uses `CIPerspectiveCorrection` for perspective-corrected crops.
 - Renders at natural output extent — do not force a specific aspect ratio.
 

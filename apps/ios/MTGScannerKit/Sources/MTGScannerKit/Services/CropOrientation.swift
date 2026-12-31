@@ -1,9 +1,10 @@
 import UIKit
 import Vision
 
-/// Turns crops of upside-down cards the right way up, going by the direction of their text.
+/// Finds crops of upside-down cards, going by the direction of their text.
 enum CropOrientation {
-    /// Letters read each way in one crop.
+    /// Letters read each way in one crop. Split cards and battles are held upright with their text
+    /// running up the card, so that counts as upright and text running down as upside down.
     struct Letters: Equatable {
         var upright = 0
         var upsideDown = 0
@@ -14,11 +15,9 @@ enum CropOrientation {
 
     /// Cards on a table can face different ways, so each crop is judged by its own text. A crop with
     /// little text goes the way of the others.
-    static func upright(_ crops: [UIImage]) -> [UIImage] {
+    static func indicesUpsideDown(in crops: [UIImage]) -> [Int] {
         let letters = crops.map { $0.cgImage.map(letters(in:)) ?? Letters() }
-        return zip(crops, upsideDown(letters)).map { crop, isUpsideDown in
-            isUpsideDown ? turnedOver(crop) : crop
-        }
+        return zip(crops.indices, upsideDown(letters)).filter(\.1).map(\.0)
     }
 
     static func upsideDown(_ letters: [Letters]) -> [Bool] {
@@ -43,8 +42,12 @@ enum CropOrientation {
         return ((try? readLines(in: image)) ?? []).reduce(into: Letters()) { letters, line in
             let count = line.topCandidates(1).first?.string.filter(\.isLetter).count ?? 0
             let across = (line.topRight.x - line.topLeft.x) * width
-            guard abs(across) > abs(line.topRight.y - line.topLeft.y) * height else { return }
-            if across > 0 { letters.upright += count } else { letters.upsideDown += count }
+            let up = (line.topRight.y - line.topLeft.y) * height
+            if (abs(across) > abs(up) ? across : up) > 0 {
+                letters.upright += count
+            } else {
+                letters.upsideDown += count
+            }
         }
     }
 
@@ -68,7 +71,7 @@ enum CropOrientation {
         }
     }
 
-    private static func turnedOver(_ image: UIImage) -> UIImage {
+    static func turnedOver(_ image: UIImage) -> UIImage {
         guard let cgImage = image.cgImage, let turned = TurnedPhoto(cgImage, degrees: 180) else { return image }
         return UIImage(cgImage: turned.image)
     }

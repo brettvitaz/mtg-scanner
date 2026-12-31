@@ -103,6 +103,13 @@ final class MultiCardSearchTests: XCTestCase {
         )
     }
 
+    func testPageStandsTheWayMostCardsDo() {
+        XCTAssertEqual(MultiCardSearch.commonTurn([90, 0, 3, 0]), 0)
+        XCTAssertEqual(MultiCardSearch.commonTurn([180, -180, 0]), 180)
+        XCTAssertEqual(MultiCardSearch.commonTurn([355, 0, 90]), 355)
+        XCTAssertEqual(MultiCardSearch.commonTurn([]), 0)
+    }
+
     // MARK: - Split cards
 
     func testSplitCardIsTwiceItsHalf() {
@@ -115,5 +122,13 @@ final class MultiCardSearchTests: XCTestCase {
         XCTAssertFalse(MultiCardSearch.isSplitCard(whole.offsetBy(dx: 0, dy: 175), withHalf: half))
         XCTAssertTrue(MultiCardSearch.isHalfArea(0.5, among: [1, 1, 1.1]))
         XCTAssertFalse(MultiCardSearch.isHalfArea(1, among: [1, 1, 1.1]))
+    }
+
+    func testCardsSideBySideAreNoSplitCard() {
+        let card = CGRect(x: 100, y: 100, width: 250, height: 350)
+        // An outline of two binder pockets also takes in the gap and the margin.
+        let pockets = CGRect(x: 80, y: 74, width: 578, height: 402)
+
+        XCTAssertFalse(MultiCardSearch.isSplitCard(pockets, withHalf: card))
     }
 }

@@ -50,20 +50,33 @@ extension CardCropService {
         /// Halves of an upright split card look like cards from the side.
         var isSideways: Bool { degrees == 90 || degrees == 270 }
 
-        /// Larger cards count for more, so that whole split cards win over their halves.
+        /// True when this view is a quarter turn from `other` and has a card twice as large as `half`. Cards
+        /// that merely lie side by side are as large as the rest.
+        func showsWholeCard(forHalf half: CGRect, in other: SearchedView) -> Bool {
+            guard abs(degrees - other.degrees).truncatingRemainder(dividingBy: 180) == 90 else { return false }
+            let halfArea = other.photo.photoArea(half)
+            return cards.contains {
+                $0.confidence >= MultiCardSearch.confirmingConfidence
+                    && MultiCardSearch.isHalfArea(halfArea, among: [photo.photoArea($0.rect)])
+            }
+        }
+
+        /// Cards count by area, so that the two halves of a split card count no more than the whole card.
         var score: CGFloat {
-            cards.reduce(0) { $0 + $1.confidence * photo.photoArea($1.rect).squareRoot() }
+            cards.reduce(0) { $0 + $1.confidence * photo.photoArea($1.rect) }
                 * (degrees == 0 ? CardCropService.unturnedAdvantage : 1)
         }
     }
 
     private struct FoundCard {
-        let image: UIImage
+        var image: UIImage
         /// Where the card is in the photo, whichever way the photo was turned to find it.
         let center: CGPoint
         let area: CGFloat
         /// False when the card reaches the photo's edge, so a part of it may be missing.
         let isInsidePhoto: Bool
+        /// How far to turn the photo, in degrees clockwise, for the card to stand as in `image`.
+        var turn: CGFloat
 
         func covers(_ point: CGPoint) -> Bool {
             // A third of the longer side stays inside the card at any angle. The center of half a split card is
@@ -79,22 +92,25 @@ extension CardCropService {
     /// Crops every complete card the card model finds.
     func modelCrops(from cgImage: CGImage, detect: CardBoxDetector) -> CardCropResult {
         let views = searchedViews(of: cgImage, detect: detect)
-        guard let main = firstMainCards(in: views, of: cgImage, detect: detect) else {
+        guard var cards = firstMainCards(in: views, of: cgImage, detect: detect) else {
             return CardCropResult(crops: [], detectedCount: 0)
         }
-        var cards = main.cards
         for view in views {
             cards += extraCards(in: view, of: cgImage, besides: cards, detect: detect)
         }
         let fronts = cards.filter { !$0.isBack }
         if !fronts.isEmpty { cards = fronts }
-        let crops = CropOrientation.upright(readingOrder(cards, in: main.photo).map(\.image))
+        for index in CropOrientation.indicesUpsideDown(in: cards.map(\.image)) {
+            cards[index].image = CropOrientation.turnedOver(cards[index].image)
+            cards[index].turn += 180
+        }
+        let crops = readingOrder(cards).map(\.image)
         return CardCropResult(crops: crops, detectedCount: crops.count)
     }
 
     private func firstMainCards(
         in views: [SearchedView], of cgImage: CGImage, detect: CardBoxDetector
-    ) -> (photo: TurnedPhoto, cards: [FoundCard])? {
+    ) -> [FoundCard]? {
         for view in views {
             if let main = mainCards(in: view, among: views, of: cgImage, detect: detect) { return main }
         }
@@ -104,7 +120,7 @@ extension CardCropService {
     /// The confirmed cards of one view, cut from the full photo, or nil when none are confirmed.
     private func mainCards(
         in view: SearchedView, among views: [SearchedView], of cgImage: CGImage, detect: CardBoxDetector
-    ) -> (photo: TurnedPhoto, cards: [FoundCard])? {
+    ) -> [FoundCard]? {
         let tilt = remainingTilt(in: view)
         guard let photo = TurnedPhoto(cgImage, degrees: view.degrees + tilt) else { return nil }
         let found = tilt == 0
@@ -120,14 +136,15 @@ extension CardCropService {
                 && views.filter { $0.shows(card.rect, of: photo) }.count >= Self.viewsOfUnusualCard
         }
         let boxesOfCards = MultiCardSearch.droppingOddSizes(confirmed + unusual.map(\.rect))
-        let mayBeHalves = view.isSideways && boxesOfCards.count <= 2
         var cards: [FoundCard] = []
         for box in boxesOfCards {
-            guard let card = foundCard(box, in: photo, from: cgImage, mayBeHalf: mayBeHalves),
+            let mayBeHalf = tilt == 0 && (view.isSideways && boxesOfCards.count <= 2
+                || views.contains { $0.showsWholeCard(forHalf: photo.convert(box, to: view.photo), in: view) })
+            guard let card = foundCard(box, in: photo, from: cgImage, mayBeHalf: mayBeHalf),
                   !cards.contains(where: { $0.covers(card.center) }) else { continue }
             cards.append(card)
         }
-        return cards.isEmpty ? nil : (photo, cards)
+        return cards.isEmpty ? nil : cards
     }
 
     /// Searches the reduced photo at each turn, best first.
@@ -162,6 +179,17 @@ extension CardCropService {
             let region = MultiCardSearch.closeUp(of: box, scale: scale, photo: photo.size)
             let found = find(in: region, of: photo, detect: detect)
             return MultiCardSearch.confirms(found, box: box, confidence: confidence)
+        }
+    }
+
+    /// Close up, the model often sees half of a split card instead of the whole one.
+    private func showsHalf(of box: CGRect, in photo: TurnedPhoto, detect: CardBoxDetector) -> Bool {
+        MultiCardSearch.closeUpScales.contains { scale in
+            let region = MultiCardSearch.closeUp(of: box, scale: scale, photo: photo.size)
+            return find(in: region, of: photo, detect: detect).contains {
+                $0.confidence >= MultiCardSearch.strictConfidence
+                    && MultiCardSearch.isSplitCard(box, withHalf: $0.rect)
+            }
         }
     }
 
@@ -223,9 +251,8 @@ extension CardCropService {
            let whole = splitCard(around: photo.photoRect(box), in: cgImage) {
             return whole
         }
-        guard isConfirmed(box, in: photo, confidence: MultiCardSearch.strictConfidence, detect: detect) else {
-            return nil
-        }
+        guard isConfirmed(box, in: photo, confidence: MultiCardSearch.strictConfidence, detect: detect)
+            || showsHalf(of: box, in: photo, detect: detect) else { return nil }
         return foundCard(box, in: photo, from: cgImage, mayBeHalf: false)
     }
 
@@ -236,7 +263,7 @@ extension CardCropService {
         return crop(box: box, from: photo.image, photo: photo.size).map {
             FoundCard(
                 image: $0, center: photo.photoPoint(CGPoint(x: box.midX, y: box.midY)),
-                area: photo.photoArea(box), isInsidePhoto: photo.isInsidePhoto(box)
+                area: photo.photoArea(box), isInsidePhoto: photo.isInsidePhoto(box), turn: photo.degrees
             )
         }
     }
@@ -254,15 +281,19 @@ extension CardCropService {
                   let image = cropCard(from: cgImage, observation: quad) else { continue }
             return FoundCard(
                 image: image, center: CGPoint(x: box.midX, y: box.midY),
-                area: box.width * box.height, isInsidePhoto: true
+                area: box.width * box.height, isInsidePhoto: true,
+                turn: box.width > box.height ? 90 : 0 // `cropCard` turns sideways cards clockwise.
             )
         }
         return nil
     }
 
-    private func readingOrder(_ cards: [FoundCard], in photo: TurnedPhoto) -> [FoundCard] {
+    /// Sorts the cards into the page's reading order, going by the way most of them stand.
+    private func readingOrder(_ cards: [FoundCard]) -> [FoundCard] {
+        let turn = MultiCardSearch.commonTurn(cards.map(\.turn))
+        let toUpright = CGAffineTransform(rotationAngle: turn * .pi / 180)
         let boxes = cards.map { card -> CGRect in
-            let center = photo.turnedPoint(card.center)
+            let center = card.center.applying(toUpright)
             let height = (card.area / RectangleFilter.targetAspectRatio).squareRoot()
             return CGRect(x: center.x - height / 2, y: center.y - height / 2, width: height, height: height)
         }

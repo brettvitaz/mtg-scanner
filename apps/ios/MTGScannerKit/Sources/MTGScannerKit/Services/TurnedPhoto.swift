@@ -9,12 +9,14 @@ struct TurnedPhoto {
     let image: CGImage
     let size: CGSize
     let photoSize: CGSize
+    let degrees: CGFloat
     private let toPhoto: CGAffineTransform
 
     /// `scale` shrinks the picture; nil when it can't be drawn.
     init?(_ photo: CGImage, degrees: CGFloat, scale: CGFloat = 1) {
         let full = CGSize(width: photo.width, height: photo.height)
         photoSize = full
+        self.degrees = degrees
         guard degrees != 0 || scale != 1 else {
             image = photo
             size = full

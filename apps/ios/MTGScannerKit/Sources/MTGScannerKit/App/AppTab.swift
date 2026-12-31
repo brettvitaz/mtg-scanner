@@ -5,4 +5,6 @@ enum AppTab: Int, CaseIterable {
     case results
     case library
     case settings
+
+    var usesCamera: Bool { self == .table || self == .station }
 }

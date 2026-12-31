@@ -100,6 +100,22 @@
       return OfflinePixels(rgba: rgba, width: 732, height: 1020)
     }
 
+    func testRunLogKeepsHowLongAPhotoTook() throws {
+      let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+      defer { try? FileManager.default.removeItem(at: directory) }
+      let log = OfflineRunLog(directory: directory)
+
+      log.recordPhoto(cards: 9, size: CGSize(width: 2376, height: 4224), seconds: 2.5)
+
+      let files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+      XCTAssertEqual(files.count, 1)
+      let entry = try JSONSerialization.jsonObject(
+        with: Data(contentsOf: XCTUnwrap(files.first))) as? [String: Any]
+      XCTAssertEqual(entry?["cards"] as? Int, 9)
+      XCTAssertEqual(entry?["seconds"] as? Double, 2.5)
+      XCTAssertEqual(log.unsureScans(), [:])
+    }
+
     func testRunLogKeepsTheScanWithItsResult() throws {
       let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
       defer { try? FileManager.default.removeItem(at: directory) }

@@ -18,6 +18,8 @@ actor CardKingdomPriceStore {
     private var version: CardKingdomPriceDatabase.Version?
     private var nextAttempt = Date.distantPast
     private var isUpdating = false
+    /// Goes up with each new list, even when the file's date is missing or unchanged.
+    private(set) var installCount = 0
 
     init(
         directory: URL = .applicationSupportDirectory.appending(path: "CardKingdomPrices"),
@@ -91,6 +93,7 @@ actor CardKingdomPriceStore {
         _ = try FileManager.default.replaceItemAt(file, withItemAt: draft)
         database = try CardKingdomPriceDatabase(url: file)
         version = latest
+        installCount += 1
     }
 
     private static func file(in directory: URL) -> URL { directory.appending(path: "prices.sqlite") }

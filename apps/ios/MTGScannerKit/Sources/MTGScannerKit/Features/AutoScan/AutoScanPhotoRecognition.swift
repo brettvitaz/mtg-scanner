@@ -9,6 +9,7 @@ extension AutoScanViewModel {
     @MainActor
     func enqueueCapturedImage(_ payload: RecognitionImagePayload, cropEnabled: Bool) async {
         let offline = usesOfflineRecognition
+        let photoTakenAt = Date()
         lastCroppedImage = payload.displayImage
         let crops = offline || cropEnabled ? await cropsOfEveryCard(in: payload.displayImage) : []
         guard !crops.isEmpty else {
@@ -19,7 +20,7 @@ extension AutoScanViewModel {
             guard let cropPayload = RecognitionImagePayload.generatedJPEG(from: crop) else { continue }
             recognitionQueue.enqueue(
                 payload: cropPayload, isCropped: true, apiBaseURL: apiBaseURL, modelContext: modelContext,
-                offlineStation: offline
+                offlineStation: offline, photoTakenAt: photoTakenAt
             )
         }
     }
@@ -34,7 +35,18 @@ extension AutoScanViewModel {
 
     private func cropsOfEveryCard(in image: UIImage) async -> [UIImage] {
         let crop = cropImage
-        return await Task.detached(priority: .userInitiated) { await crop(image, nil).crops }.value
+        let start = ContinuousClock.now
+        let crops = await Task.detached(priority: .userInitiated) { await crop(image, nil).crops }.value
+#if DEBUG
+        if usesOfflineRecognition {
+            let size = CGSize(width: image.size.width * image.scale, height: image.size.height * image.scale)
+            let seconds = (ContinuousClock.now - start) / .seconds(1)
+            await Task.detached {
+                OfflineRunLog.standard.recordPhoto(cards: crops.count, size: size, seconds: seconds)
+            }.value
+        }
+#endif
+        return crops
     }
 
     /// Cuts out the best card in a Station photo.

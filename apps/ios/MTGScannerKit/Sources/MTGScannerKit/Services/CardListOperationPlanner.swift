@@ -89,6 +89,7 @@ struct CardListOperationPlanner {
             item.quantity = max(1, item.quantity)
             if let index = try match(item, in: result) {
                 result[index].quantity = try adding(result[index].quantity, item.quantity)
+                result[index].confirm(ifSureIn: item)
             } else {
                 result.append(item)
             }
@@ -104,6 +105,7 @@ struct CardListOperationPlanner {
         let after = operation == .add ? try adding(before, item.quantity) : max(0, before - item.quantity)
         if let index {
             if after == 0 { result.remove(at: index) } else { result[index].quantity = after }
+            if operation == .add { result[index].confirm(ifSureIn: item) }
         } else if operation == .add {
             var addition = item
             addition.id = UUID()

@@ -172,6 +172,12 @@ public final class CollectionItem {
         clearPrices()
     }
 
+    /// Adds copies of the same card to this row. One confirmed copy confirms the row.
+    func addCopies(_ count: Int, of other: CollectionItem) {
+        quantity += count
+        isPrintingUncertain = isPrintingUncertain && other.isPrintingUncertain
+    }
+
     /// Create a copy of this item (for operations that need a standalone duplicate).
     func duplicate() -> CollectionItem {
         let copy = CollectionItem(
@@ -318,7 +324,7 @@ func mergeOrInsert(
     assign: (CollectionItem) -> Void = { _ in }
 ) -> CollectionItem {
     if let existing = existingItems.first(where: { $0.matches(item) }) {
-        existing.quantity += item.quantity
+        existing.addCopies(item.quantity, of: item)
         return existing
     }
     assign(item)

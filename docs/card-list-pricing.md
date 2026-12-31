@@ -103,7 +103,11 @@ open inside the app instead, as a form POST with one card per line in the same f
 iOS can only pass a link to the browser, not a form POST. The review says which will
 happen.
 
-**Match by** chooses the line format and is remembered:
+The list carries only names and quantities, such as `4 Ancient Den`, unless **Settings →
+Send to Card Kingdom → Exact Printings** is on. The setting is off by default and the page
+points to it. `AppModel.sendsExactPrintings` stores it, and `CardKingdomSendView` applies
+it. While it is on, the page adds **Match by**, which chooses the line format and is
+remembered. Turning the setting on starts from exact printing again:
 
 - **Exact printing** (default), such as `4 Plains [M20] 261 *F*`. If a finish is
   unavailable, CK may use another. A card with no known set or an uncertain printing goes

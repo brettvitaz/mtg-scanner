@@ -89,7 +89,7 @@ struct DeckDetailView: View {
             Text("This card will be removed from the deck.")
         }
         .navigationDestination(item: $selection.sendRequest) { request in
-            CardKingdomSendView(list: request.list)
+            CardKingdomSendView(list: request.list, allowsExactPrinting: appModel.sendsExactPrintings)
         }
         .sheet(item: $exportFile) { item in
             ShareSheet(activityItem: item)

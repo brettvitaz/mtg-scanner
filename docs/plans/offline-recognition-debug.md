@@ -120,6 +120,24 @@ with the reference image of its pick (pick visible, so not blind).
   and all 3 cards and 1 false one after it. In portrait it found 1 card and 1 false one before, and
   both fully visible cards and nothing else after.
 
+- **Name from the rules text:** when no title can be read clearly, `OfflineRulesIndex` compares every
+  word read on the card with the rules text, types and name of each card, and adds that to the image
+  evidence. Rare words count more and one wrong letter is tolerated. It never makes a printing sure on
+  its own. Each run of up to 7 neighboring lines also counts alone, because flavor text hid good matches.
+  On 40 dim foils cut from binder photos, names went from 24 to 31 right with the phone's own text (29
+  without the runs of lines), and from 24 to 30 with text read again on a Mac. The 40 were also used to
+  pick the weights, so expect less on other cards. On 1,800 older
+  scans it gained 2 names and lost none, and no sure printing changed. Eight of the 40 had no legible
+  text, and only one of those was named. The index takes about 0.9 seconds to build on a Mac, once per
+  launch, when it is first needed. Contrast changes, enlarging and reading single color channels were
+  tried and added little.
+- **Cards named only by their rules text:** a picture that matches no printing well (under 0.75) is dropped by
+  Station, and saved without a name from Table and imported photos, when no title can be read. In those photos a
+  rules text score of 0.8 now gives it its name, with a note to check it. Station still needs a title: one saved picture of a hand holding a
+  card scored 0.87. All 40 binder foils matched a printing at 0.81 or better, so none of the 31 names was
+  lost before. The two saved empty-station pictures score 0. Of 60 random cuts from the binder photos, one
+  more would be kept, a cut that shows part of a card. Line breaks in rules text separate words because
+  `unicode.json` maps them to spaces; the staging script checks that file's checksum.
 - **Saved like other cards:** `details.sqlite` in the bundle holds what the API would add (set name,
   rarity, type, rules text, color identity, Card Kingdom links) for 108,367 printings; 6,304 of them
   have no rules text. At launch, `OfflineCardDetails.completeSavedCards` fills in cards that earlier

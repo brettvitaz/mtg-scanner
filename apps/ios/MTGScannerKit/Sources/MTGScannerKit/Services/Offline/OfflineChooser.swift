@@ -17,7 +17,7 @@
     case match
     /// Another card shows behind this one.
     case covered
-    /// A card whose name can be read, but which looks like no printing in the data.
+    /// A card named by its title or by clear rules text, but which looks like no printing in the data.
     case unlisted
     /// Neither a readable name nor a good match: an empty station, a hand or a held card.
     case nothing
@@ -49,6 +49,11 @@
     /// Unsure results below this match no printing in the data. A real French card matched at 0.787.
     private static let listedSimilarity: Float = 0.75
     private static let clearMargin = 1.5
+    private static let clearTitle = 0.85
+    /// Rules text this close names a card that has no readable title and matches no picture well.
+    /// Automatic Station captures drop such a card anyway; see `OfflineRecognition.isKept`.
+    private static let clearRules = 0.8
+    private static let rulesWeight = 3.0
 
     let validSets: Set<String>
     let normalizer: OfflineNormalizer
@@ -72,9 +77,11 @@
       titles = OfflineTitleIndex(names: aliases, normalizer: normalizer)
     }
 
+    /// `rules` scores names by the card's rules text and is read only when no title is clear.
     /// `listMark` is read only when the best printing has a List twin.
     func choose(
-      search: OfflineSearchResult, text: OfflineText, listMark: () throws -> Double?
+      search: OfflineSearchResult, text: OfflineText, rules: () throws -> [String: Double] = { [:] },
+      listMark: () throws -> Double?
     ) throws -> OfflineChoice {
       guard let best = search.top.first, let bestScore = search.scores[best.id] else {
         throw OfflineError.noCandidates
@@ -84,7 +91,9 @@
       }
       let footer = OfflineFooter(text.full + text.footer, validSets: validSets, normalizer: normalizer)
       let titleScores = titleScores(text, top: search.top)
-      guard let name = bestName(titleScores, top: search.top, footer: footer, image: image) else {
+      let isTitleClear = titleScores.values.contains { $0 >= Self.clearTitle }
+      let rulesScores = isTitleClear ? [:] : try rules()
+      guard let name = bestName(titleScores, rules: rulesScores, top: search.top, footer: footer, image: image) else {
         throw OfflineError.noCandidates
       }
       let ranked = rank(rowsByName[name] ?? [], footer: footer, image: image)
@@ -92,23 +101,25 @@
       guard let first = list.ranked.first else { throw OfflineError.noCandidates }
       let margin = list.ranked.count > 1 ? first.score - list.ranked[1].score : 9
       let nameScore = titleScores[name] ?? 0
-      let identified = matchesCode(first.row, footer) || nameScore >= 0.85
+      let identified = matchesCode(first.row, footer) || nameScore >= Self.clearTitle
       let confident = list.settled && margin >= Self.clearMargin && identified
       return OfflineChoice(
         row: first.row, confident: confident, nameScore: nameScore, printingMargin: margin,
         listMark: list.mark, foil: (confident ? first.row.foil : nil) ?? footer.foil,
-        verdict: verdict(text, confident: confident, nameScore: nameScore, similarity: bestScore)
+        verdict: verdict(
+          text, confident: confident, similarity: bestScore,
+          isNamed: nameScore > 0 || (rulesScores[name] ?? 0) >= Self.clearRules)
       )
     }
 
     private func verdict(
-      _ text: OfflineText, confident: Bool, nameScore: Double, similarity: Float
+      _ text: OfflineText, confident: Bool, similarity: Float, isNamed: Bool
     ) -> OfflineVerdict {
       if OfflineLanding.isCovered(text.full, titles: titles, confident: confident, similarity: similarity) {
         return .covered
       }
       guard !confident, similarity < Self.listedSimilarity else { return .match }
-      return nameScore > 0 ? .unlisted : .nothing
+      return isNamed ? .unlisted : .nothing
     }
 
     // MARK: - Name
@@ -128,13 +139,14 @@
     }
 
     private func bestName(
-      _ titleScores: [String: Double], top: [OfflineCatalogRow], footer: OfflineFooter,
+      _ titleScores: [String: Double], rules: [String: Double], top: [OfflineCatalogRow], footer: OfflineFooter,
       image: (OfflineCatalogRow) -> Double
     ) -> String? {
       var scores = [String: Double]()
-      for name in Set(titleScores.keys).union(top.map(\.name)) {
+      for name in Set(titleScores.keys).union(rules.keys).union(top.map(\.name)) {
         let rows = rowsByName[name] ?? []
         var score = 3 * (titleScores[name] ?? 0) + (rows.map(image).max() ?? -9 * Self.imageWeight)
+        score += Self.rulesWeight * (rules[name] ?? 0)
         if rows.allSatisfy(\.odd) { score -= Self.oddPenalty }
         scores[name] = score
       }

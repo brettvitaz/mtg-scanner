@@ -84,12 +84,12 @@ extension CardCropService {
         var image: UIImage
         /// Where the card is in the photo, whichever way the photo was turned to find it.
         let center: CGPoint
-        /// Pixels in the photo.
+        /// The card's box in pixels of the photo. It is larger than the card when the card is tilted in it.
         let size: CGSize
+        /// The size of the card's own outline, or nil when its corners weren't found.
+        let outline: CGSize?
         /// False when the card reaches the photo's edge, so a part of it may be missing.
         let isInsidePhoto: Bool
-        /// True when the card's own corners were found, so that `size` is right even for a tilted card.
-        let hasCorners: Bool
         /// How far to turn the photo, in degrees clockwise, for the card to stand as in `image`.
         var turn: CGFloat
 
@@ -112,14 +112,11 @@ extension CardCropService {
         guard var cards = firstMainCards(in: views, of: cgImage, detect: detect) else {
             return CardCropResult(crops: [], detectedCount: 0)
         }
+        let mainCount = cards.count
         for view in views {
             cards += autoreleasepool { extraCards(in: view, of: cgImage, besides: cards, detect: detect) }
         }
-        // Each view already did this for its own cards, but a card at another angle may be the only one in its view.
-        // A tilted card's box is larger than the card, so at the photo's edge only corners show that it is whole.
-        cards = MultiCardSearch.droppingPartialCards(
-            cards, size: { $0.isInsidePhoto || $0.hasCorners ? $0.size : .zero }, isInside: \.isInsidePhoto
-        )
+        cards = droppingPartialCards(cards, mainCount: mainCount)
         let fronts = cards.filter { !$0.isBack }
         if !fronts.isEmpty { cards = fronts }
         for index in CropOrientation.indicesUpsideDown(in: cards.map(\.image)) {
@@ -128,6 +125,24 @@ extension CardCropService {
         }
         let crops = readingOrder(cards).map(\.image)
         return CardCropResult(crops: crops, detectedCount: crops.count)
+    }
+
+    /// Each view already did this for its own cards, but a card at another angle may be the only one in its view.
+    /// Such a card can be tilted in its box, which is then larger than the card, so at the photo's edge only its
+    /// outline shows that it is whole. The page's own cards go by their box, as outlines are often short at the edge.
+    private func droppingPartialCards(_ cards: [FoundCard], mainCount: Int) -> [FoundCard] {
+        let pageTurn = MultiCardSearch.commonTurn(cards.prefix(mainCount).map(\.turn))
+        func kept(by size: (FoundCard) -> CGSize) -> Set<Int> {
+            Set(MultiCardSearch.droppingPartialCards(
+                Array(cards.enumerated()), size: { size($0.element) }, isInside: { $0.element.isInsidePhoto }
+            ).map(\.offset))
+        }
+        let wholeByBox = kept { $0.size }
+        let wholeByOutline = kept { $0.outline ?? ($0.isInsidePhoto ? $0.size : .zero) }
+        return cards.enumerated().filter { index, card in
+            let isOnPage = index < mainCount && abs((card.turn - pageTurn).remainder(dividingBy: 180)) < 45
+            return (isOnPage ? wholeByBox : wholeByOutline).contains(index)
+        }.map(\.element)
     }
 
     private func firstMainCards(
@@ -286,11 +301,12 @@ extension CardCropService {
     ) -> FoundCard? {
         if mayBeHalf, let whole = splitCard(around: photo.photoRect(box), in: cgImage) { return whole }
         guard let crop = crop(box: box, from: photo.image, photo: photo.size) else { return nil }
-        let size = crop.outline ?? box.size
+        let shape = crop.outline ?? box.size
         return FoundCard(
             image: crop.image, center: photo.photoPoint(CGPoint(x: box.midX, y: box.midY)),
-            size: photo.photoSize(size), isInsidePhoto: photo.isInsidePhoto(box), hasCorners: crop.outline != nil,
-            turn: photo.degrees + (size.width > size.height ? Self.sidewaysTurn : 0)
+            size: photo.photoSize(box.size), outline: crop.outline.map(photo.photoSize),
+            isInsidePhoto: photo.isInsidePhoto(box),
+            turn: photo.degrees + (shape.width > shape.height ? Self.sidewaysTurn : 0)
         )
     }
 
@@ -307,7 +323,7 @@ extension CardCropService {
                   let image = cropCard(from: cgImage, observation: quad) else { continue }
             return FoundCard(
                 image: image, center: CGPoint(x: box.midX, y: box.midY),
-                size: box.size, isInsidePhoto: true, hasCorners: true,
+                size: box.size, outline: box.size, isInsidePhoto: true,
                 turn: box.width > box.height ? Self.sidewaysTurn : 0
             )
         }

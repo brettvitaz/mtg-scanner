@@ -47,6 +47,7 @@ Run the tests that cover the change, not the full set. The full set runs once be
 | `Features/Scan`, `Features/AutoScan`, camera, zoom, tab bar | `CaptureControlsTests` (about 3 minutes; add `/<test>` for one control), and `MTGScannerTests` (command below) |
 | Price filter page or price fields | `PriceFilterNavigationTests`, and `MTGScannerTests` (command below) |
 | Confidence filter | `ConfidenceFilterTests` |
+| Verify page, card marks in lists | `VerifyModeTests` |
 | Card details, card editor, Settings, saved storage | `CardFinishTests` |
 | Card Kingdom sending, list selection | `CardKingdomSendTests` |
 | On-phone recognition (`Services/Offline`) | `MTGScannerTests`. `OfflineRecognitionBundleTests` in it is skipped unless the recognizer files are staged (`scripts/stage-offline-recognition.py`) |

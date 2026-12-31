@@ -63,30 +63,31 @@ final class TablePhotoCropTests: MultiCardCropTestCase {
 
     /// Cards in a row on a plain page, as in a binder.
     private func drawnPage(_ cards: [UIImage], cardWidth: CGFloat, start: CGPoint, size: CGSize) -> UIImage {
-        let card = CGSize(width: cardWidth, height: cardWidth * 88 / 63)
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 1
-        return UIGraphicsImageRenderer(size: size, format: format).image { context in
-            UIColor(red: 0.59, green: 0.55, blue: 0.51, alpha: 1).setFill()
-            context.fill(CGRect(origin: .zero, size: size))
-            for (index, image) in cards.enumerated() {
-                let left = start.x + CGFloat(index) * (cardWidth + 60)
-                image.draw(in: CGRect(origin: CGPoint(x: left, y: start.y), size: card))
-            }
+        let placed = cards.enumerated().map { index, image in
+            PlacedCard(image: image, center: CGPoint(
+                x: start.x + CGFloat(index) * (cardWidth + 60) + cardWidth / 2, y: start.y + cardWidth * 44 / 63
+            ))
         }
+        return drawnTable(placed, cardWidth: cardWidth, size: size)
     }
 
-    func testPhotoWithoutCardsGivesNoCrops() async throws {
+    func testCardShapedThingsThatAreNoCardsGiveNoCrops() async throws {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
-        let blank = UIGraphicsImageRenderer(size: CGSize(width: 1200, height: 1600), format: format).image {
+        // The rectangle search only knows a card's shape in 9:16 photos.
+        let notepads = UIGraphicsImageRenderer(size: CGSize(width: 1080, height: 1920), format: format).image {
             UIColor.brown.setFill()
-            $0.fill(CGRect(x: 0, y: 0, width: 1200, height: 1600))
+            $0.fill(CGRect(x: 0, y: 0, width: 1080, height: 1920))
+            UIColor.white.setFill()
+            $0.fill(CGRect(x: 60, y: 600, width: 450, height: 630))
+            $0.fill(CGRect(x: 570, y: 600, width: 450, height: 630))
         }
         let service = try await makeService()
 
-        let result = await service.detectAndCrop(image: blank)
+        let found = await service.detectAndCrop(image: notepads)
+        let rectangles = await CardCropService { nil }.detectAndCrop(image: notepads)
 
-        XCTAssertEqual(result.crops.count, 0)
+        XCTAssertEqual(found.crops.count, 0)
+        XCTAssertGreaterThan(rectangles.crops.count, 0, "The picture must be one that fools the rectangle search")
     }
 }

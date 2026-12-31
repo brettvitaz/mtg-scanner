@@ -19,7 +19,7 @@
     case match
     /// Another card shows behind this one.
     case covered
-    /// A card whose name can be read, but which looks like no printing in the data.
+    /// A card named by its title or by clear rules text, but which looks like no printing in the data.
     case unlisted
     /// Neither a readable name nor a good match: an empty station, a hand or a held card.
     case nothing
@@ -65,7 +65,8 @@
     private static let listedSimilarity: Float = 0.75
     private static let clearMargin = 1.5
     private static let clearTitle = 0.85
-    /// Rules text this close names a card without a title. It never names one in Station; see `OfflineRecognition`.
+    /// Rules text this close names a card that has no readable title and matches no picture well.
+    /// Automatic Station captures drop such a card anyway; see `OfflineRecognition.isKept`.
     private static let clearRules = 0.8
     private static let rulesWeight = 3.0
 

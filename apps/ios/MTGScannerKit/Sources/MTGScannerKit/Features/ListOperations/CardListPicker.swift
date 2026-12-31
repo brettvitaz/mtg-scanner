@@ -31,8 +31,9 @@ struct CardListPicker: View {
         }
         .navigationTitle(role.rawValue)
         .navigationBarTitleDisplayMode(.inline)
-        .searchable(text: $search, prompt: "Find a collection or deck")
-        .autocorrectionDisabled(true)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            ListSearchField(text: $search, prompt: "Find a collection or deck", focusesOnAppear: false)
+        }
         .overlay {
             if lists.isEmpty {
                 ContentUnavailableView(

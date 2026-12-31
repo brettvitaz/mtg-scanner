@@ -100,11 +100,12 @@ enum MultiCardSearch {
     }
 
     /// True when `card` is as wide as `half` and about twice as long, with the half at one end.
+    /// Two cards side by side in a binder have a gap between them, so an outline around both is longer and wider.
     static func isSplitCard(_ card: CGRect, withHalf half: CGRect) -> Bool {
         let isWide = half.width > half.height
         let sameSide = isWide ? card.width / half.width : card.height / half.height
         let doubledSide = isWide ? card.height / half.height : card.width / half.width
-        return (0.85...1.2).contains(sameSide) && (1.7...2.5).contains(doubledSide) && overlap(card, half) > 0.85
+        return (0.85...1.1).contains(sameSide) && (1.7...2.15).contains(doubledSide) && overlap(card, half) > 0.85
     }
 
     static func isTypicalArea(_ card: CGRect, among cards: [CGRect]) -> Bool {
@@ -136,6 +137,14 @@ enum MultiCardSearch {
     static func aspect(_ rect: CGRect) -> CGFloat {
         let long = max(rect.width, rect.height)
         return long > 0 ? min(rect.width, rect.height) / long : 0
+    }
+
+    /// The turn in degrees that most of `turns` are close to.
+    static func commonTurn(_ turns: [CGFloat]) -> CGFloat {
+        func agreeing(with turn: CGFloat) -> Int {
+            turns.filter { abs(($0 - turn).remainder(dividingBy: 360)) < 45 }.count
+        }
+        return turns.max { agreeing(with: $0) < agreeing(with: $1) } ?? 0
     }
 
     /// Groups cards whose centers are within half a card's height into one row.

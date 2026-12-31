@@ -92,8 +92,9 @@ final class CaptureControlsTests: XCTestCase {
             XCTAssertEqual(active.frame.midX, shutter.frame.midX, accuracy: 1)
             for family in 1...3 {
                 let button = app.buttons["capture-zoom-\(family)"]
-                XCTAssertGreaterThanOrEqual(button.frame.width, 44)
-                XCTAssertGreaterThanOrEqual(button.frame.height, 44)
+                // Frames can come back a rounding error short, such as 43.99999.
+                XCTAssertGreaterThanOrEqual(button.frame.width, 43.99)
+                XCTAssertGreaterThanOrEqual(button.frame.height, 43.99)
             }
             app.tabBars.buttons["Station"].tap()
             assertZoom(anchor, value)
@@ -199,6 +200,7 @@ final class CaptureControlsTests: XCTestCase {
         XCTAssertTrue(failures.waitForExistence(timeout: 5))
         let problem = app.descendants(matching: .any)["capture-recognition-problem"].firstMatch
         XCTAssertTrue(problem.waitForExistence(timeout: 5), "The screen says why recognition failed")
+        XCTAssertFalse(app.buttons["capture-recognition-problem-dismiss"].exists, "The menu offers Retry as well")
         screenshot("recognition-problem")
         failures.tap()
         for action in ["Retry failed", "Dismiss failures"] { XCTAssertTrue(app.buttons[action].exists) }
@@ -361,4 +363,23 @@ extension CaptureControlsTests {
         screenshot("station-foreground-active")
     }
 
+}
+
+// MARK: - Recognition problems
+
+extension CaptureControlsTests {
+    func testAnOnDeviceProblemIsDismissedFromItsMessage() {
+        launch("capture-recognition-problem")
+        let problem = app.descendants(matching: .any)["capture-recognition-problem"].firstMatch
+        XCTAssertTrue(problem.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["capture-recognition-queue"].exists, "There is no menu to dismiss it from")
+        let dismiss = app.buttons["capture-recognition-problem-dismiss"]
+        XCTAssertGreaterThanOrEqual(dismiss.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(dismiss.frame.height, 44)
+        screenshot("on-device-problem")
+        dismiss.tap()
+        XCTAssertTrue(problem.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(dismiss.exists)
+        screenshot("on-device-problem-dismissed")
+    }
 }

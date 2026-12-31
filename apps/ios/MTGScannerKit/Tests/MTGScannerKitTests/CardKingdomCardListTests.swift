@@ -110,9 +110,54 @@ final class CardKingdomCardListTests: XCTestCase {
         XCTAssertFalse(result.opener.showsInAppPage)
     }
 
+    // The saved choice stays exact printing, so the setting alone must keep printings out.
+    func testNamesOnlyAreSentWhenExactPrintingIsOff() throws {
+        let den = CollectionItem(
+            title: "Ancient Den", edition: "", setCode: "MRD", collectorNumber: "278", foil: true, quantity: 4
+        )
+        let result = try tapOpen(items: [den], browserResult: .handled, allowsExactPrinting: false)
+        XCTAssertEqual(result.opened.map(\.absoluteString),
+                       ["https://www.cardkingdom.com/builder?c=4%20Ancient%20Den"])
+
+        let view = CardKingdomSendView(list: CardKingdomCardList(items: [den]), allowsExactPrinting: false)
+        let page = try view.inspect()
+        XCTAssertNoThrow(try page.find(text: "4 Ancient Den"))
+        XCTAssertNoThrow(try page.find(text: CardKingdomListFormat.cardName.guidance))
+        XCTAssertThrowsError(try page.find(ViewType.Picker.self))
+        XCTAssertThrowsError(try page.find(text: "Match by"))
+        XCTAssertNoThrow(try page.find(textWhere: { text, _ in text.contains("Exact Printings in Settings") }))
+    }
+
+    func testExactPrintingSettingIsOffUntilTurnedOnAndIsRemembered() throws {
+        let name = "exact-printing-\(UUID())"
+        let preferences = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { preferences.removePersistentDomain(forName: name) }
+        let model = AppModel(preferences: preferences)
+        XCTAssertFalse(model.sendsExactPrintings)
+        model.sendsExactPrintings = true
+        XCTAssertTrue(AppModel(preferences: preferences).sendsExactPrintings)
+    }
+
+    func testTurningOnExactPrintingClearsAnEarlierCardNameChoice() throws {
+        let name = "exact-printing-\(UUID())"
+        let preferences = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { preferences.removePersistentDomain(forName: name) }
+        let key = CardKingdomListFormat.preferenceKey
+        preferences.set(CardKingdomListFormat.cardName.rawValue, forKey: key)
+        let model = AppModel(preferences: preferences)
+        model.sendsExactPrintings = true
+        XCTAssertNil(preferences.string(forKey: key))
+
+        // A choice made while the setting is on lasts, including after a relaunch.
+        preferences.set(CardKingdomListFormat.cardName.rawValue, forKey: key)
+        model.sendsExactPrintings = true
+        XCTAssertTrue(AppModel(preferences: preferences).sendsExactPrintings)
+        XCTAssertEqual(preferences.string(forKey: key), CardKingdomListFormat.cardName.rawValue)
+    }
+
     func testOpenButtonShowsLongListInApp() throws {
         let many = (1...500).map { CollectionItem(title: "Long card name \($0)", edition: "") }
-        let view = CardKingdomSendView(list: CardKingdomCardList(items: many))
+        let view = CardKingdomSendView(list: CardKingdomCardList(items: many), allowsExactPrinting: true)
         XCTAssertNoThrow(try view.inspect().find(textWhere: { text, _ in text.contains("opens inside the app") }))
         let result = try tapOpen(items: many, browserResult: .handled)
         XCTAssertTrue(result.opened.isEmpty)
@@ -126,7 +171,7 @@ final class CardKingdomCardListTests: XCTestCase {
     }
 
     private func tapOpen(
-        items: [CollectionItem], browserResult: OpenURLAction.Result
+        items: [CollectionItem], browserResult: OpenURLAction.Result, allowsExactPrinting: Bool = true
     ) throws -> (opened: [URL], opener: CardKingdomBuilderOpener) {
         var opened: [URL] = []
         let browser = OpenURLAction { url in
@@ -134,7 +179,9 @@ final class CardKingdomCardListTests: XCTestCase {
             return browserResult
         }
         let opener = CardKingdomBuilderOpener()
-        let view = CardKingdomSendView(list: CardKingdomCardList(items: items), opener: opener)
+        let view = CardKingdomSendView(
+            list: CardKingdomCardList(items: items), allowsExactPrinting: allowsExactPrinting, opener: opener
+        )
         try view.environment(\.openURL, browser).inspect().find(button: "Open Card Kingdom").tap()
         return (opened, opener)
     }
@@ -142,10 +189,11 @@ final class CardKingdomCardListTests: XCTestCase {
     func testIncompleteTotalIsMarkedPartial() throws {
         let priced = CollectionItem(title: "Priced", edition: "", priceRetail: "$2.00", priceBuy: "$1.00")
         let unpriced = CollectionItem(title: "Unpriced", edition: "", priceRetail: "$3.00")
-        let partial = CardKingdomSendView(list: CardKingdomCardList(items: [priced, unpriced]))
+        let partialList = CardKingdomCardList(items: [priced, unpriced])
+        let partial = CardKingdomSendView(list: partialList, allowsExactPrinting: true)
         let marks = try partial.inspect().findAll(ViewType.Text.self, where: { try $0.string() == "Partial" })
         XCTAssertEqual(marks.count, 1, "Only the buylist total is missing a price")
-        let complete = CardKingdomSendView(list: CardKingdomCardList(items: [priced]))
+        let complete = CardKingdomSendView(list: CardKingdomCardList(items: [priced]), allowsExactPrinting: true)
         XCTAssertThrowsError(try complete.inspect().find(text: "Partial"))
     }
 

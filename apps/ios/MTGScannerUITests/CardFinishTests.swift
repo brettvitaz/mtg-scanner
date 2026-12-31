@@ -30,10 +30,11 @@ final class CardFinishTests: XCTestCase {
         capture("initial-detail")
 
         app.buttons["card-detail-edit"].tap()
+        XCTAssertTrue(app.buttons["card-edit-save"].waitForExistence(timeout: 5))
+        // The artwork can leave Options below the screen, and the list only creates the switch once it is near.
+        app.collectionViews.firstMatch.swipeUp()
         let foil = app.switches["card-edit-foil"]
         XCTAssertTrue(foil.waitForExistence(timeout: 5))
-        // The artwork section can leave Options below the visible editor area.
-        app.collectionViews.firstMatch.swipeUp()
         XCTAssertTrue(foil.isHittable)
         XCTAssertEqual(foil.value as? String, "0")
         // SwiftUI exposes the whole row as a switch; its center is outside the thumb.
@@ -81,10 +82,16 @@ final class CardFinishTests: XCTestCase {
         XCTAssertTrue(settings.waitForExistence(timeout: 10))
         settings.tap()
         let toggle = app.switches["debug-offline-station-recognition"]
-        for _ in 0..<6 where !toggle.isHittable {
-            app.swipeUp()
+        // A switch is hittable with only its top edge on screen, where taps would miss it.
+        let window = app.windows.firstMatch.frame
+        for _ in 0..<8 where !toggle.isHittable || !window.contains(toggle.frame) {
+            // Drag in the margin: a slider under the finger would keep the page from scrolling.
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.75))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.35))
+            start.press(forDuration: 0.05, thenDragTo: end)
         }
         XCTAssertTrue(toggle.isHittable)
+        XCTAssertTrue(window.contains(toggle.frame), "The whole switch must be on screen")
         return toggle
     }
 

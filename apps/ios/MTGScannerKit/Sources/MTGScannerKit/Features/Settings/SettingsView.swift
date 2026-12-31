@@ -128,9 +128,9 @@ private struct SettingsForm: View {
     @ViewBuilder
     private var diagnosticsSection: some View {
         Section("Diagnostics") {
-            Toggle("Offline Station Recognition", isOn: $appModel.debugOfflineStationRecognition)
+            Toggle("On-Device Recognition", isOn: $appModel.debugOfflineStationRecognition)
                 .accessibilityIdentifier("debug-offline-station-recognition")
-            Text("Station images aren’t sent to the recognition API. "
+            Text("Station, Table and imported photos aren’t sent to the recognition API. "
                  + "An uncertain printing shows a lower score in Results. "
                  + "If local recognition is unavailable, the image is kept for manual correction. "
                  + "Each scan and its result is also saved in this app’s files for accuracy checks.")

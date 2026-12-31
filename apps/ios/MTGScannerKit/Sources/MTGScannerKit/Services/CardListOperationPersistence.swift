@@ -113,6 +113,7 @@ private struct ListWrite {
             let item = candidates.first(where: { $0.id == entry.id }) ?? entry.makeItem()
             if item.isDeleted || item.modelContext == nil { context.insert(item) }
             item.quantity = entry.quantity
+            item.isPrintingUncertain = entry.isPrintingUncertain
             list.assign(item)
         }
         list.updatedAt = snapshot.updatedAt

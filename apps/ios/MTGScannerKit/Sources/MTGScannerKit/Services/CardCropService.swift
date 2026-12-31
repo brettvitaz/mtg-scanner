@@ -43,10 +43,11 @@ final class CardCropService: @unchecked Sendable {
     static let cardAspectRatio = RectangleFilter.targetAspectRatio
     private let rectangleFilter = RectangleFilter(configuration: .crop)
     private let ciContext = CIContext()
-    private let detectCards: CardBoxDetector?
+    private let loadDetector: @Sendable () -> CardBoxDetector?
 
-    init(detectCards: CardBoxDetector? = CardCropService.bundledDetector) {
-        self.detectCards = detectCards
+    /// Loading the card model takes a moment, so `loadDetector` first runs when a photo is searched.
+    init(loadDetector: @escaping @Sendable () -> CardBoxDetector? = { CardCropService.bundledDetector }) {
+        self.loadDetector = loadDetector
     }
 
     // MARK: - Public API
@@ -63,8 +64,8 @@ final class CardCropService: @unchecked Sendable {
 
         // A photo of any number of cards. Vision's rectangles are no fallback here: when the card model
         // finds nothing, they are mostly books, screens, and other things that aren't cards.
-        if hint == nil, let detectCards {
-            return modelCrops(from: cgImage, detect: detectCards)
+        if hint == nil, let detectCards = loadDetector() {
+            return autoreleasepool { modelCrops(from: cgImage, detect: detectCards) }
         }
 
         // Step 2: Run Vision rectangle detection on upright pixels.

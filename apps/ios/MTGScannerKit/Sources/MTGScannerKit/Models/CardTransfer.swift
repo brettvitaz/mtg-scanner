@@ -123,7 +123,7 @@ enum CardTransfer {
             item.deck?.updatedAt = Date()
         }
         if let match {
-            match.quantity += quantity
+            match.addCopies(quantity, of: item)
         } else if operation == .move && quantity == available {
             item.quantity = quantity
             item.clearResultEvidence()

@@ -10,7 +10,7 @@ struct CardItemSnapshot: Equatable, Identifiable {
     var quantity: Int
     let resultScanJPEG: Data?
     let originalRecognition: Data?
-    let isPrintingUncertain: Bool
+    var isPrintingUncertain: Bool
     let review: ScanReview?
 
     init(_ item: CollectionItem) {
@@ -36,11 +36,17 @@ struct CardItemSnapshot: Equatable, Identifiable {
             && card.collectorNumber == other.card.collectorNumber
     }
 
+    /// One confirmed copy confirms the row it joins.
+    mutating func confirm(ifSureIn other: Self) {
+        isPrintingUncertain = isPrintingUncertain && other.isPrintingUncertain
+    }
+
     func hasSameInventory(as other: Self) -> Bool {
         id == other.id && quantity == other.quantity && card.foil == other.card.foil
             && card.scryfallId == other.card.scryfallId && card.title == other.card.title
             && card.edition == other.card.edition && card.setCode == other.card.setCode
             && card.collectorNumber == other.card.collectorNumber
+            && isPrintingUncertain == other.isPrintingUncertain
     }
 
     private var printingMetadata: [String?] {

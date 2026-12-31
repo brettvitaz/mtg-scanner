@@ -9,7 +9,8 @@ Retail appears above Buylist, matching the card rows. Sort and Filter are vertic
 centered beside the totals in a compact header, wrapping when screen width or text size
 requires it. **More options → Show price totals** hides them and restores the original
 count layout. This preference is shared across the three screens and survives
-relaunch. The summary is hidden while selecting cards.
+relaunch. The summary is hidden while selecting cards. Below the totals, **Prices from**
+says when Card Kingdom made the price list in use. Card details and Settings show it too.
 
 Missing prices are excluded and incomplete totals are marked **Partial**.
 VoiceOver includes the number of priced copies. No available prices displays a
@@ -27,7 +28,8 @@ the two it could not settle; a server match with a confidence below 85% says Car
 Accepting the card in Verify or saving an edit confirms it, so it leaves the filtered list;
 changing only the finish from the list does not.
 Manually added and imported cards count as confirmed. So do cards the server recognized
-before its confidence was used here.
+before its confidence was used here. When copies of a card are combined into one row, the
+row is confirmed if any of them was. Undoing a list operation brings the mark back.
 
 Price bounds use normal text fields: cursor edits, selection, and paste leave the
 text unchanged while typing. Leaving a field formats valid input to two decimal
@@ -49,11 +51,32 @@ iPad so they remain available at every text size. Hardware Return advances, or
 completes the last field. Reset clears draft text, errors, and all filters.
 Reopening loads committed bounds.
 
-Lists refresh prices and buying quantities on entry and after printing or foil
-identity changes. Failed refreshes retain cached data, and responses for an old
-identity or deleted item are discarded. Availability reflects the backend’s last
-CK data import, not a live checkout guarantee. Existing stores migrate with
-unknown buying quantities until a successful lookup populates them.
+## Where prices come from
+
+`CardKingdomPriceStore` keeps Card Kingdom’s public price list on the phone, so prices
+work without the server or a signal. The app checks for a new list when the last check is
+more than a day old, and downloads it (about 48 MB) only if it has changed. This uses
+Wi-Fi only, not cellular, hotspots or Low Data Mode. A failed update keeps the last list
+and is tried again after 30 minutes at the earliest.
+
+Checks happen when the app opens, when it returns to the foreground, and on switching
+tabs, but never while Table or Station is open, so an update can’t start while the camera
+is in use. An update that is already running continues if the user goes back to the camera.
+Someone who only ever opens the capture tabs gets no new prices until they open another tab.
+
+Lists refresh prices and buying quantities on entry, after printing or foil identity
+changes, and when a new price list arrives while they are open. So does an open card. The
+Send to Card Kingdom page keeps the totals it opened with.
+
+With a list on the phone, only the exact printing counts. A card that isn’t in the list, or
+has no Scryfall ID, loses its saved price, so an old price never sits under a newer date.
+Until the first list has been downloaded, prices come from the server. Failed refreshes
+retain cached data, and responses for an old identity or deleted item are discarded.
+
+Availability reflects the date of the list, not a live checkout guarantee. Existing stores
+migrate with unknown buying quantities until a successful lookup populates them.
+
+## Checking the screens
 
 Simulator routes `pricing-results`, `pricing-collection`, `pricing-deck`,
 `pricing-large`, `pricing-filter`, `pricing-filter-editing`, and
@@ -83,7 +106,7 @@ happen.
 **Match by** chooses the line format and is remembered:
 
 - **Exact printing** (default), such as `4 Plains [M20] 261 *F*`. If a finish is
-  unavailable, CK may use another. A card with no known set goes by name only, and the
-  review counts those. The app records foil but not etched foil, so `*E*` is never sent.
+  unavailable, CK may use another. A card with no known set or an uncertain printing goes
+  by name only, and the review counts those. The app records foil but not etched foil, so `*E*` is never sent.
 - **Card name**, such as `4 Ancient Den`. CK chooses the printing and finish, so the
   review tells the user to check each one.

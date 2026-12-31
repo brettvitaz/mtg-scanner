@@ -118,7 +118,7 @@ public struct ResultsView: View {
         .sheet(isPresented: $showFilterSheet) {
             FilterSheet(filterState: filterState, items: inboxItems)
         }
-        .task(id: inboxItems.map(\.id)) {
+        .task(id: appModel.priceRefreshTrigger(for: inboxItems)) {
             await appModel.refreshPrices(for: inboxItems)
         }
     }

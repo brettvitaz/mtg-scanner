@@ -15,7 +15,10 @@
 
 ## iOS detection
 - **Scan mode**: `VNDetectRectanglesRequest` → `RectangleFilter`, with throttled YOLO validation.
-- **Auto Scan mode**: `YOLOCardDetector` detects cards for the scanning-station flow. Flip its top-left-origin boxes into Vision bottom-left-origin coordinates before tracking.
+- **Auto Scan mode** (Station): `YOLOCardDetector` detects cards for the scanning-station flow. Flip its top-left-origin boxes into Vision bottom-left-origin coordinates before tracking.
+- Station decides when to capture in `CardPresenceTracker`, through `StationCardSearch`. It searches the frame turned upright first, then as delivered (sideways) whenever no upright box is accepted. The model misses many borderless cards in one direction, so keep both.
+- `StationCardSearch.minimumCardArea(zoom:)` is the smallest box that counts as a card: 6% of the picture from 1.5x zoom, less below that. It keeps the hole in the station's floor from passing for a card. Check a change at 1x and at 1.5x or more.
+- An automatic Station photo without a card-sized box is dropped. A manual one is always kept.
 - `CardTracker` provides EMA smoothing + presence hysteresis — do not remove stabilization.
 - Session preset must be `.hd1920x1080`. Do not use `.photo` or `.hd4K`.
 
@@ -24,16 +27,26 @@
 - Use `previewLayer.layerPointConverted(fromCaptureDevicePoint:)` for Vision → screen mapping.
 - Apply Y-flip before `layerPointConverted` (Vision origin is bottom-left).
 - Do NOT attempt manual coordinate math — the built-in conversion handles aspect fill and device rotation.
+- Take the preview and Table photo rotation from the camera's `RotationCoordinator` (`PreviewAngleSource`), not from the interface orientation: an unfolded iPhone Duo's screen is not lined up with its camera. Station photos stay fixed to the phone's body.
 
 ## Cropping (iOS)
 - `CardCropService` normalizes UIImage orientation upfront before any processing.
 - Uses `CIPerspectiveCorrection` for perspective-corrected crops.
 - Renders at natural output extent — do not force a specific aspect ratio.
 
+## Uncertain results (iOS)
+- `CollectionItem.isPrintingUncertain` marks a saved card whose match confidence was below 85% (`RecognizedCard.isLowConfidence`), or whose printing on-phone recognition could not settle. It shows as 70% and goes to Card Kingdom by name only.
+- Saving an edit clears the mark. Combining rows keeps it only when every copy has it (`CollectionItem.addCopies`, `CardItemSnapshot.confirm`). Code that combines rows must do the same.
+
+## On-phone recognition (Debug builds only)
+- **Settings → Diagnostics → Offline Station Recognition**, off by default, recognizes new Station captures without the API. Table and imported photos use the API. Release must contain none of its code or data.
+- Design, accuracy, asset staging and known limits: `docs/plans/offline-recognition-debug.md`.
+
 ## MTGJSON validation
 - Validation is post-recognition, pre-response. It does not replace the recognizer.
-- Matching cascade: exact triple → title+set → title+number → set-name resolution → normalized → fuzzy → no-match.
-- Confidence adjustments: exact keeps/boosts, fuzzy reduces, no-match reduces meaningfully.
+- The set is resolved first, from its code or name. Matching cascade: exact triple → title+set → title+number → normalized candidates → all printings of the title → split-card face name → no-match.
+- A match that overrides a wrong set is `corrected_match`. Several candidates give `ambiguous_match`, or `needs_correction` (a second LLM call) when the set was wrong or only the title matched.
+- Confidence adjustments: exact boosts slightly, normalized keeps, corrected and needs-correction reduce, ambiguous and no-match reduce the most.
 - Graceful degradation: if SQLite DB is missing, skip validation and return raw results.
 
 ## Provider strategy

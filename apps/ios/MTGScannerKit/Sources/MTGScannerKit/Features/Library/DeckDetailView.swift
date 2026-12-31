@@ -111,7 +111,7 @@ struct DeckDetailView: View {
                 deck.updatedAt = Date()
             }
         }
-        .task(id: isDeleted ? [] : deck.items.map(\.id)) {
+        .task(id: appModel.priceRefreshTrigger(for: isDeleted ? [] : deck.items)) {
             if !isDeleted { await appModel.refreshPrices(for: deck.items) }
         }
         .onChange(of: showListOperation) { _, presented in

@@ -1,4 +1,5 @@
 #if DEBUG
+  import UIKit
   import XCTest
   @testable import MTGScannerKit
 
@@ -31,11 +32,17 @@
     }
 
     private func card(corner: String) throws -> OfflinePixels {
-      let corner = try OfflinePixels.decode(XCTUnwrap(Data(base64Encoded: corner)))
+      // The app's own decoder is missing from a clean checkout, so read the picture with UIKit.
+      let image = try XCTUnwrap(Data(base64Encoded: corner).flatMap(UIImage.init)?.cgImage)
+      var gray = [UInt8](repeating: 0, count: image.width * image.height)
+      let context = try XCTUnwrap(CGContext(
+        data: &gray, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: image.width,
+        space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue))
+      context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
       var rgba = [UInt8](repeating: 100, count: 729 * 1020 * 4)
-      for row in 0..<corner.height {
-        let start = ((810 + row) * 729 + 80) * 4, source = row * corner.width * 4
-        rgba.replaceSubrange(start..<start + corner.width * 4, with: corner.rgba[source..<source + corner.width * 4])
+      for (index, value) in gray.enumerated() {
+        let start = ((810 + index / image.width) * 729 + 80 + index % image.width) * 4
+        for channel in 0..<3 { rgba[start + channel] = value }
       }
       return OfflinePixels(rgba: rgba, width: 729, height: 1020)
     }
@@ -124,6 +131,18 @@
         foilStar: { XCTFail("No star is printed there"); return 0.9 })
       XCTAssertNil(choice.foil)
       XCTAssertNil(choice.foilStar)
+    }
+
+    // MARK: - Card data
+
+    func testCardDataSaysWhichPrintingsCarryTheStar() throws {
+      let row = { (field: String) in
+        let json = #"{"id":"a","name":"Terror","set":"fnm","collector_number":"2","artist":"","year":2000,"#
+          + #""promo":true,"odd":false,"foil":true\#(field)}"#
+        return try JSONDecoder().decode(OfflineCatalogRow.self, from: Data(json.utf8))
+      }
+      XCTAssertEqual(try row(#","foil_star":true"#).foilStar, true)
+      XCTAssertNil(try row("").foilStar)
     }
 
     // MARK: - Helpers

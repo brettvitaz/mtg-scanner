@@ -11,6 +11,18 @@ class CaptureTestCase: XCTestCase {
         showFixture(route, in: app)
     }
 
+    /// The element's frame once two looks agree. Right after a route appears, controls can still be moving.
+    func settledFrame(_ element: XCUIElement) -> CGRect {
+        var last = CGRect.null
+        let settled = waitUntil(timeout: 5, interval: 0.1) {
+            let frame = element.frame
+            defer { last = frame }
+            return frame == last
+        }
+        XCTAssertTrue(settled, "\(element) kept moving")
+        return last
+    }
+
     /// Pass `afterSettling` when the value was already on screen, so that a wrong late change is caught, or
     /// when the next step needs the zoom to have finished.
     func assertZoom(_ family: Int, _ value: String, afterSettling: Bool = false) {

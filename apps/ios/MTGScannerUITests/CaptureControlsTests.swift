@@ -4,9 +4,9 @@ import XCTest
 final class CaptureControlsTests: CaptureTestCase {
     func testSecondaryActionGeometryIsFixedAcrossModesAndStationStates() {
         launch("capture-table-binder")
-        let reference = app.buttons["Choose photo"].frame
-        let shutter = app.buttons["capture-shutter"].frame
-        let zoom = app.buttons["capture-zoom-1"].frame
+        let reference = settledFrame(app.buttons["Choose photo"])
+        let shutter = settledFrame(app.buttons["capture-shutter"])
+        let zoom = settledFrame(app.buttons["capture-zoom-1"])
         let navigation = app.tabBars.firstMatch.frame
         print("Capture spacing: zoom/shutter=\(shutter.minY - zoom.maxY), " +
               "shutter/tab=\(navigation.minY - shutter.maxY)")
@@ -14,7 +14,7 @@ final class CaptureControlsTests: CaptureTestCase {
         XCTAssertEqual(navigation.minY - shutter.maxY, 24, accuracy: 1)
         for state in ["ready", "settling", "capturing", "stopped", "paused"] {
             launch("capture-station-\(state)")
-            let action = app.buttons["station-start-stop"].frame
+            let action = settledFrame(app.buttons["station-start-stop"])
             XCTAssertEqual(action.midX, reference.midX, accuracy: 1)
             XCTAssertEqual(action.midY, reference.midY, accuracy: 1)
             XCTAssertEqual(action.width, reference.width, accuracy: 1)
@@ -110,8 +110,8 @@ final class CaptureControlsTests: CaptureTestCase {
         let queue = app.buttons["capture-recognition-queue"]
         XCTAssertTrue(queue.appears(within: 5))
         XCTAssertEqual(queue.value as? String, "3 pending, 0 failed")
-        let queueFrame = queue.frame
-        let shutterFrame = app.buttons["capture-shutter"].frame
+        let queueFrame = settledFrame(queue)
+        let shutterFrame = settledFrame(app.buttons["capture-shutter"])
         screenshot("recognition-processing")
         launch("capture-recognition-stack")
         let notices = app.otherElements.matching(
@@ -121,8 +121,9 @@ final class CaptureControlsTests: CaptureTestCase {
         XCTAssertEqual(notices.count, 3)
         XCTAssertFalse(app.buttons["Dismiss"].exists)
         XCTAssertFalse(app.buttons["Cancel recognition"].exists)
-        XCTAssertEqual(queue.frame.midX, queueFrame.midX, accuracy: 1)
-        XCTAssertEqual(queue.frame.midY, queueFrame.midY, accuracy: 1)
+        let stackedQueue = settledFrame(queue)
+        XCTAssertEqual(stackedQueue.midX, queueFrame.midX, accuracy: 1)
+        XCTAssertEqual(stackedQueue.midY, queueFrame.midY, accuracy: 1)
         XCTAssertEqual(app.buttons["capture-shutter"].frame.midY, shutterFrame.midY, accuracy: 1)
         XCTAssertLessThan(queue.frame.maxX, app.buttons["capture-shutter"].frame.minX)
         screenshot("recognition-three-notices")

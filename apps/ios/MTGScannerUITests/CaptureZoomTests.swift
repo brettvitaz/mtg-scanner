@@ -118,6 +118,8 @@ final class CaptureZoomTests: CaptureTestCase {
             XCUIDevice.shared.orientation = orientation
             let landscape = orientation != .portrait
             XCTAssertTrue(waitUntil(timeout: 5) { (app.frame.width > app.frame.height) == landscape })
+            // The window has its new size before the turn ends, and a tap during the turn misses the button.
+            settle()
             // Real actions wait for native idleness and prove the rotated controls are usable.
             app.buttons["capture-zoom-1"].tap()
             assertZoom(1, "1×")

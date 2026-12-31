@@ -14,31 +14,32 @@ final class CaptureControlsTests: XCTestCase {
         }
         assertStatus("Ready")
         app.tabBars.buttons["Station"].tap()
-        assertStatus("Ready")
+        assertStatus("Ready", afterSettling: true)
         XCTAssertEqual(app.sheets.count, 0)
         let zoom = app.buttons["capture-zoom-1"]
         for anchor in 1...3 { XCTAssertTrue(app.buttons["capture-zoom-\(anchor)"].exists) }
         screenshot("inline-zoom-running")
         zoom.tap()
-        assertStatus("Ready")
-        assertZoom(1, "1.5×")
+        assertStatus("Ready", afterSettling: true)
+        assertZoom(1, "1.5×", afterSettling: true)
         XCTAssertTrue(app.images["Last captured card"].exists)
         zoom.tap()
-        assertZoom(1, "1×")
+        assertZoom(1, "1×", afterSettling: true)
+        // The control shows the chosen zoom at once, but a tap before the camera gets there starts over.
         for anchor in [2, 3, 1] {
             app.buttons["capture-zoom-\(anchor)"].tap()
-            assertZoom(anchor, "\(anchor)×")
+            assertZoom(anchor, "\(anchor)×", afterSettling: true)
             app.buttons["capture-zoom-\(anchor)"].tap()
-            assertZoom(anchor, "\(anchor).5×")
+            assertZoom(anchor, "\(anchor).5×", afterSettling: true)
             app.buttons["capture-zoom-\(anchor)"].tap()
-            assertZoom(anchor, "\(anchor)×")
+            assertZoom(anchor, "\(anchor)×", afterSettling: true)
         }
         XCTAssertEqual(app.buttons["station-start-stop"].label, "Stop Station")
         app.tabBars.buttons["Results"].tap()
         app.tabBars.buttons["Table"].tap()
         XCTAssertEqual(app.buttons["capture-zoom-1"].value as? String, "1×")
         app.tabBars.buttons["Station"].tap()
-        assertStatus("Stopped")
+        assertStatus("Stopped", afterSettling: true)
         XCTAssertEqual(app.buttons["capture-zoom-1"].value as? String, "1×")
         screenshot("capture-navigation")
     }
@@ -73,7 +74,7 @@ final class CaptureControlsTests: XCTestCase {
         assertZoom(1, "1.5×")
         app.tabBars.buttons["Station"].tap()
         app.tabBars.buttons["Table"].tap()
-        assertZoom(1, "1.5×")
+        assertZoom(1, "1.5×", afterSettling: true)
         screenshot("table-half-step-after-mode-return")
         app.buttons["capture-zoom-1"].tap()
         assertZoom(1, "1×")
@@ -97,7 +98,7 @@ final class CaptureControlsTests: XCTestCase {
                 XCTAssertGreaterThanOrEqual(button.frame.height, 43.99)
             }
             app.tabBars.buttons["Station"].tap()
-            assertZoom(anchor, value)
+            assertZoom(anchor, value, afterSettling: true)
             screenshot("zoom-pinch-\(route)")
             active.tap()
             assertZoom(anchor, "\(anchor)×")
@@ -107,14 +108,14 @@ final class CaptureControlsTests: XCTestCase {
 
     func testMotionLocksCaptureAndStartButAllowsRetargeting() {
         launch("capture-station-zoom-transition")
-        assertStatus("Paused")
+        assertStatus("Paused", afterSettling: true)
         assertZoom(1, "1.5×")
         XCTAssertFalse(app.buttons["capture-shutter"].isEnabled)
         XCTAssertTrue(app.buttons["station-start-stop"].isEnabled)
         XCTAssertEqual(app.buttons["station-start-stop"].label, "Stop Station")
         screenshot("station-zoom-transition-locked")
         app.buttons["capture-zoom-2"].tap()
-        assertZoom(2, "2×")
+        assertZoom(2, "2×", afterSettling: true)
         XCTAssertTrue(app.buttons["station-start-stop"].isEnabled)
         XCTAssertTrue(app.buttons["capture-shutter"].isEnabled)
         assertStatus("Ready")
@@ -129,15 +130,13 @@ final class CaptureControlsTests: XCTestCase {
         assertZoom(1, "1.5×")
         app.images["capture-fixture-pinch-target"].pinch(withScale: 1.6, velocity: 1)
         let family = app.buttons["capture-zoom-3"]
-        let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "selected == true"), object: family)
-        XCTAssertEqual(XCTWaiter.wait(for: [selected], timeout: 5), .completed, app.debugDescription)
+        XCTAssertTrue(family.waitUntil("selected == true", timeout: 5), app.debugDescription)
         screenshot("native-pinch-above-three")
         family.tap()
         assertZoom(3, "3×")
         app.images["capture-fixture-pinch-target"].pinch(withScale: 0.5, velocity: -1)
         let low = app.buttons["capture-zoom-1"]
-        let returned = XCTNSPredicateExpectation(predicate: NSPredicate(format: "selected == true"), object: low)
-        XCTAssertEqual(XCTWaiter.wait(for: [returned], timeout: 5), .completed, app.debugDescription)
+        XCTAssertTrue(low.waitUntil("selected == true", timeout: 5), app.debugDescription)
         screenshot("native-pinch-reverse")
     }
 
@@ -170,7 +169,7 @@ final class CaptureControlsTests: XCTestCase {
             assertStatus(expected)
             XCTAssertTrue(app.tabBars.buttons["Station"].isSelected)
             app.tabBars.buttons["Station"].tap()
-            assertStatus(expected)
+            assertStatus(expected, afterSettling: true)
             screenshot("station-\(suffix)")
             app.terminate()
         }
@@ -299,23 +298,25 @@ final class CaptureControlsTests: XCTestCase {
         app.launch()
     }
 
-    private func assertZoom(_ family: Int, _ value: String) {
+    /// Pass `afterSettling` when the value was already on screen, so that a wrong late change is caught, or
+    /// when the next step needs the zoom to have finished.
+    private func assertZoom(_ family: Int, _ value: String, afterSettling: Bool = false) {
+        if afterSettling { settle() }
         let control = app.buttons["capture-zoom-\(family)"]
-        let expected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", value), object: control)
-        XCTAssertEqual(XCTWaiter.wait(for: [expected], timeout: 5), .completed, app.debugDescription)
+        XCTAssertTrue(control.waitUntil("value == %@", value, timeout: 5), app.debugDescription)
     }
 
-    private func assertStatus(_ value: String) {
+    /// Pass `afterSettling` when the status was already on screen, so that a wrong late change is caught.
+    private func assertStatus(_ value: String, afterSettling: Bool = false) {
+        if afterSettling { settle() }
         let status = app.descendants(matching: .any)["station-status"]
-        let expected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", value), object: status)
-        XCTAssertEqual(XCTWaiter.wait(for: [expected], timeout: 5), .completed, app.debugDescription)
+        XCTAssertTrue(status.waitUntil("value == %@", value, timeout: 5), app.debugDescription)
     }
 
     private func assertPercentage(_ value: String) {
         let bar = app.otherElements["torch-brightness-bar"]
         let expected = value.replacingOccurrences(of: "%", with: " percent")
-        let condition = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", expected), object: bar)
-        XCTAssertEqual(XCTWaiter.wait(for: [condition], timeout: 3), .completed, app.debugDescription)
+        XCTAssertTrue(bar.waitUntil("value == %@", expected, timeout: 3), app.debugDescription)
     }
 
     private func screenshot(_ name: String) {
@@ -357,7 +358,7 @@ extension CaptureControlsTests {
         XCTAssertTrue(app.wait(for: .runningBackground, timeout: 5))
         app.activate()
         // This route supplies readiness; hosted lifecycle tests require eight actual new samples.
-        assertStatus("Ready")
+        assertStatus("Ready", afterSettling: true)
         XCTAssertEqual(app.buttons["station-start-stop"].label, "Stop Station")
         XCTAssertTrue(app.buttons["capture-shutter"].isEnabled)
         screenshot("station-foreground-active")

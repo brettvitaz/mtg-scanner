@@ -38,6 +38,30 @@
 - UI tests use a unique run UUID, isolated disk storage and preferences, and explicit fresh/resume modes. Resume must not reseed. Intercept network requests locally; unexpected requests must fail visibly.
 - Preserve Xcode result bundles and diagnostic screenshots on failure. Inspect the named successful workflow screenshots too. Report commands, exit status, artifact paths, and anything unverified. See `apps/ios/AGENTS.md` for destination/filter overrides and fixture lifecycle.
 
+## Which iOS tests to run
+Run the tests that cover the change, not the full set. The full set runs once before each phone build, on both iOS versions.
+`make ios-test` (all unit tests) takes one to two minutes, so run it for any Swift change. The interface tests take about eight, so choose from this table and pass each one as `make ios-ui-test IOS_UI_TEST_FILTER=MTGScannerUITests/<class>`.
+
+| Changed code | Also run |
+|---|---|
+| `Features/Scan`, `Features/AutoScan`, camera, zoom, tab bar | `CaptureControlsTests` (about 4 minutes; add `/<test>` for one control) |
+| Price filter page or price fields | `PriceFilterNavigationTests`, and `MTGScannerTests` (command below) |
+| Confidence filter | `ConfidenceFilterTests` |
+| Card details, card editor, Settings, saved storage | `CardFinishTests` |
+| Card Kingdom sending, list selection | `CardKingdomSendTests` |
+| Services, models, or view models with no screen change | None |
+| Tests, docs, or backend only | The changed tests; no interface tests for docs or backend |
+
+`MTGScannerTests` holds the price-field and zoom-action tests that need the app. It takes seconds after the build:
+
+```bash
+xcodebuild test -workspace apps/ios/MTGScanner.xcworkspace -scheme MTGScanner -only-testing:MTGScannerTests \
+  -destination 'platform=iOS Simulator,name=iPhone 17,OS=26.5' ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO
+```
+
+A reviewer who has the author's results for the same commit need not repeat them. Run a test again only to check a doubt.
+In interface tests, wait with `waitUntil` (`XCUIElement+FastWait.swift`). `XCTNSPredicateExpectation` takes at least a second for every check.
+
 ## Regression tests
 - When fixing a bug in detection or cropping, add a regression test with the failing input.
 - Sample images for regression live in `samples/test/`.

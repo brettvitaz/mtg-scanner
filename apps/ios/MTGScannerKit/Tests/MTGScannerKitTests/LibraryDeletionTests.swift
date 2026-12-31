@@ -147,7 +147,26 @@ final class LibraryDeletionTests: XCTestCase {
         _ expected: [String], absent: [String] = [], in window: UIWindow,
         file: StaticString = #filePath, line: UInt = #line
     ) async throws {
-        try await Task.sleep(for: .milliseconds(600))
+        var labels: [String] = []
+        let deadline = ContinuousClock.now + .seconds(5)
+        repeat {
+            try await Task.sleep(for: .milliseconds(50))
+            labels = try readLabels(in: window, attachmentName: "Library: \(expected.joined(separator: ", "))")
+        } while !shows(expected, absent: absent, in: labels) && ContinuousClock.now < deadline
+        for name in expected {
+            XCTAssertEqual(labels.filter { $0 == name }.count, 1, "Rendered labels: \(labels)", file: file, line: line)
+        }
+        for name in absent {
+            XCTAssertFalse(labels.contains(name), "Rendered labels: \(labels)", file: file, line: line)
+        }
+    }
+
+    private func shows(_ expected: [String], absent: [String], in labels: [String]) -> Bool {
+        expected.allSatisfy { name in labels.filter { $0 == name }.count == 1 }
+            && !absent.contains { labels.contains($0) }
+    }
+
+    private func readLabels(in window: UIWindow, attachmentName: String) throws -> [String] {
         let view = try XCTUnwrap(window.rootViewController?.view)
         view.setNeedsLayout()
         view.layoutIfNeeded()
@@ -158,18 +177,12 @@ final class LibraryDeletionTests: XCTestCase {
             view.layer.render(in: context.cgContext)
         }
         let attachment = XCTAttachment(image: image)
-        attachment.name = "Library: \(expected.joined(separator: ", "))"
+        attachment.name = attachmentName
         attachment.lifetime = .keepAlways
         add(attachment)
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         try VNImageRequestHandler(cgImage: XCTUnwrap(image.cgImage)).perform([request])
-        let labels = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
-        for name in expected {
-            XCTAssertEqual(labels.filter { $0 == name }.count, 1, "Rendered labels: \(labels)", file: file, line: line)
-        }
-        for name in absent {
-            XCTAssertFalse(labels.contains(name), "Rendered labels: \(labels)", file: file, line: line)
-        }
+        return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
     }
 }

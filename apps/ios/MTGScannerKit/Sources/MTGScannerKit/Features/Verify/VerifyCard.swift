@@ -1,81 +1,109 @@
 import SwiftUI
 
-/// How the card, its scan and its details share the page.
-enum VerifyLayout {
-    /// One picture at a time, such as on a folded iPhone Duo.
-    case single
-    /// Both pictures above the details.
-    case pair
-    /// Both pictures with the details beside them.
-    case pairWithSidebar
+/// What letting go of a dragged card does.
+enum VerifySwipe: Equatable {
+    case accept
+    case reject
+    case delete
 
-    init(size: CGSize) {
-        self = size.width < 600 ? .single : size.width > size.height ? .pairWithSidebar : .pair
+    /// The action the card is being dragged toward.
+    init?(toward drag: CGSize) {
+        if drag.width != 0 {
+            self = drag.width > 0 ? .accept : .reject
+        } else if drag.height < 0 {
+            self = .delete
+        } else {
+            return nil
+        }
+    }
+
+    /// Keeps a drag on the axis it started on. Dragging down does nothing.
+    static func drag(for translation: CGSize, isHorizontal: Bool) -> CGSize {
+        isHorizontal ? CGSize(width: translation.width, height: 0)
+            : CGSize(width: 0, height: min(0, translation.height))
+    }
+
+    /// Deleting takes a longer drag than deciding.
+    private var distance: CGFloat { self == .delete ? 160 : 100 }
+
+    /// Reaches 1 when letting go performs the action.
+    func progress(of drag: CGSize) -> CGFloat {
+        min(1, max(abs(drag.width), abs(drag.height)) / distance)
+    }
+
+    var exit: CGSize {
+        switch self {
+        case .accept: CGSize(width: 900, height: 0)
+        case .reject: CGSize(width: -900, height: 0)
+        case .delete: CGSize(width: 0, height: -900)
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .accept: ScanReview.accepted.symbol
+        case .reject: ScanReview.rejected.symbol
+        case .delete: "trash.circle.fill"
+        }
+    }
+
+    var color: Color {
+        switch self {
+        case .accept: ScanReview.accepted.color
+        case .reject: ScanReview.rejected.color
+        case .delete: .gray
+        }
     }
 }
 
-/// The recognized card as large as it fits, with the scan beside it where there is room.
-struct VerifyCard<Fixes: View>: View {
-    let card: CollectionItem
+/// The recognized card, with the scan beside it where there is room.
+struct VerifyCard: View {
+    let artworkURL: URL?
     let scan: UIImage?
     /// Shows the scan instead of the artwork where only one of them fits.
     let showingScan: Bool
-    let layout: VerifyLayout
-    let dragOffset: CGFloat
-    @ViewBuilder let fixes: Fixes
+    let drag: CGSize
+
+    private static let spacing: CGFloat = 24
+
+    static func showsBoth(in size: CGSize) -> Bool { size.width >= 600 }
+
+    /// Depends only on the space, so that every card gets the same size.
+    static func pictureSize(in size: CGSize) -> CGSize {
+        let width = showsBoth(in: size) ? (size.width - spacing) / 2 : size.width
+        let height = min(size.height, width * 88 / 63)
+        return CGSize(width: max(0, height * 63 / 88), height: max(0, height))
+    }
 
     var body: some View {
-        VStack(spacing: Spacing.md) {
-            if layout == .pairWithSidebar {
-                HStack(spacing: Spacing.xl) {
-                    pictures
-                    VStack(alignment: .leading, spacing: Spacing.lg) {
-                        details
-                        fixes
-                    }
-                    .frame(width: 330)
-                }
-            } else {
-                pictures
-                details
-                fixes
-            }
+        GeometryReader { proxy in
+            pictures(both: Self.showsBoth(in: proxy.size), size: Self.pictureSize(in: proxy.size))
+                .overlay { stamp }
+                .offset(drag)
+                .rotationEffect(.degrees(Double(drag.width) / 40))
+                .frame(width: proxy.size.width, height: proxy.size.height)
         }
-        .padding(.horizontal, Spacing.lg)
-        .padding(.top, Spacing.sm)
     }
 
-    private var pictures: some View {
-        HStack(spacing: Spacing.lg) {
-            if layout != .single || !showingScan || scan == nil {
-                captioned("Recognized card") { artwork }
+    private func pictures(both: Bool, size: CGSize) -> some View {
+        HStack(spacing: Self.spacing) {
+            if both || !showingScan || scan == nil {
+                artwork.frame(width: size.width, height: size.height).accessibilityLabel("Recognized card")
             }
-            if let scan, layout != .single || showingScan {
-                captioned("Your scan") {
-                    Image(uiImage: scan).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 12))
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .overlay { stamp }
-        .offset(x: dragOffset)
-        .rotationEffect(.degrees(Double(dragOffset) / 40))
-    }
-
-    private func captioned(_ caption: String, @ViewBuilder picture: () -> some View) -> some View {
-        VStack(spacing: Spacing.sm) {
-            picture().accessibilityLabel(caption)
-            if layout != .single, scan != nil {
-                Text(caption).font(.subheadline).foregroundStyle(.secondary).accessibilityHidden(true)
+            if let scan, both || showingScan {
+                Image(uiImage: scan).resizable().scaledToFit()
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                    .frame(width: size.width, height: size.height)
+                    .accessibilityLabel("Your scan")
             }
         }
     }
 
     private var artwork: some View {
-        CachedAsyncImage(url: card.artworkURL) { phase in
+        CachedAsyncImage(url: artworkURL) { phase in
             switch phase {
             case .success(let image): image.resizable().scaledToFit()
-            case .empty where card.artworkURL != nil: ProgressView()
+            case .empty where artworkURL != nil: ProgressView()
             default: CardImagePlaceholder()
             }
         }
@@ -84,93 +112,12 @@ struct VerifyCard<Fixes: View>: View {
 
     @ViewBuilder
     private var stamp: some View {
-        if dragOffset != 0 {
-            let review: ScanReview = dragOffset > 0 ? .accepted : .rejected
-            Image(systemName: review.symbol)
+        if let swipe = VerifySwipe(toward: drag) {
+            Image(systemName: swipe.symbol)
                 .font(.system(size: 96))
-                .foregroundStyle(.white, review.color)
-                .opacity(min(1, abs(dragOffset) / 100))
+                .foregroundStyle(.white, swipe.color)
+                .opacity(swipe.progress(of: drag))
                 .accessibilityHidden(true)
-        }
-    }
-
-    private var details: some View {
-        VStack(alignment: .leading, spacing: Spacing.xs) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(card.title).font(.title2.bold())
-                Spacer(minLength: Spacing.sm)
-                if card.quantity > 1 { Text("×\(card.quantity)").font(.title3.monospacedDigit()) }
-            }
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .firstTextBaseline) {
-                    edition
-                    Spacer(minLength: Spacing.sm)
-                    printing
-                }
-                VStack(alignment: .leading, spacing: Spacing.xs) {
-                    edition
-                    printing
-                }
-            }
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .firstTextBaseline) {
-                    prices
-                    buyingStatus
-                    Spacer(minLength: Spacing.sm)
-                    status
-                }
-                VStack(alignment: .leading, spacing: Spacing.xs) {
-                    prices
-                    buyingStatus
-                    status
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private var edition: some View { Text(card.edition).font(.headline) }
-
-    private var printing: some View {
-        Text(printingLine).font(.subheadline.monospaced()).foregroundStyle(.secondary)
-    }
-
-    private var printingLine: String {
-        [card.setCode?.uppercased(), card.collectorNumber.map { "#\($0)" }, card.rarity?.capitalized]
-            .compactMap { $0 }.joined(separator: " · ")
-    }
-
-    private var prices: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Spacing.md) {
-            price("Retail", card.priceRetail)
-            price("Buylist", card.priceBuy)
-        }
-    }
-
-    @ViewBuilder
-    private var buyingStatus: some View {
-        if card.priceBuy != nil || card.qtyBuying != nil, let label = card.buyingStatusLabel {
-            Text(label).font(.caption).foregroundStyle(.secondary)
-        }
-    }
-
-    private func price(_ label: String, _ value: String?) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: Spacing.xs) {
-            Text(label).font(.subheadline).foregroundStyle(.secondary)
-            Text(value ?? "—").font(.headline.monospacedDigit())
-        }
-        .fixedSize()
-        .accessibilityElement(children: .combine)
-    }
-
-    @ViewBuilder
-    private var status: some View {
-        if let review = card.review {
-            Label(review.title, systemImage: review.symbol)
-                .font(.subheadline.weight(.semibold)).foregroundStyle(review.color)
-        } else if card.isPrintingUncertain {
-            Label("Unsure of the printing", systemImage: "exclamationmark.triangle.fill")
-                .font(.subheadline.weight(.semibold)).foregroundStyle(.orange)
         }
     }
 }

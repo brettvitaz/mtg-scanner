@@ -7,48 +7,31 @@ struct VerifyView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Bindable var session: VerifySession
-    @State private var dragOffset: CGFloat = 0
+    @State private var drag = CGSize.zero
+    @State private var isHorizontalDrag: Bool?
     @State private var isLeaving = false
-    @State private var layout = VerifyLayout.single
+    @State private var showsBothPictures = false
     @State private var scan: UIImage?
+    @State private var onlyFinishIsFoil: Bool?
+    @State private var hasSideToolbar = false
     @State private var showingScan = false
     @State private var showPrintings = false
     @State private var showCardSearch = false
-
-    private static let swipeDistance: CGFloat = 100
 
     var body: some View {
         Group {
             if let card = session.current {
                 page(for: card)
             } else {
-                VerifySummary(session: session).safeAreaInset(edge: .bottom) { undoBar }
+                VerifySummary(session: session)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.dsBackground)
-        .onGeometryChange(for: VerifyLayout.self) { VerifyLayout(size: $0.size) } action: { layout = $0 }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
-        .toolbar {
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                if scan != nil, layout == .single {
-                    Button(showingScan ? "Show Artwork" : "Show Scan",
-                           systemImage: showingScan ? "photo.on.rectangle.angled" : "camera.viewfinder") {
-                        showingScan.toggle()
-                    }
-                    .accessibilityIdentifier("verify-scan")
-                }
-                if session.current != nil {
-                    Button("Delete Card", systemImage: "trash", action: deleteCard)
-                        .accessibilityIdentifier("verify-delete")
-                }
-                Button("Previous Card", systemImage: "arrow.uturn.backward") { session.goBack() }
-                    .disabled(!session.canGoBack)
-                    .accessibilityIdentifier("verify-previous")
-            }
-        }
+        .toolbar { toolbar }
         .alert("Something went wrong", isPresented: Binding(
             get: { session.errorMessage != nil }, set: { if !$0 { session.errorMessage = nil } }
         )) {
@@ -60,6 +43,8 @@ struct VerifyView: View {
             scan = session.current?.resultScanImage
             showingScan = false
         }
+        .task(id: session.current?.scryfallId) { await loadFinish() }
+        .readsSideToolbar($hasSideToolbar)
         .task(id: session.current?.id) { await loadUpcomingPictures() }
     }
 
@@ -68,118 +53,130 @@ struct VerifyView: View {
     }
 
     private func page(for card: CollectionItem) -> some View {
-        VerifyCard(card: card, scan: scan, showingScan: showingScan, layout: layout,
-                   dragOffset: dragOffset) { fixes(for: card) }
-            .id(card.id)
-            .contentShape(Rectangle())
-            .gesture(swipe)
-            .safeAreaInset(edge: .bottom) {
-                VStack(spacing: 0) {
-                    undoBar
-                    decisionButtons
+        VStack(spacing: 0) {
+            VerifyCard(artworkURL: card.artworkURL, scan: scan, showingScan: showingScan, drag: drag)
+                .contentShape(Rectangle())
+                .onTapGesture { if canSwitchPicture { showingScan.toggle() } }
+                .gesture(swipe)
+                .padding(.horizontal, Spacing.lg)
+                .onGeometryChange(for: Bool.self) { VerifyCard.showsBoth(in: $0.size) } action: {
+                    showsBothPictures = $0
+                }
+            VerifyBar(card: card, onlyFinishIsFoil: onlyFinishIsFoil,
+                      onDecide: { finish($0 == .accepted ? .accept : .reject) },
+                      onToggleFoil: { toggleFoil(card) }, onChoosePrinting: { showPrintings = true })
+        }
+        .id(card.id)
+        .navigationDestination(isPresented: $showPrintings) {
+            PrintingPicker(card: card) { apply($0, foil: card.foil, to: card) }
+        }
+        .sheet(isPresented: $showCardSearch) {
+            AddCardView(confirmTitle: "Use Card", initialFoil: card.foil,
+                        onPick: { apply($0, foil: $1, to: card) }, onAdd: { _ in })
+        }
+    }
+
+    private var canSwitchPicture: Bool { scan != nil && !showsBothPictures }
+
+    // MARK: - Toolbar
+
+    @ToolbarContentBuilder
+    private var toolbar: some ToolbarContent {
+        // Takes the place of the count, so that nothing on the page moves.
+        if let deletion = session.deletion {
+            ToolbarItem(placement: .principal) {
+                Button(action: undo) {
+                    HStack(spacing: Spacing.sm) {
+                        Image(systemName: "trash").foregroundStyle(.secondary)
+                        Text(deletion.title).lineLimit(1).foregroundStyle(.primary)
+                        Text("Undo").fontWeight(.semibold).foregroundStyle(Color.dsAccent).fixedSize()
+                    }
+                    .font(.subheadline)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Undo deleting \(deletion.title)")
+                .accessibilityIdentifier("verify-undo-delete")
+            }
+        }
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            Button("Undo Last Step", systemImage: "arrow.uturn.backward", action: undo)
+                .disabled(!session.canUndo)
+                .accessibilityIdentifier("verify-undo")
+            if session.current != nil {
+                if canSwitchPicture {
+                    Button(showingScan ? "Show Artwork" : "Show Scan",
+                           systemImage: showingScan ? "photo" : "camera.viewfinder") { showingScan.toggle() }
+                        .accessibilityIdentifier("verify-show-scan")
+                }
+                if hasSideToolbar {
+                    otherActions
+                } else {
+                    Menu("More Options", systemImage: "ellipsis") { otherActions }
+                        .accessibilityIdentifier("verify-more")
                 }
             }
-            .navigationDestination(isPresented: $showPrintings) {
-                PrintingPicker(card: card) { apply($0, foil: card.foil, to: card) }
-            }
-            .sheet(isPresented: $showCardSearch) {
-                AddCardView(confirmTitle: "Use Card", initialFoil: card.foil,
-                            onPick: { apply($0, foil: $1, to: card) }, onAdd: { _ in })
-            }
-    }
-
-    // MARK: - Deciding
-
-    private var decisionButtons: some View {
-        HStack(spacing: Spacing.md) {
-            decisionButton("Reject", symbol: "xmark", review: .rejected)
-            decisionButton("Accept", symbol: "checkmark", review: .accepted)
         }
-        .padding(.horizontal, Spacing.lg)
-        .padding(.vertical, Spacing.sm)
-        .frame(maxWidth: 640)
-        .frame(maxWidth: .infinity)
     }
 
-    private func decisionButton(_ title: String, symbol: String, review: ScanReview) -> some View {
-        Button { decide(review) } label: {
-            Label(title, systemImage: symbol).font(.headline).frame(maxWidth: .infinity, minHeight: 44)
-        }
-        .buttonStyle(.borderedProminent)
-        .tint(review.color)
-        .accessibilityIdentifier("verify-\(title.lowercased())")
+    /// A toolbar along the side, as on a folded iPhone Duo, has room for these.
+    @ViewBuilder
+    private var otherActions: some View {
+        Button("Change Card", systemImage: "magnifyingglass") { showCardSearch = true }
+            .accessibilityIdentifier("verify-change-card")
+        Button("Delete Card", systemImage: "trash", role: .destructive) { finish(.delete) }
+            .accessibilityIdentifier("verify-delete")
     }
+
+    private func undo() {
+        guard !isLeaving else { return }
+        session.undoLastStep(in: modelContext, undo: appModel.deleteUndo)
+    }
+
+    // MARK: - Finishing a card
 
     private var swipe: some Gesture {
         DragGesture(minimumDistance: 20)
             .onChanged { value in
-                guard !isLeaving, abs(value.translation.width) > abs(value.translation.height) else { return }
-                dragOffset = value.translation.width
-            }
-            .onEnded { value in
                 guard !isLeaving else { return }
-                if abs(dragOffset) >= Self.swipeDistance {
-                    decide(value.translation.width > 0 ? .accepted : .rejected)
+                let isHorizontal = isHorizontalDrag ?? (abs(value.translation.width) > abs(value.translation.height))
+                isHorizontalDrag = isHorizontal
+                drag = VerifySwipe.drag(for: value.translation, isHorizontal: isHorizontal)
+            }
+            .onEnded { _ in
+                isHorizontalDrag = nil
+                guard !isLeaving else { return }
+                if let swipe = VerifySwipe(toward: drag), swipe.progress(of: drag) == 1 {
+                    finish(swipe)
                 } else {
-                    withAnimation(.snappy) { dragOffset = 0 }
+                    withAnimation(.snappy) { drag = .zero }
                 }
             }
     }
 
-    private func decide(_ review: ScanReview) {
+    private func finish(_ swipe: VerifySwipe) {
         guard !isLeaving else { return }
         isLeaving = true
         withAnimation(reduceMotion ? nil : .easeIn(duration: 0.12)) {
-            dragOffset = review == .accepted ? 900 : -900
+            drag = swipe.exit
         } completion: {
-            let saved = session.decide(review, in: modelContext)
-            UINotificationFeedbackGenerator().notificationOccurred(saved && review == .accepted ? .success : .warning)
-            dragOffset = 0
+            perform(swipe)
+            drag = .zero
             isLeaving = false
         }
     }
 
-    // MARK: - Deleting
-
-    @ViewBuilder
-    private var undoBar: some View {
-        if let deletion = session.deletion {
-            HStack {
-                Text("Deleted \(deletion.title)").lineLimit(1)
-                Spacer(minLength: Spacing.sm)
-                Button("Undo") { session.undoDelete(in: modelContext, undo: appModel.deleteUndo) }
-                    .fontWeight(.semibold)
-                    .frame(minHeight: 44)
-                    .accessibilityIdentifier("verify-undo-delete")
-            }
-            .font(.subheadline)
-            .padding(.horizontal, Spacing.lg)
-            .frame(maxWidth: 640)
+    private func perform(_ swipe: VerifySwipe) {
+        switch swipe {
+        case .accept, .reject:
+            let saved = session.decide(swipe == .accept ? .accepted : .rejected, in: modelContext)
+            UINotificationFeedbackGenerator().notificationOccurred(saved && swipe == .accept ? .success : .warning)
+        case .delete:
+            session.deleteCurrent(in: modelContext, undo: appModel.deleteUndo)
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         }
-    }
-
-    private func deleteCard() {
-        guard !isLeaving else { return }
-        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-        session.deleteCurrent(in: modelContext, undo: appModel.deleteUndo)
     }
 
     // MARK: - Fixing
-
-    private func fixes(for card: CollectionItem) -> some View {
-        HStack(spacing: Spacing.sm) {
-            Toggle(isOn: Binding(get: { card.foil }, set: { _ in toggleFoil(card) })) {
-                Label("Foil", systemImage: "sparkles").frame(minHeight: 32)
-            }
-            .toggleStyle(.button)
-            .accessibilityIdentifier("verify-foil")
-            Button { showPrintings = true } label: { Text("Printing").frame(minHeight: 32) }
-                .accessibilityIdentifier("verify-printing")
-            Button { showCardSearch = true } label: { Text("Change Card").frame(minHeight: 32) }
-        }
-        .buttonStyle(.bordered)
-        .lineLimit(1)
-    }
 
     private func toggleFoil(_ card: CollectionItem) {
         do {
@@ -208,6 +205,14 @@ struct VerifyView: View {
     private func updateAfterFix(_ card: CollectionItem) {
         Task { await appModel.retryRecognitionFeedback() }
         Task { await appModel.refreshPrice(for: card) }
+    }
+
+    private func loadFinish() async {
+        onlyFinishIsFoil = nil
+        guard let card = session.current else { return }
+        let finishes = await appModel.finishes(name: card.title, scryfallId: card.scryfallId)
+        guard !Task.isCancelled else { return }
+        onlyFinishIsFoil = CardPrinting.onlyFinishIsFoil(finishes)
     }
 
     private func loadUpcomingPictures() async {
@@ -239,5 +244,27 @@ private struct VerifySummary: View {
             }
             Button("Back to Results") { dismiss() }
         }
+    }
+}
+
+private extension View {
+    /// Tells whether the system puts the toolbar along a side of the screen.
+    @ViewBuilder
+    func readsSideToolbar(_ hasSideToolbar: Binding<Bool>) -> some View {
+        if #available(iOS 27.1, *) {
+            modifier(SideToolbarReader(hasSideToolbar: hasSideToolbar))
+        } else {
+            self
+        }
+    }
+}
+
+@available(iOS 27.1, *)
+private struct SideToolbarReader: ViewModifier {
+    @Environment(\.toolbarVerticalEdge) private var edge
+    @Binding var hasSideToolbar: Bool
+
+    func body(content: Content) -> some View {
+        content.onChange(of: edge, initial: true) { hasSideToolbar = edge != nil }
     }
 }

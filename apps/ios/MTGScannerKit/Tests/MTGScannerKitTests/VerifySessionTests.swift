@@ -90,9 +90,9 @@ final class VerifySessionTests: XCTestCase {
         let context = try makeContext()
         let cards = try makeCards(["A", "B"], in: context)
         let session = VerifySession(list: cards)
-        XCTAssertFalse(session.canGoBack)
+        XCTAssertFalse(session.canUndo)
         session.decide(.accepted, in: context)
-        session.goBack()
+        session.undoLastStep(in: context, undo: CardDeleteUndoStore())
         XCTAssertEqual(session.current?.title, "A")
         session.decide(.rejected, in: context)
         XCTAssertEqual(cards[0].review, .rejected)
@@ -117,7 +117,7 @@ final class VerifySessionTests: XCTestCase {
         try context.save()
         session.decide(.accepted, in: context)
         XCTAssertEqual(session.current?.title, "C")
-        session.goBack()
+        session.undoLastStep(in: context, undo: CardDeleteUndoStore())
         XCTAssertEqual(session.current?.title, "A")
     }
 
@@ -138,7 +138,8 @@ final class VerifySessionTests: XCTestCase {
         XCTAssertEqual(session.count(nil), 1)
         XCTAssertEqual(try context.fetchCount(FetchDescriptor<CollectionItem>()), 2)
 
-        session.undoDelete(in: context, undo: undo)
+        XCTAssertTrue(session.canUndo)
+        session.undoLastStep(in: context, undo: undo)
         XCTAssertEqual(session.current?.id, id)
         XCTAssertEqual(session.cards.map(\.title), ["A", "B", "C"])
         XCTAssertNil(session.deletion)
@@ -152,7 +153,8 @@ final class VerifySessionTests: XCTestCase {
         let session = VerifySession(list: try makeCards(["A"], in: context))
         session.deleteCurrent(in: context, undo: undo)
         XCTAssertNil(session.current)
-        session.undoDelete(in: context, undo: undo)
+        XCTAssertTrue(session.canUndo)
+        session.undoLastStep(in: context, undo: undo)
         XCTAssertEqual(session.current?.title, "A")
     }
 
@@ -168,10 +170,37 @@ final class VerifySessionTests: XCTestCase {
 
     // MARK: - Layout
 
-    func testLayoutFollowsTheAvailableSpace() {
-        XCTAssertEqual(VerifyLayout(size: CGSize(width: 466, height: 678)), .single, "Folded iPhone Duo")
-        XCTAssertEqual(VerifyLayout(size: CGSize(width: 951, height: 669)), .pairWithSidebar, "Unfolded")
-        XCTAssertEqual(VerifyLayout(size: CGSize(width: 669, height: 951)), .pair, "Unfolded and turned")
+    func testPicturesFillTheSpaceAndKeepTheCardShape() {
+        let folded = CGSize(width: 434, height: 528), unfolded = CGSize(width: 919, height: 519)
+        XCTAssertFalse(VerifyCard.showsBoth(in: folded))
+        XCTAssertTrue(VerifyCard.showsBoth(in: unfolded))
+        XCTAssertEqual(VerifyCard.pictureSize(in: folded).height, 528)
+        XCTAssertEqual(VerifyCard.pictureSize(in: unfolded).height, 519)
+        let turned = VerifyCard.pictureSize(in: CGSize(width: 637, height: 801))
+        XCTAssertEqual(turned.width, 306.5, accuracy: 0.01, "Two pictures share the width")
+        XCTAssertEqual(turned.height, 306.5 * 88 / 63, accuracy: 0.01)
+    }
+
+    // MARK: - Swiping
+
+    func testSwipeDirections() {
+        XCTAssertEqual(VerifySwipe(toward: CGSize(width: 1, height: 0)), .accept)
+        XCTAssertEqual(VerifySwipe(toward: CGSize(width: -1, height: 0)), .reject)
+        XCTAssertEqual(VerifySwipe(toward: CGSize(width: 0, height: -1)), .delete)
+        XCTAssertNil(VerifySwipe(toward: .zero))
+    }
+
+    func testASwipeKeepsItsAxisAndIgnoresDown() {
+        let diagonal = CGSize(width: 90, height: -300)
+        XCTAssertEqual(VerifySwipe.drag(for: diagonal, isHorizontal: true), CGSize(width: 90, height: 0))
+        XCTAssertEqual(VerifySwipe.drag(for: diagonal, isHorizontal: false), CGSize(width: 0, height: -300))
+        XCTAssertEqual(VerifySwipe.drag(for: CGSize(width: 0, height: 200), isHorizontal: false), .zero)
+    }
+
+    func testDeletingTakesALongerSwipeThanDeciding() {
+        XCTAssertEqual(VerifySwipe.accept.progress(of: CGSize(width: 100, height: 0)), 1)
+        XCTAssertLessThan(VerifySwipe.delete.progress(of: CGSize(width: 0, height: -100)), 1)
+        XCTAssertEqual(VerifySwipe.delete.progress(of: CGSize(width: 0, height: -160)), 1)
     }
 
     // MARK: - Elsewhere in the app

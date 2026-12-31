@@ -36,7 +36,7 @@ final class VerifySession: Identifiable, Hashable {
 
     var upcoming: [CollectionItem] { cards.dropFirst(position + 1).prefix(3).filter(\.isAvailable) }
 
-    var canGoBack: Bool { position > 0 }
+    var canUndo: Bool { deletion != nil || position > 0 }
 
     func count(_ review: ScanReview?) -> Int { list.filter { $0.isAvailable && $0.review == review }.count }
 
@@ -75,7 +75,7 @@ final class VerifySession: Identifiable, Hashable {
     }
 
     /// Puts the card deleted last back where it was and shows it.
-    func undoDelete(in context: ModelContext, undo: CardDeleteUndoStore) {
+    private func undoDelete(in context: ModelContext, undo: CardDeleteUndoStore) {
         guard let deletion else { return }
         let id = deletion.cardID
         do {
@@ -92,9 +92,17 @@ final class VerifySession: Identifiable, Hashable {
         }
     }
 
-    func goBack() {
+    /// Brings back a card that was just deleted, or else returns to the card before.
+    func undoLastStep(in context: ModelContext, undo: CardDeleteUndoStore) {
+        if deletion == nil {
+            goBack()
+        } else {
+            undoDelete(in: context, undo: undo)
+        }
+    }
+
+    private func goBack() {
         guard let earlier = cards[..<position].lastIndex(where: \.isAvailable) else { return }
-        deletion = nil
         position = earlier
     }
 

@@ -22,11 +22,11 @@ excluded. With the filter off, rows identify **CK not buying** or **CK status
 unknown** below the Buylist price; positive quantities are announced by VoiceOver
 and shown in card details. Reset clears this filter along with the other filters.
 
-**Filter → Match Confidence → Show low-confidence matches** includes only cards whose
-detail page shows a confidence below 85%, the point where the tag stops being green.
-Saved cards show 70% when the server gave the match a confidence below 85% or on-phone
-recognition could not settle the printing, and 100% otherwise. Saving an edit confirms the
-card, so it leaves the filtered list; changing only the finish from the list does not.
+**Filter → Match Confidence → Show low-confidence matches** includes only cards whose detail
+page says **Card uncertain** or **Printing uncertain**. On-phone recognition says which of
+the two it could not settle; a server match with a confidence below 85% says Card uncertain.
+Accepting the card in Verify or saving an edit confirms it, so it leaves the filtered list;
+changing only the finish from the list does not.
 Manually added and imported cards count as confirmed. So do cards the server recognized
 before its confidence was used here. When copies of a card are combined into one row, the
 row is confirmed if any of them was. Undoing a list operation brings the mark back.

@@ -13,6 +13,13 @@ enum CardArtwork {
         return "https://api.scryfall.com/cards/\(id.uuidString.lowercased())?format=image&version=normal"
     }
 
+    /// The picture itself, without the lookup above, which allows only a few requests a second.
+    static func pictureURL(scryfallId: String) -> URL? {
+        guard let id = UUID(uuidString: scryfallId)?.uuidString.lowercased() else { return nil }
+        let folders = id.prefix(2).map(String.init).joined(separator: "/")
+        return URL(string: "https://cards.scryfall.io/normal/front/\(folders)/\(id).jpg")
+    }
+
     static func setSymbolLink(setCode: String) -> String {
         "https://svgs.scryfall.io/sets/\(setCode.lowercased()).svg"
     }

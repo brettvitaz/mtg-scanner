@@ -27,7 +27,7 @@ struct RecognizedCard: Codable, Identifiable, Sendable {
     /// about this often on 600 saved scans.
     static let uncertainConfidence = 0.7
 
-    /// The cutoff shared by the confidence tag's green color and the low-confidence filter.
+    /// The cutoff shared by the saved uncertain mark and the low-confidence filter.
     static func isLowConfidence(_ confidence: Double) -> Bool { confidence < 0.85 }
 
     let id: UUID
@@ -53,6 +53,12 @@ struct RecognizedCard: Codable, Identifiable, Sendable {
     let cardKingdomFoilUrl: String?
     let colorIdentity: String?
     let cropImageData: String?
+    /// If the match is uncertain, the card itself may be wrong, not just its printing.
+    var isNameUncertain = false
+    /// How often scans with evidence like this had the right printing. Nil when it was not measured.
+    var printingConfidence: Double?
+    /// What to check on a saved card, or nil for a sure match.
+    var uncertainty: String?
 
     init(
         id: UUID = UUID(),
@@ -106,6 +112,8 @@ struct RecognizedCard: Codable, Identifiable, Sendable {
 
     init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
+        // The server gives a confidence, but not what it is unsure of.
+        self.isNameUncertain = true
         self.id = try container.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
         self.title = try container.decodeIfPresent(String.self, forKey: .title)
         self.edition = try container.decodeIfPresent(String.self, forKey: .edition)
@@ -225,7 +233,7 @@ struct CardPrinting: Codable, Identifiable, Equatable, Hashable, Sendable {
     let cardKingdomUrl: String?
     let cardKingdomFoilUrl: String?
     let colorIdentity: String?
-    let finishes: String?
+    var finishes: String?
 
     enum CodingKeys: String, CodingKey {
         case name
@@ -249,14 +257,21 @@ struct CardPrinting: Codable, Identifiable, Equatable, Hashable, Sendable {
         case finishes
     }
 
-    /// True if this printing is available in foil. Defaults to true when finishes data is absent.
-    var hasFoil: Bool { finishes.map { $0.split(separator: ",").contains("foil") } ?? true }
+    /// True if this printing is available in foil, etched included. Defaults to true when finishes data is absent.
+    var hasFoil: Bool { finishes.map { $0.split(separator: ",").contains { $0 != "nonfoil" } } ?? true }
     /// True if this printing is available in non-foil. Defaults to true when finishes data is absent.
     var hasNonFoil: Bool { finishes.map { $0.split(separator: ",").contains("nonfoil") } ?? true }
     /// True if this printing is available only in foil (no non-foil option).
     var isFoilOnly: Bool { hasFoil && !hasNonFoil }
     /// True if this printing is available only in non-foil (no foil option).
     var isNonFoilOnly: Bool { hasNonFoil && !hasFoil }
+
+    /// Whether the only finish is foil. Nil when both finishes exist or the finishes are unknown.
+    static func onlyFinishIsFoil(_ finishes: String?) -> Bool? {
+        guard let all = finishes?.split(separator: ","), !all.isEmpty else { return nil }
+        let nonFoil = all.filter { $0 == "nonfoil" }.count
+        return nonFoil == 0 ? true : nonFoil == all.count ? false : nil
+    }
 }
 
 /// Data model for a card identification toast notification.

@@ -16,7 +16,7 @@ installing the debug build on their iPhone for this test on December 29, 2026.
 4. When the chosen printing has a List twin, `OfflineListMark` looks for the planeswalker
    mark in the lower left corner. If the crop cuts that corner off, the result is unsure.
 5. A result is certain only when the evidence clearly separates one printing. Otherwise the
-   card is saved with `isPrintingUncertain`, which shows as 70% until someone edits the card.
+   card is saved with `isPrintingUncertain`, which shows as uncertain until someone accepts or edits it.
 
 Comparing set symbols with aligned reference images was tried and left out. It decided
 1 of 600 cards and would have needed reference images on the phone.
@@ -133,6 +133,14 @@ with the reference image of its pick (pick visible, so not blind).
   text, and only one of those was named. The index takes about 0.9 seconds to build on a Mac, once per
   launch, when it is first needed. Contrast changes, enlarging and reading single color channels were
   tried and added little.
+- **Confidence of an uncertain printing:** `OfflineChoice.printingConfidence` says how often saved scans
+  with similar evidence had the right printing. It replaces a fixed 70% on screen. The steps come from how
+  far the printing leads the next one (under 0.25, under 0.5, more): 20%, 60% and 90% when the title or
+  printed code was read, and 15%, 50% and 75% when it wasn't. An unread name that leads by less than 0.5
+  gets 5%, shown as "under 10%". On 163 uncertain scans with a known printing (1,200 older scans, 600
+  others and 40 binder foils) the steps predict 78 right and 79 were. The steps were chosen with all of
+  them in view, so they are not proven on unseen scans. They are too high for old promo foils: 8 predicted
+  and 1 right of 40. The value never changes what counts as uncertain.
 - **Cards named only by their rules text:** a picture that matches no printing well (under 0.75) is dropped by
   Station, and saved without a name from Table and imported photos, when no title can be read. In those photos a
   rules text score of 0.8 now gives it its name, with a note to check it. Station still needs a title: one saved picture of a hand holding a

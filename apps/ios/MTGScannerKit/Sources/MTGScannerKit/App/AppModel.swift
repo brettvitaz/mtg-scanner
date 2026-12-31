@@ -349,11 +349,33 @@ private extension AppModel {
 
 extension AppModel {
     func searchCardNames(query: String) async throws -> [String] {
+#if DEBUG
+        if let names = await OfflinePrintings.shared.names(matching: query) { return names }
+#endif
         return try await apiClient.searchCardNames(query: query, baseURL: apiBaseURL)
     }
 
     func fetchPrintings(name: String) async throws -> [CardPrinting] {
+#if DEBUG
+        if let printings = await OfflinePrintings.shared.printings(of: name) { return printings }
+#endif
         return try await apiClient.fetchPrintings(name: name, baseURL: apiBaseURL)
+    }
+
+    /// The finishes of one printing, which saved cards don't keep. Nil when they can't be found.
+    func finishes(name: String, scryfallId: String?) async -> String? {
+        guard let scryfallId, let printings = try? await fetchPrintings(name: name) else { return nil }
+        return printings.first { $0.scryfallId == scryfallId }?.finishes
+    }
+
+    /// False when the printing has no other finish. Lists use only the card data in the app, so a
+    /// change never waits for the server.
+    func canToggleFoil(_ item: CollectionItem) async -> Bool {
+#if DEBUG
+        return item.canToggleFoil(among: await OfflinePrintings.shared.printings(of: item.title) ?? [])
+#else
+        return true
+#endif
     }
 }
 

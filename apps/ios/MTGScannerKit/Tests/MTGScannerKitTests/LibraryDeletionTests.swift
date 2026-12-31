@@ -148,11 +148,17 @@ final class LibraryDeletionTests: XCTestCase {
         file: StaticString = #filePath, line: UInt = #line
     ) async throws {
         var labels: [String] = []
+        var image = UIImage()
         let deadline = ContinuousClock.now + .seconds(5)
         repeat {
             try await Task.sleep(for: .milliseconds(50))
-            labels = try readLabels(in: window, attachmentName: "Library: \(expected.joined(separator: ", "))")
+            image = try render(window)
+            labels = try readLabels(in: image)
         } while !shows(expected, absent: absent, in: labels) && ContinuousClock.now < deadline
+        let attachment = XCTAttachment(image: image)
+        attachment.name = "Library: \(expected.joined(separator: ", "))"
+        attachment.lifetime = .keepAlways
+        add(attachment)
         for name in expected {
             XCTAssertEqual(labels.filter { $0 == name }.count, 1, "Rendered labels: \(labels)", file: file, line: line)
         }
@@ -166,20 +172,19 @@ final class LibraryDeletionTests: XCTestCase {
             && !absent.contains { labels.contains($0) }
     }
 
-    private func readLabels(in window: UIWindow, attachmentName: String) throws -> [String] {
+    private func render(_ window: UIWindow) throws -> UIImage {
         let view = try XCTUnwrap(window.rootViewController?.view)
         view.setNeedsLayout()
         view.layoutIfNeeded()
         // At iPad's 2x scale, the simulator's Vision reads a correctly drawn "Delta" as "Deltar".
         let format = UIGraphicsImageRendererFormat()
         format.scale = 3
-        let image = UIGraphicsImageRenderer(bounds: view.bounds, format: format).image { context in
+        return UIGraphicsImageRenderer(bounds: view.bounds, format: format).image { context in
             view.layer.render(in: context.cgContext)
         }
-        let attachment = XCTAttachment(image: image)
-        attachment.name = attachmentName
-        attachment.lifetime = .keepAlways
-        add(attachment)
+    }
+
+    private func readLabels(in image: UIImage) throws -> [String] {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         try VNImageRequestHandler(cgImage: XCTUnwrap(image.cgImage)).perform([request])

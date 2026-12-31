@@ -200,8 +200,8 @@ final class PriceFilterNavigationTests: XCTestCase {
         if !settled { capture("Keyboard-layout-timeout") }
         XCTAssertTrue(settled)
         let expectsIPadIssue = allowingIPadKeyboardIssue && UIDevice.current.userInterfaceIdiom == .pad
-        // Let iPadOS minimize the keyboard first, or the expected failure below would not happen.
-        if expectsIPadIssue { settle() }
+        // Give the keyboard time to minimize after Clear, or the check below could come too early to notice.
+        if allowingIPadKeyboardIssue { settle() }
         let keysAreReady = waitUntil(timeout: 5) { app.keyboards.firstMatch.keys["1"].isHittable }
         let assertKeyboardVisible = {
             XCTAssertTrue(keysAreReady, "Software keyboard keys must remain tappable")

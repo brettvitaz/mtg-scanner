@@ -14,6 +14,7 @@
       let nameScore: Double
       let printingMargin: Double
       let listMark: Double?
+      let foilStar: Double?
       let foil: Bool?
       let verdict: OfflineVerdict
       let repeated: Bool
@@ -63,7 +64,7 @@
       let entry = Entry(
         id: choice.row.id, name: choice.row.name, set: choice.row.set, number: choice.row.collectorNumber,
         confident: choice.confident, nameScore: choice.nameScore, printingMargin: choice.printingMargin,
-        listMark: choice.listMark, foil: choice.foil, verdict: choice.verdict,
+        listMark: choice.listMark, foilStar: choice.foilStar, foil: choice.foil, verdict: choice.verdict,
         repeated: result.isRepeat, repeatCard: result.repeatMatch?.card, repeatEdge: result.repeatMatch?.edge,
         replaced: result.replacement?.reason,
         seconds: result.seconds,

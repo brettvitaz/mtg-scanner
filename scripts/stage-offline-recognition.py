@@ -43,6 +43,16 @@ ODD_LAYOUTS = {
 }
 
 
+# Old-frame foils whose published picture shows no shooting star.
+STARLESS_FOILS = {
+    "0032a2ab-a385-47e4-843b-1ac677032dc4",  # Elvish Aberration, Arena League 2003
+    "28a3f78c-f7c1-4257-95cc-09d10022abba",  # Silent Specter, Onslaught prerelease
+    "5111a9a3-a92d-4677-8974-20800256dd4f",  # Feral Throwback, Legions prerelease
+    "90344750-1db7-4f9b-91ab-00117033ce38",  # Volcanic Hammer, Junior Super Series
+    "a3ac85d2-186b-46f9-853e-6ee23210540a",  # Soul Collector, Scourge prerelease
+}
+
+
 DETAILS = (
     "set_code", "set_name", "rarity", "type_line", "oracle_text", "mana_cost", "power", "toughness",
     "loyalty", "defense", "color_identity", "card_kingdom_url", "card_kingdom_foil_url",
@@ -81,7 +91,17 @@ def catalog_row(card: dict) -> dict:
     # Only a printing sold in a single finish settles it; etched cards count as foil.
     if len({finish == "nonfoil" for finish in card["finishes"]}) == 1:
         row["foil"] = "nonfoil" not in card["finishes"]
+    if has_foil_star(card):
+        row["foil_star"] = True
     return row
+
+
+def has_foil_star(card: dict) -> bool:
+    """Whether this printing's foil copies carry the shooting star; see OfflineFoilStar."""
+    return (
+        "foil" in card["finishes"] and card["frame"] == "1997"
+        and "1999" <= card["released_at"][:4] <= "2003" and card["id"] not in STARLESS_FOILS
+    )
 
 
 def write_catalog(research: Path, bundle: Path) -> None:

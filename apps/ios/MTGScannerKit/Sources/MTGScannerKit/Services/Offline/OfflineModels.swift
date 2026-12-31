@@ -14,10 +14,13 @@
     let odd: Bool
     /// Set only when the printing exists in one finish: true for foil, false for nonfoil.
     let foil: Bool?
+    /// True when this printing's foil copies carry the shooting star; see `OfflineFoilStar`.
+    var foilStar: Bool?
 
     enum CodingKeys: String, CodingKey {
       case id, name, set, artist, year, promo, odd, foil
       case collectorNumber = "collector_number"
+      case foilStar = "foil_star"
     }
 
     /// The full name plus the name of each face.

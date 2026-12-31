@@ -134,7 +134,8 @@
         id: "example", name: "Card", set: "abc", collectorNumber: "7", artist: "", year: 2020,
         promo: false, odd: false, foil: nil)
       let choice = OfflineChoice(
-        row: row, confident: true, nameScore: 1, printingMargin: 3, listMark: nil, foil: true, verdict: .covered)
+        row: row, confident: true, nameScore: 1, printingMargin: 3, listMark: nil, foil: true, verdict: .covered,
+        foilStar: 0.6)
       OfflineRunLog(directory: directory).record(
         OfflineRecognition(
           choice: choice, text: OfflineText(), seconds: ["encode": 0.5],
@@ -149,6 +150,7 @@
       XCTAssertEqual(entry?["replaced"] as? String, "hand")
       XCTAssertEqual(entry?["seconds"] as? [String: Double], ["encode": 0.5])
       XCTAssertEqual(entry?["foil"] as? Bool, true)
+      XCTAssertEqual(entry?["foilStar"] as? Double, 0.6)
       XCTAssertEqual(entry?["verdict"] as? String, "covered")
       XCTAssertEqual(entry?["repeatEdge"] as? Double, 0.5)
       XCTAssertEqual(entry?["repeated"] as? Bool, false)

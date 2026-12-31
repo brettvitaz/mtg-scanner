@@ -2,12 +2,12 @@
   import Accelerate
   import Foundation
 
-  /// Finds the shooting star printed at the lower left of the text box on foils from 1999 to 2003.
-  /// Often nothing else tells such a foil from the ordinary card.
+  /// Finds the shooting star at the lower left of the text box on most old-frame foils from 1999 to 2003.
+  /// Often nothing else tells such a foil from the ordinary card. `OfflineCatalogRow.foilStar` says which have it.
   enum OfflineFoilStar {
-    /// Real stars scored 0.53 or more on station scans, and ordinary cards 0.49 or less.
+    /// On published pictures, 468 of 472 stars scored more, and all 8,044 cards without one scored 0.49 or less.
     static let seen = 0.51
-    /// Below this the corner shows no star. In between, the picture doesn't settle it.
+    /// Below this the corner shows no star; the palest of those stars scored 0.43. In between, nothing is settled.
     static let absent = 0.42
 
     static let side = 54
@@ -26,43 +26,27 @@
       let region = try card.region([left, top, right, bottom])
       let width = Int(((right - left) * cardSize.width).rounded())
       let height = Int(((bottom - top) * cardSize.height).rounded())
-      let rgb = OfflineResize.resize(region, width: width, height: height)
-      let gray = stride(from: 0, to: rgb.count, by: 3).map {
-        0.299 * Float(rgb[$0]) + 0.587 * Float(rgb[$0 + 1]) + 0.114 * Float(rgb[$0 + 2])
-      }
-      let detail = removingShading(gray, width: width, height: height)
-      return bestMatch(template.map(Float.init), in: detail, width: width - 2 * blurRadius)
+      let gray = OfflineGrayImage(region, width: width, height: height)
+      return removingShading(gray).bestMatch(star)
     }
+
+    private static let star = OfflineGrayImage(values: template.map(Float.init), width: side, height: side)
 
     /// Subtracts the local average, so only fine lines such as the star's rays are left.
-    private static func removingShading(_ gray: [Float], width: Int, height: Int) -> [Float] {
+    private static func removingShading(_ gray: OfflineGrayImage) -> OfflineGrayImage {
       let span = 2 * blurRadius + 1
       let average = vDSP.convolve(
-        gray, rowCount: height, columnCount: width,
+        gray.values, rowCount: gray.height, columnCount: gray.width,
         withKernel: [Float](repeating: 1 / Float(span * span), count: span * span),
         kernelRowCount: span, kernelColumnCount: span)
-      return (blurRadius..<height - blurRadius).flatMap { row in
-        (blurRadius..<width - blurRadius).map { gray[row * width + $0] - average[row * width + $0] }
-      }
-    }
-
-    private static func bestMatch(_ template: [Float], in detail: [Float], width: Int) -> Double {
-      let pattern = vDSP.add(-vDSP.mean(template), template)
-      let patternEnergy = vDSP.sumOfSquares(pattern)
-      let height = detail.count / width
-      var best: Float = 0
-      for top in 0...height - side {
-        for left in 0...width - side {
-          let window = (0..<side).flatMap { row -> ArraySlice<Float> in
-            let start = (top + row) * width + left
-            return detail[start..<start + side]
-          }
-          let sum = vDSP.sum(window)
-          let energy = max(vDSP.sumOfSquares(window) - sum * sum / Float(window.count), Float(window.count))
-          best = max(best, vDSP.dot(window, pattern) / (energy * patternEnergy).squareRoot())
+      let detail = (blurRadius..<gray.height - blurRadius).flatMap { row in
+        (blurRadius..<gray.width - blurRadius).map { column -> Float in
+          let index = row * gray.width + column
+          return gray.values[index] - average[index]
         }
       }
-      return Double(best)
+      return OfflineGrayImage(
+        values: detail, width: gray.width - 2 * blurRadius, height: gray.height - 2 * blurRadius)
     }
 
     /// The average of real stars after the same shading removal, as 54 by 54 gray values.

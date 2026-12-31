@@ -18,6 +18,14 @@ final class OfflineReplacementSessionTests: XCTestCase {
         XCTAssertEqual(count, 2)
     }
 
+    func testACopyScannedAfterARestartIsKept() async throws {
+        let count = try await savedCards {
+            $0.stop()
+            $0.start()
+        }
+        XCTAssertEqual(count, 2)
+    }
+
     /// Scans twice, where the recognizer takes the second picture for a better one of the first card.
     private func savedCards(between: (AutoScanViewModel) -> Void) async throws -> Int {
         let name = "offline-session-tests-\(UUID())"
@@ -29,22 +37,37 @@ final class OfflineReplacementSessionTests: XCTestCase {
             configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         containers.append(container)
         let first = UUID()
-        let queue = RecognitionQueue(recognizeOffline: { _, _ in
-            OfflineScan(card: RecognizedCard(title: "Storm Crow", confidence: 0.99), id: first, replaces: first)
+        let queue = RecognitionQueue(recognizeOffline: { _, automatic in
+            XCTAssertTrue(automatic, "Only automatic captures can replace a card")
+            return OfflineScan(
+                card: RecognizedCard(title: "Storm Crow", confidence: 0.99), id: first, replaces: first)
         })
+        let payload = try makePayload()
         let scan = AutoScanViewModel(
-            recognitionQueue: queue, detectBox: { _ in CGRect(x: 0.25, y: 0.2, width: 0.3, height: 0.6) },
+            detectorProvider: { nil }, recognitionQueue: queue, capturePhoto: { payload },
+            detectBox: { _ in CGRect(x: 0.25, y: 0.2, width: 0.3, height: 0.6) },
             cropImage: { image, _ in CardCropResult(crops: [image], detectedCount: 1) })
+        scan.captureDelay = 0
         scan.appModel = model
         scan.modelContext = container.mainContext
         scan.start()
         defer { scan.stop() }
-        for number in 0..<2 {
-            if number == 1 { between(scan) }
-            await scan.processAutoCapturedPayload(try makePayload())
-            for _ in 0..<300 where queue.pendingCount > 0 { try await Task.sleep(for: .milliseconds(10)) }
-        }
+        try await captureAutomatically(with: scan)
+        between(scan)
+        try await captureAutomatically(with: scan)
         return try container.mainContext.fetch(FetchDescriptor<CollectionItem>()).count
+    }
+
+    /// Signals a new card as the tracker does, then waits for its photo to be taken and recognized.
+    private func captureAutomatically(with scan: AutoScanViewModel) async throws {
+        let completed = scan.completionSequence + 1
+        let box = CGRect(x: 0.25, y: 0.2, width: 0.3, height: 0.6)
+        scan.presenceTracker.onNewCardSignal?(box, scan.scanSessionID)
+        for _ in 0..<300 where scan.completionSequence < completed || scan.recognitionQueue.pendingCount > 0 {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        XCTAssertEqual(scan.completionSequence, completed)
+        XCTAssertEqual(scan.recognitionQueue.pendingCount, 0)
     }
 
     private func makePayload() throws -> RecognitionImagePayload {

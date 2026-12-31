@@ -22,7 +22,7 @@ struct VerifyView: View {
             if let card = session.current {
                 page(for: card)
             } else {
-                VerifySummary(session: session)
+                VerifySummary(session: session).safeAreaInset(edge: .bottom) { undoBar }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -40,12 +40,16 @@ struct VerifyView: View {
                     }
                     .accessibilityIdentifier("verify-scan")
                 }
+                if session.current != nil {
+                    Button("Delete Card", systemImage: "trash", action: deleteCard)
+                        .accessibilityIdentifier("verify-delete")
+                }
                 Button("Previous Card", systemImage: "arrow.uturn.backward") { session.goBack() }
                     .disabled(!session.canGoBack)
                     .accessibilityIdentifier("verify-previous")
             }
         }
-        .alert("Could not save", isPresented: Binding(
+        .alert("Something went wrong", isPresented: Binding(
             get: { session.errorMessage != nil }, set: { if !$0 { session.errorMessage = nil } }
         )) {
             Button("OK", role: .cancel) {}
@@ -56,7 +60,7 @@ struct VerifyView: View {
             scan = session.current?.resultScanImage
             showingScan = false
         }
-        .task(id: session.position) { await loadUpcomingPictures() }
+        .task(id: session.current?.id) { await loadUpcomingPictures() }
     }
 
     private var title: String {
@@ -69,7 +73,12 @@ struct VerifyView: View {
             .id(card.id)
             .contentShape(Rectangle())
             .gesture(swipe)
-            .safeAreaInset(edge: .bottom) { decisionButtons }
+            .safeAreaInset(edge: .bottom) {
+                VStack(spacing: 0) {
+                    undoBar
+                    decisionButtons
+                }
+            }
             .navigationDestination(isPresented: $showPrintings) {
                 PrintingPicker(card: card) { apply($0, foil: card.foil, to: card) }
             }
@@ -128,6 +137,31 @@ struct VerifyView: View {
             dragOffset = 0
             isLeaving = false
         }
+    }
+
+    // MARK: - Deleting
+
+    @ViewBuilder
+    private var undoBar: some View {
+        if let deletion = session.deletion {
+            HStack {
+                Text("Deleted \(deletion.title)").lineLimit(1)
+                Spacer(minLength: Spacing.sm)
+                Button("Undo") { session.undoDelete(in: modelContext, undo: appModel.deleteUndo) }
+                    .fontWeight(.semibold)
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier("verify-undo-delete")
+            }
+            .font(.subheadline)
+            .padding(.horizontal, Spacing.lg)
+            .frame(maxWidth: 640)
+        }
+    }
+
+    private func deleteCard() {
+        guard !isLeaving else { return }
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        session.deleteCurrent(in: modelContext, undo: appModel.deleteUndo)
     }
 
     // MARK: - Fixing

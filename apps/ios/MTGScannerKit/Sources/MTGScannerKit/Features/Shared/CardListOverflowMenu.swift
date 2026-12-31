@@ -7,12 +7,19 @@ struct CardListOverflowMenu: View {
     let name: String
     @Binding var exportFile: ExportActivityItem?
     let onSelect: () -> Void
+    var onVerify: (() -> Void)?
     var onAdd: (() -> Void)?
     var onImport: (() -> Void)?
     var onListOperation: (() -> Void)?
 
     var body: some View {
         Menu {
+            if let onVerify {
+                Button(action: onVerify) {
+                    Label("Verify", systemImage: "checkmark.rectangle.stack")
+                }
+                .accessibilityIdentifier("results-verify")
+            }
             Button {
                 onSelect()
             } label: {

@@ -5,9 +5,19 @@ import SwiftData
 @MainActor
 @Observable
 final class VerifySession: Identifiable, Hashable {
-    private let list: [CollectionItem]
+    /// The card deleted last, until the next decision.
+    struct Deletion {
+        let title: String
+        fileprivate let cardID: UUID
+        fileprivate let undoID: UUID
+        fileprivate let listIndex: Int
+        fileprivate let cardIndex: Int
+    }
+
+    private var list: [CollectionItem]
     private(set) var cards: [CollectionItem]
     private(set) var position = 0
+    private(set) var deletion: Deletion?
     var errorMessage: String?
 
     /// Keeps the order of `list`. Cards decided earlier are skipped, except the one to start at.
@@ -45,13 +55,46 @@ final class VerifySession: Identifiable, Hashable {
             errorMessage = "Your decision could not be saved. Please try again."
             return false
         }
+        deletion = nil
         position += 1
         skipDeletedCards()
         return true
     }
 
+    /// Takes the current card out of Results and shows the next one.
+    func deleteCurrent(in context: ModelContext, undo: CardDeleteUndoStore) {
+        guard let card = current, let listIndex = list.firstIndex(where: { $0.id == card.id }) else { return }
+        undo.register([card], in: .results)
+        deletion = undo.deletion(in: .results).map {
+            Deletion(title: card.title, cardID: card.id, undoID: $0.id, listIndex: listIndex, cardIndex: position)
+        }
+        list.remove(at: listIndex)
+        cards.remove(at: position)
+        skipDeletedCards()
+        context.delete(card)
+    }
+
+    /// Puts the card deleted last back where it was and shows it.
+    func undoDelete(in context: ModelContext, undo: CardDeleteUndoStore) {
+        guard let deletion else { return }
+        let id = deletion.cardID
+        do {
+            try undo.restore(in: .results, deletionID: deletion.undoID, context: context, commit: context.save)
+            let query = FetchDescriptor<CollectionItem>(predicate: #Predicate { $0.id == id })
+            // Restoring makes a new object for the card.
+            guard let card = try context.fetch(query).first else { return }
+            list.insert(card, at: deletion.listIndex)
+            cards.insert(card, at: deletion.cardIndex)
+            position = deletion.cardIndex
+            self.deletion = nil
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
     func goBack() {
         guard let earlier = cards[..<position].lastIndex(where: \.isAvailable) else { return }
+        deletion = nil
         position = earlier
     }
 
@@ -59,6 +102,7 @@ final class VerifySession: Identifiable, Hashable {
     func restart(with review: ScanReview?) {
         cards = list.filter { $0.isAvailable && $0.review == review }
         position = 0
+        deletion = nil
     }
 
     private func skipDeletedCards() {

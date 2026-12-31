@@ -112,7 +112,19 @@ struct VerifyCard<Fixes: View>: View {
                     printing
                 }
             }
-            status
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline) {
+                    prices
+                    buyingStatus
+                    Spacer(minLength: Spacing.sm)
+                    status
+                }
+                VStack(alignment: .leading, spacing: Spacing.xs) {
+                    prices
+                    buyingStatus
+                    status
+                }
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -126,6 +138,29 @@ struct VerifyCard<Fixes: View>: View {
     private var printingLine: String {
         [card.setCode?.uppercased(), card.collectorNumber.map { "#\($0)" }, card.rarity?.capitalized]
             .compactMap { $0 }.joined(separator: " · ")
+    }
+
+    private var prices: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Spacing.md) {
+            price("Retail", card.priceRetail)
+            price("Buylist", card.priceBuy)
+        }
+    }
+
+    @ViewBuilder
+    private var buyingStatus: some View {
+        if card.priceBuy != nil || card.qtyBuying != nil, let label = card.buyingStatusLabel {
+            Text(label).font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    private func price(_ label: String, _ value: String?) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: Spacing.xs) {
+            Text(label).font(.subheadline).foregroundStyle(.secondary)
+            Text(value ?? "—").font(.headline.monospacedDigit())
+        }
+        .fixedSize()
+        .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder

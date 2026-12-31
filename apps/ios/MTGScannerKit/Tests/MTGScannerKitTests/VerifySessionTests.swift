@@ -121,6 +121,51 @@ final class VerifySessionTests: XCTestCase {
         XCTAssertEqual(session.current?.title, "A")
     }
 
+    // MARK: - Deleting
+
+    func testDeletingShowsTheNextCardAndUndoBringsItBackInPlace() throws {
+        let context = try makeContext()
+        let undo = CardDeleteUndoStore()
+        let cards = try makeCards(["A", "B", "C"], in: context)
+        let id = cards[1].id
+        let session = VerifySession(list: cards)
+        session.decide(.accepted, in: context)
+        session.deleteCurrent(in: context, undo: undo)
+        try context.save()
+        XCTAssertEqual(session.current?.title, "C")
+        XCTAssertEqual(session.cards.count, 2)
+        XCTAssertEqual(session.deletion?.title, "B")
+        XCTAssertEqual(session.count(nil), 1)
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<CollectionItem>()), 2)
+
+        session.undoDelete(in: context, undo: undo)
+        XCTAssertEqual(session.current?.id, id)
+        XCTAssertEqual(session.cards.map(\.title), ["A", "B", "C"])
+        XCTAssertNil(session.deletion)
+        XCTAssertTrue(session.decide(.rejected, in: context))
+        XCTAssertEqual(session.count(.rejected), 1)
+    }
+
+    func testDeletingTheLastCardEndsThePassAndCanBeUndone() throws {
+        let context = try makeContext()
+        let undo = CardDeleteUndoStore()
+        let session = VerifySession(list: try makeCards(["A"], in: context))
+        session.deleteCurrent(in: context, undo: undo)
+        XCTAssertNil(session.current)
+        session.undoDelete(in: context, undo: undo)
+        XCTAssertEqual(session.current?.title, "A")
+    }
+
+    func testTheNextDecisionLeavesTheUndoToResults() throws {
+        let context = try makeContext()
+        let undo = CardDeleteUndoStore()
+        let session = VerifySession(list: try makeCards(["A", "B"], in: context))
+        session.deleteCurrent(in: context, undo: undo)
+        session.decide(.accepted, in: context)
+        XCTAssertNil(session.deletion)
+        XCTAssertNotNil(undo.deletion(in: .results))
+    }
+
     // MARK: - Layout
 
     func testLayoutFollowsTheAvailableSpace() {

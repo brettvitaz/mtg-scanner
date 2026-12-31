@@ -212,9 +212,6 @@ public struct ResultsView: View {
         ToolbarItem(placement: .topBarLeading) {
             if selection.isSelecting {
                 Button("Select All") { selectAll() }
-            } else if !displayedItems.isEmpty {
-                Button("Verify") { verify(from: nil) }
-                    .accessibilityIdentifier("results-verify")
             }
         }
         ToolbarItemGroup(placement: .topBarTrailing) {
@@ -243,7 +240,8 @@ public struct ResultsView: View {
                     items: inboxItems,
                     name: "results",
                     exportFile: $exportFile,
-                    onSelect: enterSelecting
+                    onSelect: enterSelecting,
+                    onVerify: displayedItems.isEmpty ? nil : { verify(from: nil) }
                 )
             }
         }

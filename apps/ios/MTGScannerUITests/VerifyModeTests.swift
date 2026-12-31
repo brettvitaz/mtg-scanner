@@ -5,7 +5,7 @@ final class VerifyModeTests: XCTestCase {
     func testAcceptRejectAndFindRejectedCards() {
         let app = launchResults()
         defer { app.terminate() }
-        app.buttons["results-verify"].tap()
+        openVerify(in: app)
         XCTAssertTrue(app.navigationBars["1 of 2"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.tabBars.firstMatch.exists)
         attachScreenshot(of: app, named: "verify-first-card")
@@ -29,7 +29,7 @@ final class VerifyModeTests: XCTestCase {
     func testSwipingDecidesWithoutLeavingThePage() {
         let app = launchResults()
         defer { app.terminate() }
-        app.buttons["results-verify"].tap()
+        openVerify(in: app)
         let picture = app.images["Recognized card"]
         XCTAssertTrue(picture.waitForExistence(timeout: 5))
         picture.swipeRight()
@@ -53,12 +53,37 @@ final class VerifyModeTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Counterspell"].exists)
     }
 
+    func testDeletingACardCanBeUndone() {
+        let app = launchResults()
+        defer { app.terminate() }
+        openVerify(in: app)
+        let delete = app.buttons["verify-delete"]
+        XCTAssertTrue(delete.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Retail, $34.99"].exists)
+        XCTAssertTrue(app.staticTexts["Buylist, $28.00"].exists)
+        delete.tap()
+        XCTAssertTrue(app.navigationBars["1 of 1"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Counterspell"].exists)
+        attachScreenshot(of: app, named: "verify-deleted")
+        app.buttons["verify-undo-delete"].tap()
+        XCTAssertTrue(app.navigationBars["1 of 2"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Teferi’s Protection"].exists)
+    }
+
+    private func openVerify(in app: XCUIApplication) {
+        app.buttons["More options"].tap()
+        let verify = app.buttons["results-verify"]
+        XCTAssertTrue(verify.waitForExistence(timeout: 5))
+        attachScreenshot(of: app, named: "results-menu")
+        verify.tap()
+    }
+
     private func launchResults() -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-UI_PREVIEW_ROUTE", "verify-results"]
         app.launch()
-        XCTAssertTrue(app.buttons["results-verify"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["More options"].waitForExistence(timeout: 10))
         return app
     }
 

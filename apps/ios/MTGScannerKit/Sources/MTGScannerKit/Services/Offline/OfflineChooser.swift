@@ -112,7 +112,9 @@
         throw OfflineError.noCandidates
       }
       let ranked = rank(rowsByName[name] ?? [], footer: footer, image: image)
-      let star = try applyFoilStar(ranked, footer: footer, image: image, foilStar: foilStar)
+      let star = try applyFoilStar(
+        ranked, footer: footer, image: image, foilStar: foilStar,
+        isTight: { OfflineFraming.isTight(text.full) { (titles.matches($0)[name] ?? 0) >= Self.clearTitle } })
       let list = try applyListMark(star.ranked, showsCorner: footer.showsCorner, listMark: listMark)
       guard let first = list.ranked.first else { throw OfflineError.noCandidates }
       let lead = list.ranked.count > 1 ? first.score - list.ranked[1].score : 9
@@ -242,7 +244,8 @@
 
     /// The star only decides between printings that look alike, and never against a printed code.
     private func applyFoilStar(
-      _ ranked: [Ranked], footer: OfflineFooter, image: (OfflineCatalogRow) -> Double, foilStar: () throws -> Double?
+      _ ranked: [Ranked], footer: OfflineFooter, image: (OfflineCatalogRow) -> Double, foilStar: () throws -> Double?,
+      isTight: () -> Bool
     ) throws -> StarDecision {
       guard let best = ranked.first?.row else { return StarDecision(ranked: ranked) }
       let lookalikes = ranked.map(\.row).filter { abs(image($0) - image(best)) < Self.lookalikeMargin }
@@ -254,7 +257,8 @@
       if matchesCode(best, footer) {
         return StarDecision(ranked: ranked, score: score, isFoil: isSeen && best.foilStar == true)
       }
-      let isAbsent = score.map { $0 < OfflineFoilStar.absent } ?? false
+      // In a tilted or loose crop the star may lie outside the searched corner.
+      let isAbsent = score.map { $0 < OfflineFoilStar.absent && isTight() } ?? false
       let excluded = Set(lookalikes.filter {
         isSeen ? $0.foilStar != true : $0.foilStar == true && $0.foil == true
       }.map(\.id))

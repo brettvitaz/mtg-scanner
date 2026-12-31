@@ -25,7 +25,9 @@ final class SplitCardCropTests: MultiCardCropTestCase {
         let photo = try XCTUnwrap(UIImage(contentsOfFile: url.path))
         let splitCrops = await service.detectAndCrop(image: photo).crops
         let split = try XCTUnwrap(splitCrops.first)
-        let ordinary = try await binderCards()[0]
+        // Not the shared `binderCards()`, which may come from the Mac's model and then differ from Mac to Mac.
+        let binderCrops = await service.detectAndCrop(image: try loadSample("binder_page_1.jpg")).crops
+        let ordinary = try XCTUnwrap(binderCrops.first)
         let row = [ordinary, split, split]
         let wide = try XCTUnwrap(drawnPage(
             row, cardWidth: 500, start: CGPoint(x: 300, y: 400), size: CGSize(width: 2230, height: 1600)).cgImage)

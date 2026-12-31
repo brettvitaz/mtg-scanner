@@ -39,7 +39,7 @@
 - Preserve Xcode result bundles and diagnostic screenshots on failure. Inspect the named successful workflow screenshots too. Report commands, exit status, artifact paths, and anything unverified. See `apps/ios/AGENTS.md` for destination/filter overrides and fixture lifecycle.
 
 ## Which iOS tests to run
-Run the tests that cover the change, not the full set. The full set runs once before each phone build, on both iOS versions, with `make ios-test-all`. It builds once, runs everything at the same time on up to two existing iPhone simulators for each version, and takes about four minutes on an M5 Mac with two. It never creates or erases simulators. Do not run anything else heavy meanwhile: tests time out on an overloaded Mac.
+Run the tests that cover the change, not the full set. The full set runs once before each phone build, on both iOS versions, with `make ios-test-all`. It builds once, runs everything at the same time on up to two existing iPhone simulators for each version, and takes about five minutes on an M5 Mac with two. It never creates or erases simulators. Do not run anything else heavy meanwhile: tests time out on an overloaded Mac.
 `make ios-test` (all unit tests) takes about three minutes, so run it for any Swift change. For the interface tests, choose from this table and pass each one as `make ios-ui-test IOS_UI_TEST_FILTER=MTGScannerUITests/<class>`.
 
 | Changed code | Also run |

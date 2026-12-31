@@ -1,4 +1,5 @@
 import AVFoundation
+import os
 import OSLog
 import UIKit
 
@@ -66,9 +67,17 @@ final class CameraSessionManager: NSObject, CameraFrameSource, @unchecked Sendab
     private var stopAfterCapture = false
     private var captureGeneration = 0
     private var _activeHandler: PhotoCaptureHandler?
-    private(set) var captureDevice: AVCaptureDevice?
+    /// Written on the session queue whenever the lens changes, and read on the main thread too.
+    private(set) var captureDevice: AVCaptureDevice? {
+        get { currentDevice.withLockUnchecked { $0 } }
+        set { currentDevice.withLockUnchecked { $0 = newValue } }
+    }
+    private let currentDevice = OSAllocatedUnfairLock<AVCaptureDevice?>(uncheckedState: nil)
+    private var closeUpDevice: AVCaptureDevice?
     private(set) var configuredCamera: AutoScanCamera?
     private var workAfterCapture: [() -> Void] = []
+    /// True when the camera was stopped or paused after a start that still waits for a photo.
+    private var isWaitingStartCancelled = false
     private var mountedPhotoAngle: CGFloat = 90
     private var maxPhotoDimensions = CMVideoDimensions(width: 0, height: 0)
 
@@ -88,18 +97,22 @@ final class CameraSessionManager: NSObject, CameraFrameSource, @unchecked Sendab
     /// after a photo that is being taken.
     func configure(camera: AutoScanCamera = .standard) {
         sessionQueue.async { [weak self] in
-            guard let self, camera != self.configuredCamera || !self.workAfterCapture.isEmpty else { return }
+            guard let self, self.needsSetup(for: camera) || !self.workAfterCapture.isEmpty else { return }
             self.afterCapture { $0.configureOnSessionQueue(camera: camera) }
         }
     }
 
     private func configureOnSessionQueue(camera: AutoScanCamera) {
-        guard session.inputs.isEmpty || camera != configuredCamera else { return }
+        guard needsSetup(for: camera) else { return }
+        configuredCamera = camera
+        // Without a close-up lens, both modes use the main one.
+        guard let device = makeBackCameraDevice(camera: camera), device != captureDevice else { return }
         session.beginConfiguration()
-        clearSession(for: camera)
+        clearSession()
         defer {
             session.commitConfiguration()
             if let device = captureDevice {
+                showWidestView(device)
                 observeAdjustments(device)
                 if !configureFocus(device, point: focusPoint) { print("[Camera] Could not configure continuous focus") }
                 print("[Camera] \(camera.rawValue): \(device.deviceType.rawValue), " +
@@ -110,7 +123,6 @@ final class CameraSessionManager: NSObject, CameraFrameSource, @unchecked Sendab
         session.sessionPreset = .hd1920x1080
 
         guard
-            let device = makeBackCameraDevice(camera: camera),
             let input = try? AVCaptureDeviceInput(device: device),
             session.canAddInput(input)
         else { return }
@@ -131,21 +143,37 @@ final class CameraSessionManager: NSObject, CameraFrameSource, @unchecked Sendab
             photoOutput.maxPhotoQualityPrioritization = .quality
         }
 
-        let photoSizes = device.activeFormat.supportedMaxPhotoDimensions
-        if let largest = Self.largestPhotoDimensions(in: camera.photoDimensions(from: photoSizes)) {
-            photoOutput.maxPhotoDimensions = largest
-            maxPhotoDimensions = largest
-        }
+        usePhotoDimensions(of: device)
         mountedPhotoAngle = photoOutput.connection(with: .video)?.videoRotationAngle ?? mountedPhotoAngle
         captureDevice = device
     }
 
-    private func clearSession(for camera: AutoScanCamera) {
+    /// A lens keeps the zoom it had when another one replaced it. Capture then restores the zoom it saved.
+    private func showWidestView(_ device: AVCaptureDevice) {
+        guard device.videoZoomFactor != 1, (try? device.lockForConfiguration()) != nil else { return }
+        device.videoZoomFactor = 1
+        device.unlockForConfiguration()
+    }
+
+    private func usePhotoDimensions(of device: AVCaptureDevice) {
+        let sizes = AutoScanCamera.photoDimensions(
+            from: device.activeFormat.supportedMaxPhotoDimensions, lens: device.deviceType
+        )
+        guard let largest = Self.largestPhotoDimensions(in: sizes) else { return }
+        photoOutput.maxPhotoDimensions = largest
+        maxPhotoDimensions = largest
+    }
+
+    /// Setup that failed is tried again.
+    private func needsSetup(for camera: AutoScanCamera) -> Bool {
+        camera != configuredCamera || captureDevice == nil
+    }
+
+    private func clearSession() {
         session.inputs.forEach(session.removeInput)
         session.outputs.forEach(session.removeOutput)
         captureDevice = nil
         zoomRampGeneration &+= 1
-        configuredCamera = camera
     }
 
     /// Runs `work` at once, or after the photo that is being taken. Must be called on the session queue.
@@ -155,9 +183,9 @@ final class CameraSessionManager: NSObject, CameraFrameSource, @unchecked Sendab
     }
 
     private func makeBackCameraDevice(camera: AutoScanCamera) -> AVCaptureDevice? {
-        let closeUp = camera == .automatic ? AutoScanCamera.closeUpDevice() : nil
-        if camera.preferredDeviceType(closeUpAvailable: closeUp != nil) == .builtInUltraWideCamera {
-            return closeUp
+        if camera == .automatic, closeUpDevice == nil { closeUpDevice = AutoScanCamera.closeUpDevice() }
+        if camera.preferredDeviceType(closeUpAvailable: closeUpDevice != nil) == .builtInUltraWideCamera {
+            return closeUpDevice
         }
         for deviceType in Self.preferredBackCameraTypes {
             if let device = AVCaptureDevice.default(deviceType, for: .video, position: .back) {
@@ -464,6 +492,7 @@ extension CameraSessionManager {
     func setCaptureVisible(_ visible: Bool) {
         sessionQueue.async { [self] in
             captureVisible = visible
+            isWaitingStartCancelled = !visible
             if !visible { pauseOnSessionQueue() } else if captureDevice != nil { resumeSession() }
         }
     }
@@ -473,9 +502,10 @@ extension CameraSessionManager {
     func start(owner: UUID?, onStarted: @escaping @MainActor @Sendable () -> Void) {
         sessionQueue.async { [weak self] in
             guard let self else { return }
+            self.isWaitingStartCancelled = false
             let resume = { (manager: CameraSessionManager) in
                 guard manager.ownsCamera(owner) else { return }
-                manager.resumeSession()
+                if !manager.isWaitingStartCancelled { manager.resumeSession() }
                 Task { @MainActor in onStarted() }
             }
             // Another camera is waiting for the photo to finish, and this start is for that one.
@@ -491,6 +521,11 @@ extension CameraSessionManager {
             observeAdjustments(device)
             if !configureFocus(device, point: focusPoint) { print("[Camera] Could not restore continuous focus") }
         }
+    }
+
+    /// Calls back on the main actor after everything that was asked of the camera before.
+    func afterPendingChanges(_ work: @escaping @MainActor @Sendable () -> Void) {
+        sessionQueue.async { Task { @MainActor in work() } }
     }
 
     func shutDown(owner: UUID? = nil) {
@@ -511,6 +546,7 @@ extension CameraSessionManager {
     }
 
     private func pauseOnSessionQueue() {
+        isWaitingStartCancelled = true
         stopAfterCapture = !captureVisible
         isSessionReady = false
         if !captureVisible && !isCaptureInFlight { stopSession() }
@@ -526,6 +562,7 @@ extension CameraSessionManager {
     }
 
     private func stopOnSessionQueue() {
+        isWaitingStartCancelled = true
         stopAfterCapture = false
         isSessionReady = false
         if isCaptureInFlight {

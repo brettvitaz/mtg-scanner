@@ -55,6 +55,17 @@ final class PhotoCaptureHandler: NSObject, AVCapturePhotoCaptureDelegate, @unche
         DispatchQueue.main.async { pending?(.failure(failure)) }
     }
 
+    /// Always the last callback. A lens change waits for the photo, so one that never arrived must end here.
+    func photoOutput(
+        _ output: AVCapturePhotoOutput, didFinishCaptureFor resolvedSettings: AVCaptureResolvedPhotoSettings,
+        error: Error?
+    ) {
+        sessionQueue.async { [weak self] in
+            guard let self, self.completion != nil else { return }
+            self.fail(.unavailable)
+        }
+    }
+
     func photoOutput(
         _ output: AVCapturePhotoOutput,
         didFinishProcessingPhoto photo: AVCapturePhoto,

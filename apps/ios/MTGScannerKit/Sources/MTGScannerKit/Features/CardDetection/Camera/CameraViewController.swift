@@ -32,9 +32,10 @@ final class CameraViewController: UIViewController {
     // Device boundary injection allows hosted controls to exercise the real zoom path.
     var zoomDevice: CameraZoomDevice?
 
-    var camera: AutoScanCamera = .standard {
-        didSet { if camera != oldValue, isVisible { startCamera() } }
-    }
+    /// Takes effect when the preview appears.
+    var camera: AutoScanCamera = .standard
+    /// False from when the preview appears until its lens runs with the restored zoom.
+    var onCameraReadyChanged: ((Bool) -> Void)?
     private(set) var previewAngle: CGFloat = 90
     lazy var makePreviewAngleSource: (CALayer) -> PreviewAngleSource? = { [sessionManager] layer in
         sessionManager.captureDevice.map { AVCaptureDevice.RotationCoordinator(device: $0, previewLayer: layer) }
@@ -125,6 +126,7 @@ final class CameraViewController: UIViewController {
 
     private func startCamera() {
         isCameraReady = false
+        onCameraReadyChanged?(false)
         sessionManager.configure(camera: camera)
         let engine = engine
         let autoScanFrame = onAutoScanFrame
@@ -139,6 +141,10 @@ final class CameraViewController: UIViewController {
             self.applyTorchLevel(self.desiredTorchLevel)
             self.configureExposure(self.desiredExposureBias)
             self.synchronizeZoom()
+            self.sessionManager.afterPendingChanges { [weak self] in
+                guard let self, self.isCameraReady else { return }
+                self.onCameraReadyChanged?(true)
+            }
         }
     }
 

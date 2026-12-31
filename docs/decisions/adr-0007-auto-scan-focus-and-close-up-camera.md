@@ -5,7 +5,8 @@ lens, focus, processing preset, and still-photo quality decisions below remain a
 
 ## Status
 
-Accepted. User testing confirmed that Close-up produces sharper growing-stack images;
+Accepted. Since 2026-12-31, Table uses the main lens and only Station uses the close-up lens; see
+[the last section](#one-lens-per-mode-2026-12-31). That replaces every statement below that both modes share a lens. User testing confirmed that Close-up produces sharper growing-stack images;
 throughput and full stack-height acceptance still require physical stand verification.
 
 ## Context
@@ -20,7 +21,7 @@ one-shot focus/exposure pass at the shutter slows scanning without overcoming le
 
 - Auto Scan selects the autofocus-capable physical ultra-wide camera when it supports
   the existing 1080p video/photo pipeline; otherwise it uses the physical wide camera.
-  Keep that lens fixed for the shared Table/Station session. Both modes use this policy. No camera
+  Keep that lens fixed for the shared Table/Station session. Both modes use this policy (replaced in 2026-12). No camera
   setting or model-specific branch is exposed, and the former camera preference is ignored.
 - Target detected cards in native top-left YOLO coordinates. Ignore target jitter within
   0.02 normalized units to avoid restarting focus unnecessarily.
@@ -146,3 +147,48 @@ and left a persistent unavailable-photo failure. Hosted production-wiring tests
 cover the deadline, stale readiness, accepted work and Stop/navigation; native
 workflow evidence and physical acceptance remain separate. See L5 in the
 [canonical capture contract](../plans/capture-rework.md).
+
+## One lens per mode (2026-12-31)
+
+Table now takes photos with the main (wide) lens. Station keeps the close-up policy above. This replaces the
+requirement of 2026-10-18 that both modes use the same lens.
+
+**Why.** Table photographs whole binder pages. To avoid shadows, users held the phone farther away and zoomed
+to 2×, which only enlarges the middle of the ultra-wide picture. On an iPhone Duo, with the same page of nine
+foil cards:
+
+| Lens | Photos | Card names read |
+|---|---|---|
+| Main, 27 mm | 3 | 27 of 27 |
+| Ultra-wide, zoomed to 27 mm | 1 | 0 of 9 |
+
+This is a small test on one phone. The one ultra-wide photo may have been worse than usual. The main lens still
+gave the right printing for only 3 of the 27 cards.
+
+**How.**
+
+- `AutoScanCamera(for:)` is the only place that decides which lens a mode uses.
+- `CameraSessionManager.configure(camera:)` replaces the lens in the shared session when the other mode appears.
+  It waits for a photo that is being taken, and capture waits until the new lens runs with its zoom.
+- A lens that replaces another starts at its widest view. The mode then restores its own saved zoom.
+- Zoom counts from each lens's widest view, so 1× in Table shows about the same as 2× in Station.
+  Without a close-up lens, both modes use the main one and switching changes nothing.
+- Photos from the main lens are limited to about 13 MP, because finding the cards in a 48 MP photo takes over
+  1 GB of memory.
+- The main lens can't focus as close: 150 mm on the iPhone Duo, against 20 mm for the ultra-wide.
+
+**Station without a close-up lens.** These phones use the main lens in Station. At the reference distances of
+125–175 mm, its 16:9 picture is about 94–131 mm wide on the short side, so a 63 × 88 mm card fits. Focus sets the
+limit: a phone that focuses from 150 mm needs the top card about 25 mm farther away than the closest reference
+distance, and one that focuses from 200 mm about 75 mm. These figures are calculated, not measured on such a phone.
+One gap remains: `StationCardSearch` sets its smallest card size for the close-up lens. At 1× on the main lens the
+station's floor hole looks about twice as wide, so it can pass for a card.
+
+**Open for a single scan view.** The two modes may later become one view. These questions are not decided:
+
+- Which lens does the view start on, and what makes it switch: the user, the distance, or the task?
+- What happens to the zoom on a switch? The same number shows another framing on the other lens.
+- Between 20 mm and 150 mm only the ultra-wide can focus. Should the view switch by itself when a card comes
+  that close?
+- A switch interrupts the live picture for a moment. Are the live outlines cleared or kept until the new lens
+  delivers frames, and does Station's learned background have to start over?

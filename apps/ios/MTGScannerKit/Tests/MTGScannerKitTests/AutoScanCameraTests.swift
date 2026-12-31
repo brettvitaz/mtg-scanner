@@ -18,22 +18,12 @@ final class AutoScanCameraTests: XCTestCase {
     func testMainLensPhotosStaySmallEnoughToSearch() {
         let sizes = [(1920, 1080), (4224, 2376), (8064, 4536)].map { CMVideoDimensions(width: $0.0, height: $0.1) }
 
-        XCTAssertEqual(AutoScanCamera.standard.photoDimensions(from: sizes).map(\.width), [1920, 4224])
-        XCTAssertEqual(AutoScanCamera.automatic.photoDimensions(from: sizes).map(\.width), [1920, 4224, 8064])
-        XCTAssertEqual(AutoScanCamera.standard.photoDimensions(from: [sizes[2]]).map(\.width), [8064])
-    }
-
-    @MainActor
-    func testMainCameraInTableIsOffUntilTurnedOnAndIsRemembered() throws {
-        let name = "main-camera-tests-\(UUID())"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
-        defer { UserDefaults.standard.removePersistentDomain(forName: name) }
-        let model = AppModel(preferences: defaults)
-
-        XCTAssertFalse(model.debugMainCameraInTable)
-        model.debugMainCameraInTable = true
-
-        XCTAssertTrue(AppModel(preferences: defaults).debugMainCameraInTable)
+        func widths(_ sizes: [CMVideoDimensions], _ lens: AVCaptureDevice.DeviceType) -> [Int32] {
+            AutoScanCamera.photoDimensions(from: sizes, lens: lens).map(\.width)
+        }
+        XCTAssertEqual(widths(sizes, .builtInWideAngleCamera), [1920, 4224])
+        XCTAssertEqual(widths(sizes, .builtInUltraWideCamera), [1920, 4224, 8064])
+        XCTAssertEqual(widths([sizes[2]], .builtInWideAngleCamera), [8064])
     }
 
     @MainActor

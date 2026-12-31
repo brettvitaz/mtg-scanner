@@ -35,9 +35,6 @@ public final class AppModel {
     var debugOfflineStationRecognition: Bool {
         didSet { preferences.set(debugOfflineStationRecognition, forKey: debugOfflineStationRecognitionKey) }
     }
-    var debugMainCameraInTable: Bool {
-        didSet { preferences.set(debugMainCameraInTable, forKey: debugMainCameraInTableKey) }
-    }
     var debugSaveRawCapturesToPhotoLibrary: Bool {
         didSet { preferences.set(debugSaveRawCapturesToPhotoLibrary, forKey: debugSaveRawCapturesKey) }
     }
@@ -90,7 +87,6 @@ public final class AppModel {
     private let sendsExactPrintingsKey = "card_kingdom_send_exact_printings"
 #if DEBUG
     private let debugOfflineStationRecognitionKey = "debug_offline_station_recognition"
-    private let debugMainCameraInTableKey = "debug_main_camera_in_table"
     private let debugSaveRawCapturesKey = "debug_save_raw_captures_to_photo_library"
 #endif
     private let autoScanCaptureDelayKey = "auto_scan_capture_delay"
@@ -131,7 +127,6 @@ public final class AppModel {
         self.sendsExactPrintings = preferences.bool(forKey: sendsExactPrintingsKey)
 #if DEBUG
         self.debugOfflineStationRecognition = preferences.bool(forKey: debugOfflineStationRecognitionKey)
-        self.debugMainCameraInTable = preferences.bool(forKey: debugMainCameraInTableKey)
         self.debugSaveRawCapturesToPhotoLibrary =
             preferences.object(forKey: debugSaveRawCapturesKey) as? Bool ?? false
 #endif

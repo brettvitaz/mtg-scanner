@@ -77,10 +77,12 @@ final class AutoScanViewModel {
     var isZoomMoving = false {
         didSet { zoomMotionDidChange(from: oldValue) }
     }
+    /// While the lens changes, a photo would show another framing than the mode's saved zoom.
+    var isCameraStarting = false
     private var isZoomSettling = false
     private var zoomSettlementTask: Task<Void, Never>?
     var canChangeZoom: Bool { captureOperationID == nil && isSceneActive }
-    var canCaptureManually: Bool { canChangeZoom && !isZoomMoving }
+    var canCaptureManually: Bool { canChangeZoom && !isZoomMoving && !isCameraStarting }
     private var capturePhoto: (@MainActor () async -> RecognitionImagePayload?)?
     private(set) var captureFocusPoint: CGPoint?
     var captureFocusedPhoto: (@MainActor (CGPoint?) async -> CameraCaptureResult)?
@@ -163,7 +165,7 @@ final class AutoScanViewModel {
     // MARK: - Controls
 
     func start() {
-        guard !isActive, !isZoomMoving, isSceneActive else { return }
+        guard !isActive, !isZoomMoving, !isCameraStarting, isSceneActive else { return }
         resetSession()
         isActive = true
         captureFailure = nil

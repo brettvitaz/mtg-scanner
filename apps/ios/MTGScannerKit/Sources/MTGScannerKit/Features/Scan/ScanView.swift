@@ -80,11 +80,6 @@ struct ScanView: View {
             autoScanViewModel.pauseForNavigation()
             needsZoomRestore = true
         }
-        .onChange(of: camera) { _, _ in
-            // The same number shows another framing on another lens, so the new one starts at its widest.
-            savedZoom = 1
-            needsZoomRestore = true
-        }
         .onChange(of: autoScanViewModel.canChangeZoom) { _, available in
             if available && isActive { synchronizeCameraZoom() }
         }
@@ -240,13 +235,6 @@ struct ScanView: View {
                                onSelect: captureCoordinator.setZoom)
     }
 
-    private var camera: AutoScanCamera {
-#if DEBUG
-        if !isAutoScanMode, appModel.debugMainCameraInTable { return .standard }
-#endif
-        return .automatic
-    }
-
     private var cameraPreviewID: String {
         "\(detectionMode.rawValue)-\(detectionViewModel.cameraPermissionGranted)"
     }
@@ -254,18 +242,20 @@ struct ScanView: View {
     private var cameraPreview: some View {
         let preview = CameraPreviewRepresentable(
             detectionMode: $detectionMode,
-            camera: camera,
+            camera: AutoScanCamera(for: detectionMode),
             sessionManager: cameraSession,
             onDetectedCardsChanged: { cards in
                 detectionViewModel.handleDetectedCards(cards)
             },
             captureCoordinator: captureCoordinator,
             onZoomFactorChanged: { factor in
+                // A lens starts at its widest view. Showing that before the saved zoom would move the buttons twice.
+                if isActive && needsZoomRestore { return restoreCameraZoomIfNeeded() }
                 detectionViewModel.zoomFactor = factor
                 autoScanViewModel.zoomFactor = factor
-                if isActive && !needsZoomRestore { savedZoom = factor }
-                restoreCameraZoomIfNeeded()
+                if isActive { savedZoom = factor }
             },
+            onCameraReadyChanged: { autoScanViewModel.isCameraStarting = !$0 },
             willChangeZoom: { factor in
                 autoScanViewModel.prepareForZoomChange(from: detectionViewModel.zoomFactor, to: factor)
             },

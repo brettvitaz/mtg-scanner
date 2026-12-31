@@ -295,11 +295,8 @@ final class CapturePresentationWiringTests: XCTestCase {
         XCTAssertEqual(camera.appliedZoom, 1)
     }
 
-#if DEBUG
-    func testAnotherLensStartsAtItsWidestAndEveryZoomButtonWorks() async throws {
-        let name = "lens-zoom-tests-\(UUID())"
-        let app = AppModel(preferences: try XCTUnwrap(UserDefaults(suiteName: name)))
-        defer { UserDefaults.standard.removePersistentDomain(forName: name) }
+    func testAReplacedLensDoesNotShowItsWidestViewBeforeTheSavedZoom() async throws {
+        let app = AppModel()
         let context = try makeScanCountContext()
         let model = AutoScanViewModel(detector: nil)
         let detection = CardDetectionViewModel()
@@ -315,23 +312,25 @@ final class CapturePresentationWiringTests: XCTestCase {
         try await waitForScanCount { coordinator.controller != nil && model.appModel != nil }
         camera.setZoom(2)
         try await waitForScanCount { detection.zoomFactor == 2 }
-
         state.active = false
-        app.debugMainCameraInTable = true
         try await Task.sleep(for: .milliseconds(50))
+        var lensZoom: CGFloat = 1
+        var shownWhileRestoring: [CGFloat] = []
+        camera.zoomDevice = CameraZoomDevice(maximum: 4, currentFactor: { lensZoom }, change: { value, allow, done in
+            guard allow() else { return done(false) }
+            shownWhileRestoring.append(detection.zoomFactor)
+            lensZoom = value
+            done(true)
+        })
+
         state.active = true
 
-        try await waitForScanCount { camera.appliedZoom == 1 && detection.zoomFactor == 1 }
-        let control = try view.inspect().find(ZoomPresetControl.self).actualView()
-        for zoom: CGFloat in [2, 3, 1] {
-            control.onSelect(zoom)
-            try await waitForScanCount { !camera.isZoomMoving && detection.zoomFactor == zoom }
-            XCTAssertEqual(camera.appliedZoom, zoom)
-        }
+        try await waitForScanCount { lensZoom == 2 && camera.appliedZoom == 2 }
+        XCTAssertEqual(shownWhileRestoring, [2])
+        XCTAssertEqual(detection.zoomFactor, 2)
     }
-#endif
 
-    func testBothCaptureModesWireTheCloseFocusPolicyAndItsWideFallback() async throws {
+    func testTableUsesTheMainLensAndStationTheCloseUpLensOrItsFallback() async throws {
         for mode in DetectionMode.allCases {
             let app = AppModel()
             let context = try makeScanCountContext()
@@ -344,7 +343,10 @@ final class CapturePresentationWiringTests: XCTestCase {
             let window = makeScanCountWindow(view: view)
             defer { closeScanCountWindow(window) }
             try await waitForScanCount { coordinator.controller != nil }
-            XCTAssertEqual(camera.camera.preferredDeviceType(closeUpAvailable: true), .builtInUltraWideCamera)
+            XCTAssertEqual(
+                camera.camera.preferredDeviceType(closeUpAvailable: true),
+                mode == .scan ? .builtInWideAngleCamera : .builtInUltraWideCamera
+            )
             XCTAssertEqual(camera.camera.preferredDeviceType(closeUpAvailable: false), .builtInWideAngleCamera)
         }
     }

@@ -48,6 +48,53 @@ final class CameraPreviewLifecycleTests: XCTestCase {
         manager.setCaptureVisible(false)
         manager.sessionQueue.sync { XCTAssertEqual(session.stops, 1) }
     }
+
+    func testLeavingCaptureWhileALensChangeWaitsForAPhotoKeepsTheCameraOff() {
+        for leaves in [true, false] {
+            let session = LifecycleCaptureSession()
+            let manager = CameraSessionManager(session: session)
+            manager.setCaptureVisible(true)
+            manager.setFrameHandler(owner: UUID()) { _ in }
+            manager.configure(camera: .standard)
+            manager.sessionQueue.sync {
+                manager.isSessionReady = true
+                manager.suppressCaptureForTesting = true
+            }
+            manager.captureFocusedPhoto(focusPoint: nil) { _ in }
+            let station = UUID()
+            manager.configure(camera: .automatic)
+            manager.setFrameHandler(owner: station) { _ in }
+            let started = expectation(description: "The start still reports back")
+            manager.start(owner: station) { started.fulfill() }
+            if leaves { manager.setCaptureVisible(false) }
+            manager.sessionQueue.sync {
+                XCTAssertFalse(session.isRunning, "The start waits for the photo")
+                manager.finishCaptureForTesting(handler: manager.activeHandlerForTesting())
+                XCTAssertEqual(session.isRunning, !leaves)
+            }
+            wait(for: [started], timeout: 2)
+        }
+    }
+
+    func testCaptureWaitsUntilTheLensRunsWithItsZoom() async throws {
+        let model = AutoScanViewModel(detector: nil)
+        var finishStart: (@MainActor @Sendable () -> Void)?
+        let camera = CameraViewController(startSession: { finishStart = $0 })
+        camera.onCameraReadyChanged = { model.isCameraStarting = !$0 }
+        camera.loadViewIfNeeded()
+
+        camera.viewDidAppear(false)
+        XCTAssertFalse(model.canCaptureManually)
+        model.start()
+        XCTAssertFalse(model.isActive)
+
+        try XCTUnwrap(finishStart)()
+        try await waitForScanCount { model.canCaptureManually }
+        model.start()
+        XCTAssertTrue(model.isActive)
+        model.stop()
+        camera.shutDown()
+    }
 }
 
 private final class LifecycleCaptureSession: AVCaptureSession, @unchecked Sendable {

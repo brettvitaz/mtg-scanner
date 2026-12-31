@@ -13,6 +13,7 @@ struct CameraPreviewRepresentable: UIViewControllerRepresentable {
     var onDetectedCardsChanged: (([DetectedCard]) -> Void)?
     var captureCoordinator: CameraCaptureCoordinator?
     var onZoomFactorChanged: ((CGFloat) -> Void)?
+    var onCameraReadyChanged: ((Bool) -> Void)?
     var willChangeZoom: ((CGFloat) -> Bool)?
     var onZoomMotionChanged: ((Bool) -> Void)?
     var onZoomFailure: ((CGFloat) -> Void)?
@@ -46,6 +47,7 @@ struct CameraPreviewRepresentable: UIViewControllerRepresentable {
         vc.camera = camera
         vc.onDetectedCardsChanged = onDetectedCardsChanged
         vc.onZoomFactorChanged = onZoomFactorChanged
+        vc.onCameraReadyChanged = onCameraReadyChanged
         vc.shouldChangeZoom = shouldChangeZoom
         vc.willChangeZoom = willChangeZoom
         vc.onZoomMotionChanged = onZoomMotionChanged

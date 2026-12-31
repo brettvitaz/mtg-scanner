@@ -63,6 +63,8 @@ enum MultiCardSearch {
     static let confirmingConfidence: CGFloat = 0.6
     /// Asked of boxes that only a turned photo shows, where furniture passes more often.
     static let strictConfidence: CGFloat = 0.8
+    /// Enough for a box as large as the cards around it.
+    static let neighborConfidence: CGFloat = 0.45
     private static let confirmingIoU: CGFloat = 0.85
 
     /// True when a close-up shows the same card. Wood grain and other false boxes rarely pass this.
@@ -75,14 +77,22 @@ enum MultiCardSearch {
     /// Wide enough for a page photographed at an angle.
     private static let typicalAreaRatio: ClosedRange<CGFloat> = 0.5...2.0
 
-    /// Cards in one photo are about the same size. With three or more, much larger or smaller boxes go.
-    static func droppingOddSizes(_ rects: [CGRect]) -> [CGRect] {
+    /// Cards in one photo are about the same size. With three or more, much larger or smaller boxes go, unless
+    /// `isSurelyCard` holds, as for a card lying closer to the camera.
+    static func droppingOddSizes(_ rects: [CGRect], unless isSurelyCard: (CGRect) -> Bool) -> [CGRect] {
         let areas = rects.map(area)
-        return rects.count < 3 ? rects : rects.filter { isTypicalArea(area($0), among: areas) }
+        return rects.count < 3 ? rects : rects.filter { isTypicalArea(area($0), among: areas) || isSurelyCard($0) }
     }
 
     static func isTypicalArea(_ cardArea: CGFloat, among areas: [CGFloat]) -> Bool {
         areas.isEmpty || typicalAreaRatio.contains(cardArea / median(areas))
+    }
+
+    /// Cards on one binder page differ less than cards in one photo.
+    private static let sameAreaRatio: ClosedRange<CGFloat> = 0.75...1.35
+
+    static func isSameSize(_ card: CGRect, as cards: [CGRect]) -> Bool {
+        !cards.isEmpty && sameAreaRatio.contains(area(card) / median(cards.map(area)))
     }
 
     private static let halfAreaRatio: ClosedRange<CGFloat> = 0.35...0.7

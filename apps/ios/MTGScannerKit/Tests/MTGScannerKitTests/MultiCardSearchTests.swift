@@ -88,8 +88,23 @@ final class MultiCardSearchTests: XCTestCase {
         let card = CGRect(x: 0, y: 0, width: 250, height: 350)
         let sticker = CGRect(x: 600, y: 0, width: 100, height: 140)
 
-        XCTAssertEqual(MultiCardSearch.droppingOddSizes([card, card, sticker]), [card, card])
-        XCTAssertEqual(MultiCardSearch.droppingOddSizes([card, sticker]), [card, sticker])
+        XCTAssertEqual(MultiCardSearch.droppingOddSizes([card, card, sticker]) { _ in false }, [card, card])
+        XCTAssertEqual(MultiCardSearch.droppingOddSizes([card, sticker]) { _ in false }, [card, sticker])
+    }
+
+    func testSureCardStaysWhateverItsSize() {
+        let card = CGRect(x: 0, y: 0, width: 250, height: 350)
+        let closer = CGRect(x: 600, y: 0, width: 425, height: 595)
+
+        XCTAssertEqual(MultiCardSearch.droppingOddSizes([card, card, closer]) { $0 == closer }, [card, card, closer])
+    }
+
+    func testSameSizeAllowsOnlySmallDifferences() {
+        let card = CGRect(x: 0, y: 0, width: 250, height: 350)
+
+        XCTAssertTrue(MultiCardSearch.isSameSize(card.insetBy(dx: 10, dy: 14), as: [card, card]))
+        XCTAssertFalse(MultiCardSearch.isSameSize(card.insetBy(dx: 25, dy: 35), as: [card, card]))
+        XCTAssertFalse(MultiCardSearch.isSameSize(card, as: []))
     }
 
     func testReadingOrderToleratesUnevenRows() {

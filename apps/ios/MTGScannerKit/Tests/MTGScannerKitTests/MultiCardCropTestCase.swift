@@ -38,6 +38,7 @@ class MultiCardCropTestCase: XCTestCase {
         let image: UIImage
         let center: CGPoint
         var degrees: CGFloat = 0
+        var scale: CGFloat = 1
     }
 
     /// Cards on a plain table.
@@ -52,6 +53,7 @@ class MultiCardCropTestCase: XCTestCase {
                 context.cgContext.saveGState()
                 context.cgContext.translateBy(x: placed.center.x, y: placed.center.y)
                 context.cgContext.rotate(by: placed.degrees * .pi / 180)
+                context.cgContext.scaleBy(x: placed.scale, y: placed.scale)
                 placed.image.draw(in: CGRect(
                     x: -card.width / 2, y: -card.height / 2, width: card.width, height: card.height
                 ))

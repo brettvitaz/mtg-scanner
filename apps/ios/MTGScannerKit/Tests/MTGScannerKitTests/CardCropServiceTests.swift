@@ -93,6 +93,21 @@ final class CardCropServiceTests: XCTestCase {
         }
     }
 
+    func testCardModelLoadsWithTheFirstPhotoOffTheMainThread() async {
+        let loadedOnMain = LoadLog()
+        let service = CardCropService {
+            loadedOnMain.append(Thread.isMainThread)
+            return { _ in [] }
+        }
+        let photo = makeSolidImage(width: 400, height: 600)
+        _ = await service.detectAndCrop(image: photo, hint: CardCropHint(yoloBoxTopLeft: .zero))
+        XCTAssertEqual(loadedOnMain.values, [], "Neither launch nor the station needs the model")
+
+        _ = await service.detectAndCrop(image: photo)
+
+        XCTAssertEqual(loadedOnMain.values, [false])
+    }
+
     private func makeService() -> CardCropService {
         CardCropService()
     }
@@ -172,4 +187,11 @@ final class CardCropServiceTests: XCTestCase {
         case imageLoadFailed
         case samplesDirectoryNotFound
     }
+}
+
+private final class LoadLog: @unchecked Sendable {
+    private let lock = NSLock()
+    private var log: [Bool] = []
+    var values: [Bool] { lock.withLock { log } }
+    func append(_ value: Bool) { lock.withLock { log.append(value) } }
 }

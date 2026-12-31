@@ -25,6 +25,14 @@
       let text: OfflineText
     }
 
+    private struct PhotoEntry: Encodable {
+      let cards: Int
+      let width: Int
+      let height: Int
+      let seconds: Double
+      let thermalState: Int
+    }
+
     static let standard = OfflineRunLog(
       directory: URL.documentsDirectory.appendingPathComponent("OfflineRecognitionRuns"))
     private static let logger = Logger(subsystem: "MTGScanner", category: "OfflineRecognition")
@@ -60,11 +68,24 @@
         replaced: result.replacement?.reason,
         seconds: result.seconds,
         thermalState: ProcessInfo.processInfo.thermalState.rawValue, text: result.text)
-      let time = Int(Date.now.timeIntervalSince1970 * 1000)
-      let file = directory.appendingPathComponent("\(time)-\(UUID().uuidString.prefix(8))")
+      write(entry, jpeg: jpeg, to: "\(Self.milliseconds)-\(UUID().uuidString.prefix(8))")
+    }
+
+    /// Writes `<time>-photo.json` with how long finding the cards in a whole photo took.
+    func recordPhoto(cards: Int, size: CGSize, seconds: Double) {
+      let entry = PhotoEntry(
+        cards: cards, width: Int(size.width), height: Int(size.height), seconds: seconds,
+        thermalState: ProcessInfo.processInfo.thermalState.rawValue)
+      write(entry, jpeg: nil, to: "\(Self.milliseconds)-photo")
+    }
+
+    private static var milliseconds: Int { Int(Date.now.timeIntervalSince1970 * 1000) }
+
+    private func write(_ entry: some Encodable, jpeg: Data?, to name: String) {
+      let file = directory.appendingPathComponent(name)
       do {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        try jpeg.write(to: file.appendingPathExtension("jpg"))
+        try jpeg?.write(to: file.appendingPathExtension("jpg"))
         try JSONEncoder().encode(entry).write(to: file.appendingPathExtension("json"))
       } catch {
         Self.logger.warning("Could not save an offline run: \(String(describing: error), privacy: .private)")

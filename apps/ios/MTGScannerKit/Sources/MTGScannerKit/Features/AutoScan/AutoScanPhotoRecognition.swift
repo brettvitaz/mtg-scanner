@@ -11,13 +11,7 @@ extension AutoScanViewModel {
         let offline = usesOfflineRecognition
         let photoTakenAt = Date()
         lastCroppedImage = payload.displayImage
-        let crops = if offline {
-            await cropsOfEveryCard(in: payload.displayImage)
-        } else if cropEnabled {
-            await separateCrops(in: payload.displayImage)
-        } else {
-            [UIImage]()
-        }
+        let crops = offline || cropEnabled ? await cropsOfEveryCard(in: payload.displayImage) : []
         guard !crops.isEmpty else {
             enqueueAfterCapture(payload: payload, cropped: nil, offlineStation: offline, automatic: false)
             return
@@ -39,30 +33,20 @@ extension AutoScanViewModel {
 
     // MARK: - Finding cards
 
-    private func separateCrops(in image: UIImage) async -> [UIImage] {
-        let crop = cropImage
-        return await Task.detached(priority: .userInitiated) { await crop(image, nil).crops }.value
-    }
-
-    /// The card model finds cards that the rectangle search misses, so each of its boxes is cropped by
-    /// itself. The rectangle search is used when it separates more cards.
     private func cropsOfEveryCard(in image: UIImage) async -> [UIImage] {
-        let upright = AutoScanCropHelper.normalizedImage(image)
-        guard let cgImage = upright.cgImage else { return [] }
-        let boxes = if let detectBoxes { await detectBoxes(cgImage) } else {
-            await presenceTracker.detectBoxes(in: cgImage)
-        }
-        let separate = await separateCrops(in: upright)
-        guard boxes.count >= separate.count else { return separate }
         let crop = cropImage
-        return await Task.detached(priority: .userInitiated) {
-            var crops = [UIImage]()
-            for box in boxes {
-                let hint = CardCropHint(yoloBoxTopLeft: box, preferSingleCrop: true)
-                if let found = await crop(upright, hint).crops.first { crops.append(found) }
-            }
-            return crops
-        }.value
+        let start = ContinuousClock.now
+        let crops = await Task.detached(priority: .userInitiated) { await crop(image, nil).crops }.value
+#if DEBUG
+        if usesOfflineRecognition {
+            let size = CGSize(width: image.size.width * image.scale, height: image.size.height * image.scale)
+            let seconds = (ContinuousClock.now - start) / .seconds(1)
+            await Task.detached {
+                OfflineRunLog.standard.recordPhoto(cards: crops.count, size: size, seconds: seconds)
+            }.value
+        }
+#endif
+        return crops
     }
 
     /// Cuts out the best card in a Station photo.

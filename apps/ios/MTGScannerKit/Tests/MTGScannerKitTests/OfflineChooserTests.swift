@@ -33,6 +33,18 @@
       XCTAssertTrue(footer([line("007/249 U", y: 0.4)]).numbers.isEmpty)
     }
 
+    func testPromoCodeAfterAShortNumberIsRead() {
+      let promo = footer([line("™ & © 1993-2011 Wizards of the Coast LLC 8/12 F11", y: 0.04)])
+      XCTAssertEqual(promo.sets, ["f11"])
+      XCTAssertEqual(promo.numbers, ["8"])
+      XCTAssertEqual(footer([line("Inc. 10/12 FO6", y: 0.04)]).sets, ["f06"], "An O can pass for a zero")
+      XCTAssertEqual(footer([line("Inc. 12/12 F06", y: 0.4)]).numbers, ["12"], "Split cards print it sideways")
+    }
+
+    func testShortNumbersWithoutAKnownPromoCodeAreIgnored() {
+      XCTAssertTrue(footer([line("LLC 8/12", y: 0.04), line("8/12 F99", y: 0.04)]).numbers.isEmpty)
+    }
+
     func testCornerIsHiddenWhenTheCropCutsThroughTheCollectorLine() {
       XCTAssertTrue(footer([line("078/351 U", y: 0.05)]).showsCorner)
       XCTAssertFalse(footer([line("078/351 U", y: 0.005)]).showsCorner)
@@ -228,7 +240,7 @@
     }
 
     private func footer(_ lines: [OfflineTextLine]) -> OfflineFooter {
-      OfflineFooter(lines, validSets: ["dom", "m19"], normalizer: normalizer)
+      OfflineFooter(lines, validSets: ["dom", "m19", "f06", "f11"], normalizer: normalizer)
     }
 
     private func line(_ text: String, x: Double = 0.08, y: Double) -> OfflineTextLine {

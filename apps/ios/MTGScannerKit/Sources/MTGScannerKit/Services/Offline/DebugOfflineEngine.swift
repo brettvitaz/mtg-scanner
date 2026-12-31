@@ -78,7 +78,7 @@
       let choice = try timer.measure("choose") {
         try resources.chooser.choose(
           search: search, text: text, rules: { try resources.rules().matches(text.topToBottom) },
-          listMark: { try resources.listMark.score(pixels) })
+          listMark: { try resources.listMark.score(pixels) }, foilStar: { try OfflineFoilStar.score(pixels) })
       }
       let scan = timer.measure("shrink") { try? OfflineSameScan(pixels) }
       let match = timer.measure("compare") { lastScan.match(name: choice.row.name, scan: scan) }

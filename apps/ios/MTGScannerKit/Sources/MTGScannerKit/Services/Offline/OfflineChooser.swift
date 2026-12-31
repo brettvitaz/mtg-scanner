@@ -43,6 +43,18 @@
       var settled = true
     }
 
+    private struct StarDecision {
+      let ranked: [Ranked]
+      var isFoil = false
+      /// False when a foil lookalike exists and the picture doesn't show whether the star is there.
+      var settled = true
+    }
+
+    /// Foils of these years carry a shooting star, and it is often all that tells them from ordinary cards.
+    private static let starYears = 1999...2003
+    /// Image evidence closer than this can't tell two printings apart.
+    private static let lookalikeMargin = 1.0
+
     /// Image similarity relative to the best image match, on the same scale as the other evidence.
     private static let imageWeight = 12.0
     private static let oddPenalty = 4.0
@@ -75,10 +87,10 @@
     }
 
     /// `rules` scores names by the card's rules text and is read only when no title is clear.
-    /// `listMark` is read only when the best printing has a List twin.
+    /// `listMark` is read only when the best printing has a List twin, and `foilStar` only for cards of its years.
     func choose(
       search: OfflineSearchResult, text: OfflineText, rules: () throws -> [String: Double] = { [:] },
-      listMark: () throws -> Double?
+      listMark: () throws -> Double?, foilStar: () throws -> Double? = { nil }
     ) throws -> OfflineChoice {
       guard let best = search.top.first, let bestScore = search.scores[best.id] else {
         throw OfflineError.noCandidates
@@ -94,15 +106,17 @@
         throw OfflineError.noCandidates
       }
       let ranked = rank(rowsByName[name] ?? [], footer: footer, image: image)
-      let list = try applyListMark(ranked, showsCorner: footer.showsCorner, listMark: listMark)
+      let star = try applyFoilStar(ranked, image: image, foilStar: foilStar)
+      let list = try applyListMark(star.ranked, showsCorner: footer.showsCorner, listMark: listMark)
       guard let first = list.ranked.first else { throw OfflineError.noCandidates }
-      let margin = list.ranked.count > 1 ? first.score - list.ranked[1].score : 9
+      let lead = list.ranked.count > 1 ? first.score - list.ranked[1].score : 9
+      let margin = star.settled ? lead : 0
       let nameScore = titleScores[name] ?? 0
       let identified = matchesCode(first.row, footer) || nameScore >= Self.clearTitle
       let confident = list.settled && margin >= Self.clearMargin && identified
       return OfflineChoice(
         row: first.row, confident: confident, nameScore: nameScore, printingMargin: margin,
-        listMark: list.mark, foil: (confident ? first.row.foil : nil) ?? footer.foil,
+        listMark: list.mark, foil: star.isFoil ? true : (confident ? first.row.foil : nil) ?? footer.foil,
         verdict: verdict(text, confident: confident, nameScore: nameScore, similarity: bestScore)
       )
     }
@@ -213,6 +227,29 @@
     private static func reads(_ number: String, in footer: OfflineFooter) -> Bool {
       let digits = number.filter { $0.isASCII && $0.isNumber }
       return footer.numbers.contains(number) || footer.numbers.contains(digits)
+    }
+
+    // MARK: - Old foils
+
+    /// A star rules out printings that were never foil, and a clear corner without one rules out foil-only printings.
+    private func applyFoilStar(
+      _ ranked: [Ranked], image: (OfflineCatalogRow) -> Double, foilStar: () throws -> Double?
+    ) throws -> StarDecision {
+      guard let best = ranked.first, Self.starYears.contains(best.row.year) else { return StarDecision(ranked: ranked) }
+      let score = try foilStar()
+      if let score, score >= OfflineFoilStar.seen {
+        let foils = ranked.filter { $0.row.foil != false && Self.starYears.contains($0.row.year) }
+        return StarDecision(ranked: foils.isEmpty ? ranked : foils, isFoil: true)
+      }
+      if let score, score < OfflineFoilStar.absent {
+        let ordinary = ranked.filter { $0.row.foil != true || !Self.starYears.contains($0.row.year) }
+        return StarDecision(ranked: ordinary.isEmpty ? ranked : ordinary)
+      }
+      let hasLookalike = ranked.contains {
+        Self.starYears.contains($0.row.year) && ($0.row.foil == true) != (best.row.foil == true)
+          && abs(image($0.row) - image(best.row)) < Self.lookalikeMargin
+      }
+      return StarDecision(ranked: ranked, settled: !hasLookalike)
     }
 
     // MARK: - List reprints

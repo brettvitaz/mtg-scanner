@@ -208,6 +208,20 @@ with the reference image of its pick (pick visible, so not blind).
   quarter of gold-framed cards become unsure. None of 530 saved scans changed. Cards that only exist with a gold
   border, such as bios and decklists, are unsure when it isn't seen. So is every card with such a copy when the
   border can't be read. No real gold-bordered card was scanned yet.
+- **Split cards:** they print sideways in an upright crop. `OfflineSplitCard` recognizes that from the
+  direction of the text, turns both halves upright and reads the small print and the FNM stamp on each,
+  plus the List mark under the left one. Since 2015 split cards carry their small print and List mark
+  where other cards do, so those places are still read too. The old foil star is not looked for.
+  On 613 published pictures of 94 sideways cards, some altered, 464 are right and sure (350 before), and
+  none that was right and sure before was lost. The print under a half doesn't prove that the List mark is
+  missing, because a slightly tight crop cuts off part of the mark first. Nor does sideways print in the usual
+  corner. Without a clear mark, the printing is then unsure.
+  Station turns sideways cards clockwise, so a split card that lies readably arrives with its text running down.
+  Such a card is turned over, searched and read again, but only if its picture then matches better, because the
+  lower half of an aftermath card also runs down. Of 540 pictures that are sure the usual way up, 513 are
+  sure of the same card upside down (129 without turning). On 210 cut or tilted pictures of ten split cards
+  from The List, lying the other way, 4 are wrong and sure (59 before). Those 4 are one card with the newer
+  layout whose mark is cut off at the left edge; they are also wrong and sure the usual way up.
 - **Saved like other cards:** `details.sqlite` in the bundle holds what the API would add (set name,
   rarity, type, rules text, color identity, Card Kingdom links) for 108,367 printings; 6,304 of them
   have no rules text. At launch, `OfflineCardDetails.completeSavedCards` fills in cards that earlier

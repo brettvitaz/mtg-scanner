@@ -18,9 +18,8 @@ extension AutoScanViewModel {
             return
         }
         for crop in crops {
-            guard let cropPayload = RecognitionImagePayload.generatedJPEG(from: crop) else { continue }
             recognitionQueue.enqueue(
-                payload: cropPayload, isCropped: true, apiBaseURL: apiBaseURL, modelContext: modelContext,
+                image: crop, isCropped: true, apiBaseURL: apiBaseURL, modelContext: modelContext,
                 offlineStation: offline, photoTakenAt: photoTakenAt
             )
         }

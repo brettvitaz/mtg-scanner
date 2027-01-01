@@ -20,6 +20,8 @@ struct CardEdgeHold {
 
     /// A move of the whole card, as a share of its size, that is more than noise.
     private static let realMove: CGFloat = 0.01
+    /// The same for a turn, in radians. Still cards stayed below 0.15 degrees in the second recording.
+    private static let realTurn: CGFloat = 0.5 * .pi / 180
     /// A card that moved is followed closely for this long.
     private static let movingTime: TimeInterval = 0.5
     /// Finds of a still card jump between a few sizes. One that moves away or comes closer changes in every look.
@@ -48,7 +50,7 @@ struct CardEdgeHold {
     private var recentLooks: [Look]
 
     /// Where the card was when it last moved.
-    private var restingPlace: CGRect
+    private var restingPlace: DetectedCard
     private var movingUntil = -TimeInterval.infinity
 
     private struct Look {
@@ -67,7 +69,7 @@ struct CardEdgeHold {
         seenNearbyAt = find.timestamp
         lastFind = find
         recentLooks = [Look(find)]
-        restingPlace = find.boundingBox
+        restingPlace = find
     }
 
     /// Returns where the card's outer edge is, given the newest find.
@@ -78,7 +80,7 @@ struct CardEdgeHold {
 
         let isMoving = updateMoving(with: find)
         let size = Look(find).area / max(RectangleFilter.area(of: edge.boundingBox), .leastNormalMagnitude)
-        if isResizing { return follow(find) }
+        if isResizing || Self.isTurned(from: edge, to: find) { return follow(find) }
 
         let move = Self.sharedMove(from: edge.boundingBox, to: find.boundingBox)
         if Self.share(of: move, in: edge.boundingBox) > Self.realMove {
@@ -130,14 +132,14 @@ struct CardEdgeHold {
     private var isResizing: Bool { abs(resizingLooks) >= Self.looksToResize }
 
     private mutating func updateMoving(with find: DetectedCard) -> Bool {
-        let box = find.boundingBox
-        let move = Self.share(of: Self.sharedMove(from: restingPlace, to: box), in: restingPlace)
-        if move > Self.realMove || isResizing {
+        let oldBox = restingPlace.boundingBox
+        let move = Self.share(of: Self.sharedMove(from: oldBox, to: find.boundingBox), in: oldBox)
+        if move > Self.realMove || isResizing || Self.isTurned(from: restingPlace, to: find) {
             movingUntil = find.timestamp + Self.movingTime
-            restingPlace = box
+            restingPlace = find
         }
         let isMoving = find.timestamp < movingUntil
-        if !isMoving { restingPlace = edge.boundingBox }
+        if !isMoving { restingPlace = edge }
         return isMoving
     }
 
@@ -173,6 +175,23 @@ extension CardEdgeHold {
     static func share(of move: CGVector, in box: CGRect) -> CGFloat {
         guard box.width > 0, box.height > 0 else { return 0 }
         return max(abs(move.dx) / box.width, abs(move.dy) / box.height)
+    }
+
+    /// Whether the whole card turned. Its upright box can stay the same then. Vision often finds a single edge at
+    /// another angle, so only a turn that all edges share counts.
+    private static func isTurned(from old: DetectedCard, to new: DetectedCard) -> Bool {
+        let turns = zip(edgeAngles(of: old), edgeAngles(of: new)).map { old, new in
+            // Vision may also name the corners in another order, which is no turn.
+            (new - old).remainder(dividingBy: .pi / 2)
+        }
+        return turns.allSatisfy { $0 > realTurn } || turns.allSatisfy { $0 < -realTurn }
+    }
+
+    private static func edgeAngles(of card: DetectedCard) -> [CGFloat] {
+        let corners = [card.topLeft, card.topRight, card.bottomRight, card.bottomLeft]
+        return zip(corners, corners.dropFirst() + corners.prefix(1)).map { start, end in
+            atan2(end.y - start.y, (end.x - start.x) * RectangleFilter.bufferAspectRatio)
+        }
     }
 
     private static func shared(_ first: CGFloat, _ second: CGFloat) -> CGFloat {

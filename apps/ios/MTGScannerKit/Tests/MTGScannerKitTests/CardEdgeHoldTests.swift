@@ -66,6 +66,32 @@ final class CardEdgeHoldTests: XCTestCase {
         }
     }
 
+    func testATurnedCardIsFollowedAlsoWhenItsUprightBoxStaysTheSame() throws {
+        for lookCount in [1, 30, 90] {
+            let turn = (1...lookCount).map { -3 + 6 * Double($0) / Double(lookCount) }
+            let angles = Array(repeating: -3, count: 30) + turn + Array(repeating: 3, count: 20)
+            let last = try XCTUnwrap(track(angles.map { Self.turned(by: $0) }).last)
+            let expected = Self.turned(by: 3)
+            let corners = [(last.topLeft, expected.topLeft), (last.topRight, expected.topRight),
+                           (last.bottomRight, expected.bottomRight), (last.bottomLeft, expected.bottomLeft)]
+            for (corner, place) in corners {
+                // 0.6% of the card's height.
+                XCTAssertEqual(corner.x, place.x, accuracy: 0.0036, "turned in \(lookCount) looks")
+                XCTAssertEqual(corner.y, place.y, accuracy: 0.0036, "turned in \(lookCount) looks")
+            }
+        }
+    }
+
+    /// In the second recording, the top edge alone was found up to 1.5 degrees apart.
+    func testASingleEdgeAtAnotherAngleDoesNotMoveTheOutline() {
+        let card = Self.turned(by: 0)
+        let tilted = Self.card(corners: [
+            CGPoint(x: card.topLeft.x, y: card.topLeft.y - 0.01), card.topRight, card.bottomRight, card.bottomLeft
+        ])
+        let cards = (0..<60).map { $0.isMultiple(of: 2) ? card : tilted }
+        for outline in track(cards) { XCTAssertEqual(outline.topLeft.y, card.topLeft.y, accuracy: 0.0001) }
+    }
+
     func testTheOutlineOfAStillCardStaysStill() throws {
         let finds = try Self.recording.map { try find($0) }
         let outlines = follow(finds)
@@ -155,6 +181,41 @@ final class CardEdgeHoldTests: XCTestCase {
         return looks.compactMap { time, box in
             tracker.update(detections: [detection(box, at: time)]).first?.boundingBox
         }
+    }
+
+    private func track(_ cards: [DetectedCard]) -> [DetectedCard] {
+        let tracker = CardTracker()
+        tracker.confirmFrames = 1
+        return cards.enumerated().compactMap { look, card in
+            let seen = DetectedCard(
+                boundingBox: card.boundingBox, topLeft: card.topLeft, topRight: card.topRight,
+                bottomRight: card.bottomRight, bottomLeft: card.bottomLeft,
+                confidence: 1, timestamp: TimeInterval(look) / 30)
+            return tracker.update(detections: [seen]).first
+        }
+    }
+
+    /// A card in the middle of a camera picture, which is wider than high.
+    private static func turned(by degrees: Double) -> DetectedCard {
+        let angle = CGFloat(degrees) * .pi / 180
+        let half = CGSize(width: 0.215, height: 0.3)
+        let signs: [(CGFloat, CGFloat)] = [(-1, 1), (1, 1), (1, -1), (-1, -1)]
+        return card(corners: signs.map { horizontal, vertical in
+            let x = horizontal * half.width, y = vertical * half.height
+            return CGPoint(
+                x: 0.5 + (x * cos(angle) - y * sin(angle)) / RectangleFilter.bufferAspectRatio,
+                y: 0.5 + x * sin(angle) + y * cos(angle))
+        })
+    }
+
+    /// Corners from the top left one clockwise.
+    private static func card(corners: [CGPoint]) -> DetectedCard {
+        let xs = corners.map(\.x), ys = corners.map(\.y)
+        let left = xs.min() ?? 0, bottom = ys.min() ?? 0
+        return DetectedCard(
+            boundingBox: CGRect(x: left, y: bottom, width: (xs.max() ?? 0) - left, height: (ys.max() ?? 0) - bottom),
+            topLeft: corners[0], topRight: corners[1], bottomRight: corners[2], bottomLeft: corners[3],
+            confidence: 1)
     }
 
     private func largestDifference(_ one: CGRect, _ other: CGRect) -> CGFloat {

@@ -28,6 +28,34 @@ final class CardEdgeHoldTests: XCTestCase {
         }
     }
 
+    func testALargerFindThatKeepsComingBackDoesNotHoldTheOutline() {
+        let larger = Self.outer.scaled(by: CGFloat(1.25).squareRoot())
+        let finds = [Self.outer, larger, larger] + (1...300).map { $0.isMultiple(of: 25) ? larger : Self.outer }
+        for (look, outline) in follow(finds).enumerated().dropFirst(30) {
+            assertEqual(outline, Self.outer, accuracy: 1, "look \(look)")
+        }
+    }
+
+    func testLargerFindsFarApartDoNotConfirmEachOther() {
+        let larger = Self.outer.scaled(by: CGFloat(1.25).squareRoot())
+        let looks: [(TimeInterval, CGRect)] = [(0, Self.outer), (0.1, larger), (1, larger)]
+        for outline in follow(looks) { assertEqual(outline, Self.outer, accuracy: 0.01) }
+    }
+
+    func testASmallerCardInTheSamePlaceShowsInTime() {
+        // Looks until the outline is there: a card that could be an inner frame has to wait for the hold to end.
+        for (area, looks) in [(0.8, 24), (0.6, 12)] as [(CGFloat, Int)] {
+            let card = Self.outer.scaled(by: area.squareRoot())
+            let finds = Array(repeating: Self.outer, count: 60) + Array(repeating: card, count: 30)
+            assertEqual(follow(finds)[60 + looks], card, accuracy: 10, "area \(area)")
+        }
+    }
+
+    func testAMuchLargerCardInTheSamePlaceIsFollowedAtOnce() {
+        let card = Self.outer.scaled(by: CGFloat(1.6).squareRoot())
+        XCTAssertLessThan(follow([Self.outer, card])[1].minX, Self.outer.minX - 5)
+    }
+
     func testTheOutlineGrowsFromTheFrameToTheOuterEdge() throws {
         let finds = Array(repeating: Self.frame, count: 5) + Array(repeating: Self.outer, count: 30)
         assertEqual(try XCTUnwrap(follow(finds).last), Self.outer, accuracy: 1)
@@ -63,10 +91,15 @@ final class CardEdgeHoldTests: XCTestCase {
 
     /// The outlines of a card that shows after its first look, at 30 looks per second.
     private func follow(_ finds: [CGRect]) -> [CGRect] {
+        follow(finds.enumerated().map { (TimeInterval($0.offset) / 30, $0.element) })
+    }
+
+    /// The same at the given times.
+    private func follow(_ looks: [(TimeInterval, CGRect)]) -> [CGRect] {
         let tracker = CardTracker()
         tracker.confirmFrames = 1
-        return finds.enumerated().compactMap { look, box in
-            tracker.update(detections: [detection(box, at: TimeInterval(look) / 30)]).first?.boundingBox
+        return looks.compactMap { time, box in
+            tracker.update(detections: [detection(box, at: time)]).first?.boundingBox
         }
     }
 

@@ -19,34 +19,68 @@ struct CardEdgeHold {
     private static let looksToShrink = 3
     private static let shrinkPerLook: CGFloat = 0.005
     /// Without another look at the outer edge, the outline goes to what Vision does find.
-    private static let longestHold: TimeInterval = 1
+    private static let longestHold: TimeInterval = 0.5
+    /// The outer edge has to be in this share of the recent looks. Otherwise it was a mistake that comes back.
+    /// In the recording behind `CardEdgeHoldTests`, it was in 3 of 16 looks at its rarest.
+    private static let smallestShareOfLooks = 0.15
+    private static let recentTime: TimeInterval = 2
+    /// Two larger finds that are further apart don't confirm each other.
+    private static let longestWaitForSecondLook: TimeInterval = 0.5
 
     private var edge: DetectedCard
     private var lastFind: DetectedCard
     private var shrinkingLooks = 0
-    private var sawLargerFind = false
+    private var largerFind: Look?
+    private var recentLooks: [Look]
+
+    private struct Look {
+        let area: CGFloat
+        let timestamp: TimeInterval
+
+        init(_ find: DetectedCard) {
+            area = RectangleFilter.area(of: find.boundingBox)
+            timestamp = find.timestamp
+        }
+    }
 
     init(_ find: DetectedCard) {
         edge = find
         lastFind = find
+        recentLooks = [Look(find)]
     }
 
     /// Returns where the card's outer edge is, given the newest find.
     mutating func outerEdge(for find: DetectedCard) -> DetectedCard {
-        let box = find.boundingBox
-        let isShrinking = RectangleFilter.area(of: box)
-            < RectangleFilter.area(of: lastFind.boundingBox) * (1 - Self.shrinkPerLook)
-            && Self.isInside(box, lastFind.boundingBox)
-        shrinkingLooks = isShrinking ? shrinkingLooks + 1 : 0
-        lastFind = find
-
-        let isLarger = isLargerFind(box)
-        // One larger find can be a mistake, and would then be held. The next look tells.
-        let mustWait = isLarger && !sawLargerFind
-        sawLargerFind = mustWait
-        if mustWait || isInnerFrame(box, at: find.timestamp) { return edge }
+        remember(find)
+        let previousLarger = largerFind
+        largerFind = nil
+        if isLargerFind(find.boundingBox) {
+            // One larger find can be a mistake. The next look tells.
+            guard let previousLarger, Self.isConfirmed(previousLarger, by: Look(find)) else {
+                largerFind = Look(find)
+                return edge
+            }
+        } else if isInnerFrame(find.boundingBox, at: find.timestamp) {
+            return edge
+        }
         edge = find
         return find
+    }
+
+    private mutating func remember(_ find: DetectedCard) {
+        let look = Look(find), lastBox = lastFind.boundingBox
+        let isShrinking = look.area < RectangleFilter.area(of: lastBox) * (1 - Self.shrinkPerLook)
+            && Self.isInside(find.boundingBox, lastBox)
+        shrinkingLooks = isShrinking ? shrinkingLooks + 1 : 0
+        lastFind = find
+        recentLooks.removeAll { look.timestamp - $0.timestamp >= Self.recentTime }
+        recentLooks.append(look)
+    }
+
+    /// A card that comes closer is larger again in the second look.
+    private static func isConfirmed(_ first: Look, by second: Look) -> Bool {
+        second.timestamp - first.timestamp < longestWaitForSecondLook
+            && second.area > first.area * (1 - sameEdge)
     }
 
     private func isLargerFind(_ box: CGRect) -> Bool {
@@ -60,6 +94,13 @@ struct CardEdgeHold {
             && Self.isInside(box, edge.boundingBox)
             && shrinkingLooks < Self.looksToShrink
             && timestamp - edge.timestamp < Self.longestHold
+            && isEdgeSeenOften
+    }
+
+    private var isEdgeSeenOften: Bool {
+        let smallest = RectangleFilter.area(of: edge.boundingBox) * (1 - Self.sameEdge)
+        let count = recentLooks.filter { $0.area >= smallest }.count
+        return Double(count) >= Double(recentLooks.count) * Self.smallestShareOfLooks
     }
 
     private func relativeSize(of box: CGRect) -> CGFloat {

@@ -8,9 +8,37 @@ final class OverlappingPairCropTests: MultiCardCropTestCase {
     /// The boxes are a little off, so the area searched first cuts the pair off and its outline is too short for a
     /// split card. The larger areas show an outline that would do, but may not count on their own.
     func testOutlineFromOnlyTheLargerAreasIsNoSplitCard() async throws {
+        let service = CardCropService { { DrawnPair.boxes(in: $0).map(Self.off) } }
+        let crops = await service.detectAndCrop(image: try overlappingPair()).crops
+
+        XCTAssertEqual(crops.count, 2)
+    }
+
+    /// Here every area shows the outline of a split card, and only the text tells the cards apart.
+    func testPairWithTheOutlineOfASplitCardGivesBothCards() async throws {
+        let service = CardCropService { { DrawnPair.boxes(in: $0) } }
+
+        let crops = await service.detectAndCrop(image: try overlappingPair()).crops
+
+        XCTAssertEqual(crops.count, 2)
+        try assertNames(["Witness", "Squee"], in: crops)
+    }
+
+    func testCardUnderneathIsCutOutWhenTheModelSeesOnlyTheOtherOne() async throws {
+        // The cards stand upright in two views, and the same one is first in one and last in the other.
+        for end in [DrawnPair.End.first, .last] {
+            let service = CardCropService { { DrawnPair.boxes(in: $0, only: end) } }
+
+            let crops = await service.detectAndCrop(image: try overlappingPair()).crops
+
+            XCTAssertEqual(crops.count, 2, "\(end)")
+        }
+    }
+
+    private func overlappingPair() throws -> UIImage {
         let page = try loadSample("binder_page_1.jpg")
         let width: CGFloat = 420
-        let photo = drawnTable([
+        return drawnTable([
             PlacedCard(
                 image: cut(CGRect(x: 1983, y: 409, width: 747, height: 1040), from: page),
                 center: CGPoint(x: 900, y: 650), degrees: 90
@@ -20,11 +48,6 @@ final class OverlappingPairCropTests: MultiCardCropTestCase {
                 center: CGPoint(x: 900, y: 650 + width * 0.95), degrees: 90
             )
         ], cardWidth: width, size: table)
-
-        let service = CardCropService { { DrawnPair.boxes(in: $0).map(Self.off) } }
-        let crops = await service.detectAndCrop(image: photo).crops
-
-        XCTAssertEqual(crops.count, 2)
     }
 
     /// Too short by 8% and too high by 8.5%. With 7.5 to 9.5%, the larger areas still show the outline and the first

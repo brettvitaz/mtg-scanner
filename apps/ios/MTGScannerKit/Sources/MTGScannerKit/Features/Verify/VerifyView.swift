@@ -69,10 +69,10 @@ struct VerifyView: View {
         }
         .id(card.id)
         .navigationDestination(isPresented: $showPrintings) {
-            PrintingPicker(card: card) { apply($0, foil: card.foil, to: card) }
+            PrintingPicker(card: card) { apply($0, foil: card.foilToKeep(for: $0), to: card) }
         }
         .sheet(isPresented: $showCardSearch) {
-            AddCardView(confirmTitle: "Use Card", initialFoil: card.foil,
+            AddCardView(confirmTitle: "Use Card", initialFoil: card.foil && !card.isFoilAssumed,
                         onPick: { apply($0, foil: $1, to: card) }, onAdd: { _ in })
         }
     }

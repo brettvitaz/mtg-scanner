@@ -178,6 +178,8 @@ with the reference image of its pick (pick visible, so not blind).
   - *Older scans:* on 1,800 with a known printing and 342 more from a phone, no right printing was lost, 12
     more are sure and 1 is no longer.
 - **Foil-only printings** are saved as foil even when the printing is unsure.
+  The card remembers when no mark on it showed the foil (`isFoilAssumed`). Correcting such a card to another
+  printing starts with non-foil, in Verify and in the editor.
 - **Saved like other cards:** `details.sqlite` in the bundle holds what the API would add (set name,
   rarity, type, rules text, color identity, Card Kingdom links) for 108,367 printings; 6,304 of them
   have no rules text. At launch, `OfflineCardDetails.completeSavedCards` fills in cards that earlier

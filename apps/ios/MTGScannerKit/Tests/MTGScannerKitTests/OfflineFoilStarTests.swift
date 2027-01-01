@@ -54,6 +54,7 @@
       XCTAssertEqual(choice.row.id, "promo")
       XCTAssertTrue(choice.confident)
       XCTAssertEqual(choice.foil, true)
+      XCTAssertFalse(choice.isFoilAssumed, "The star shows it")
       XCTAssertEqual(choice.foilStar, 0.9)
     }
 

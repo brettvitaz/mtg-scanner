@@ -7,17 +7,27 @@ final class CardEditDraft {
     var printing: CardPrinting
     var isFoil: Bool
     var errorMessage: String?
+    private var isFoilAssumed: Bool
     private let commit: (() throws -> Void)?
 
     init(card: RecognizedCard, printing: CardPrinting? = nil, commit: (() throws -> Void)? = nil) {
         self.commit = commit
+        isFoilAssumed = card.isFoilAssumed
         let initialPrinting = printing ?? CardPrinting(card: card)
         self.printing = initialPrinting
         self.isFoil = initialPrinting.isFoilOnly
             || (!initialPrinting.isNonFoilOnly && (card.foil ?? false))
     }
 
+    /// The finish to start with when another card is chosen.
+    var foilToKeep: Bool { isFoil && !isFoilAssumed }
+
     func select(_ printing: CardPrinting, foil: Bool) {
+        isFoilAssumed = false
+        show(printing, foil: foil)
+    }
+
+    private func show(_ printing: CardPrinting, foil: Bool) {
         self.printing = printing
         isFoil = printing.isFoilOnly || (!printing.isNonFoilOnly && foil)
     }
@@ -29,7 +39,7 @@ final class CardEditDraft {
               let finishes = await finishes(current.name, current.scryfallId),
               printing == current else { return }
         printing.finishes = finishes
-        select(printing, foil: isFoil)
+        show(printing, foil: isFoil)
     }
 
     func duplicates(for item: CollectionItem) -> [CollectionItem] {
@@ -96,6 +106,7 @@ extension CollectionItem {
         setCode = printing.setCode
         collectorNumber = printing.collectorNumber
         self.foil = foil
+        isFoilAssumed = false
         scryfallId = printing.scryfallId
         imageUrl = printing.imageUrl
         setSymbolUrl = printing.setSymbolUrl

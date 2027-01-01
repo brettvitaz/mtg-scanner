@@ -21,7 +21,7 @@ final class SplitCardCropTests: MultiCardCropTestCase {
         let url = try XCTUnwrap(Bundle.module.url(forResource: "IMG_1973", withExtension: "jpeg"))
         let photo = try XCTUnwrap(UIImage(contentsOfFile: url.path))
         let shiftsInPercent = [
-            CGRect(x: -1, y: 0, width: 0, height: 1), CGRect(x: 1, y: -1, width: -2, height: 2)
+            CGRect(x: 0, y: 0, width: -2, height: 0), CGRect(x: 1, y: -1, width: -2, height: 2)
         ]
         for shift in shiftsInPercent {
             let service = try await Self.makeSimulatorService { box in

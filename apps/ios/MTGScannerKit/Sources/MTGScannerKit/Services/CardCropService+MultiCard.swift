@@ -37,8 +37,6 @@ extension CardCropService {
     private static let unevennessTolerance: CGFloat = 0.08
     /// Relative tolerance on a card's shape, measured in pixels.
     private static let shapeTolerance: CGFloat = 0.15
-    /// The same for a split card that the normal search area misses. Two cards that overlap by 12% are 4% off.
-    private static let exactShapeTolerance: CGFloat = 0.03
     /// Two cards that overlap by a fifth have an outline 8% too short for a split card. One seen at a slant can be
     /// as short, so this holds only when both parts were found as cards.
     private static let splitShapeTolerance: CGFloat = 0.06
@@ -392,22 +390,17 @@ extension CardCropService {
     private func splitCard(around half: CGRect, in cgImage: CGImage, tolerance: CGFloat) -> FoundCard? {
         let photo = CGSize(width: cgImage.width, height: cgImage.height)
         let region = visionBox(MultiCardSearch.splitCardRegion(around: half), in: photo)
-        func isWhole(_ outline: VNRectangleObservation, tolerance: CGFloat) -> Bool {
+        func isWhole(_ outline: VNRectangleObservation) -> Bool {
             isCardShaped(outline, photo: photo, tolerance: tolerance)
                 && MultiCardSearch.isSplitCard(pixelBox(outline.boundingBox, in: photo), withHalf: half)
         }
-        func whole(_ outlines: [VNRectangleObservation]) -> VNRectangleObservation? {
-            outlines.first { isWhole($0, tolerance: tolerance) }
-        }
-        // Two overlapping cards can look like one split card, and each extra search is another chance for that. So when
-        // the normal area shows no whole card, all the others must, and its shape must be closer to a card's.
-        let isSeen = outline(in: region, of: cgImage, pick: whole) != nil
-        let minimumFinds = isSeen ? 0 : Self.outlineSearchSteps.count
-        guard let found = steadyOutline(in: region, of: cgImage, minimumFinds: minimumFinds, pick: whole),
-              isSeen || isWhole(found, tolerance: Self.exactShapeTolerance) else { return nil }
+        func whole(_ outlines: [VNRectangleObservation]) -> VNRectangleObservation? { outlines.first(where: isWhole) }
+        // The extra searches only place the edges. Each one is another chance to take two overlapping cards for one.
+        guard outline(in: region, of: cgImage, pick: whole) != nil,
+              let found = steadyOutline(in: region, of: cgImage, pick: whole) else { return nil }
         // The area shifts with the half's box, so one more search around the whole card settles its edges.
         let settled = steadyCorners(near: found.boundingBox, in: cgImage, photo: photo)
-        let outline = settled.flatMap { isWhole($0, tolerance: tolerance) ? $0 : nil } ?? found
+        let outline = settled.flatMap { isWhole($0) ? $0 : nil } ?? found
         guard let image = cropCard(from: cgImage, observation: outline) else { return nil }
         let box = pixelBox(outline.boundingBox, in: photo)
         return FoundCard(
@@ -421,15 +414,13 @@ extension CardCropService {
     /// show none, the outline in `region` itself has to do. An outline with one corner inside the card has uneven
     /// sides, and several areas can share that mistake. A tilted card has them too, but then in every area.
     private func steadyOutline(
-        in region: CGRect, of cgImage: CGImage, minimumFinds: Int = 0,
-        pick: ([VNRectangleObservation]) -> VNRectangleObservation?
+        in region: CGRect, of cgImage: CGImage, pick: ([VNRectangleObservation]) -> VNRectangleObservation?
     ) -> VNRectangleObservation? {
         let first = outline(in: region, of: cgImage, pick: pick)
         let others = Self.outlineSearchSteps.compactMap { step in
             outline(in: region.insetBy(dx: -region.width * step, dy: -region.height * step), of: cgImage, pick: pick)
         }
         let outlines = [first].compactMap { $0 } + others
-        guard outlines.count >= minimumFinds else { return nil }
         guard outlines.count > (Self.outlineSearchSteps.count + 1) / 2 else { return first }
         let photo = CGSize(width: cgImage.width, height: cgImage.height)
         let mostEven = outlines.map { unevenness(of: $0, photo: photo) }.min() ?? 0

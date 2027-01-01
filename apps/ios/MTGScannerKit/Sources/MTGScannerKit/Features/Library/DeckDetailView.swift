@@ -308,12 +308,14 @@ extension DeckDetailView {
     }
 
     func toggleFoil(_ item: CollectionItem) {
-        if item.toggleFoilIfNoDuplicate(in: deck.items) {
-            Task { await appModel.refreshPrice(for: item) }
+        Task {
+            guard await appModel.canToggleFoil(item), item.toggleFoilIfNoDuplicate(in: deck.items) else {
+                UINotificationFeedbackGenerator().notificationOccurred(.warning)
+                return
+            }
             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
             deck.updatedAt = Date()
-        } else {
-            UINotificationFeedbackGenerator().notificationOccurred(.warning)
+            await appModel.refreshPrice(for: item)
         }
     }
 

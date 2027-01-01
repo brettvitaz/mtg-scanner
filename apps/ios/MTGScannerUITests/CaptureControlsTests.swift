@@ -84,7 +84,6 @@ final class CaptureControlsTests: CaptureTestCase {
         XCTAssertTrue(failures.appears(within: 5))
         let problem = app.descendants(matching: .any)["capture-recognition-problem"].firstMatch
         XCTAssertTrue(problem.appears(within: 5), "The screen says why recognition failed")
-        XCTAssertFalse(app.buttons["capture-recognition-problem-dismiss"].exists, "The menu offers Retry as well")
         screenshot("recognition-problem")
         failures.tap()
         for action in ["Retry failed", "Dismiss failures"] { XCTAssertTrue(app.buttons[action].exists) }
@@ -196,18 +195,20 @@ extension CaptureControlsTests {
 // MARK: - Recognition problems
 
 extension CaptureControlsTests {
-    func testAnOnDeviceProblemIsDismissedFromItsMessage() {
+    func testAnOnDeviceProblemIsASmallNoteThatMovesNothing() {
+        launch("capture-table-binder")
+        let shutter = settledFrame(app.buttons["capture-shutter"])
+        app.terminate()
         launch("capture-recognition-problem")
         let problem = app.descendants(matching: .any)["capture-recognition-problem"].firstMatch
         XCTAssertTrue(problem.appears(within: 5))
-        XCTAssertFalse(app.buttons["capture-recognition-queue"].exists, "There is no menu to dismiss it from")
-        let dismiss = app.buttons["capture-recognition-problem-dismiss"]
-        XCTAssertGreaterThanOrEqual(dismiss.frame.width, 44)
-        XCTAssertGreaterThanOrEqual(dismiss.frame.height, 44)
+        XCTAssertEqual(problem.label, "No card found")
+        let note = settledFrame(problem)
+        XCTAssertLessThan(note.height, 40)
+        XCTAssertLessThan(note.width, app.frame.width / 2)
+        let current = settledFrame(app.buttons["capture-shutter"])
+        XCTAssertEqual(current.midY, shutter.midY, accuracy: 1)
+        XCTAssertFalse(app.buttons["capture-recognition-queue"].exists, "Nothing is left to retry")
         screenshot("on-device-problem")
-        dismiss.tap()
-        XCTAssertTrue(problem.disappears(within: 5))
-        XCTAssertFalse(dismiss.exists)
-        screenshot("on-device-problem-dismissed")
     }
 }

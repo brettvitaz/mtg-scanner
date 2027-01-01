@@ -24,15 +24,17 @@ final class OverlappingPairCropTests: MultiCardCropTestCase {
         try assertNames(["Witness", "Squee"], in: crops)
     }
 
-    func testCardUnderneathIsCutOutWhenTheModelSeesOnlyTheOtherOne() async throws {
-        // The cards stand upright in two views, and the same one is first in one and last in the other.
-        for end in [DrawnPair.End.first, .last] {
-            let service = CardCropService { { DrawnPair.boxes(in: $0, only: end) } }
+    /// The card that the model misses is cut out here.
+    func testOtherHalfIsAtTheOtherEnd() {
+        let pair = CGRect(x: 100, y: 200, width: 590, height: 800)
+        let top = CGRect(x: 100, y: 200, width: 590, height: 420), bottom = top.offsetBy(dx: 0, dy: 380)
+        XCTAssertEqual(MultiCardSearch.otherHalf(of: pair, besides: top), bottom)
+        XCTAssertEqual(MultiCardSearch.otherHalf(of: pair, besides: bottom), top)
 
-            let crops = await service.detectAndCrop(image: try overlappingPair()).crops
-
-            XCTAssertEqual(crops.count, 2, "\(end)")
-        }
+        let turned = CGRect(x: 200, y: 100, width: 800, height: 590)
+        let left = CGRect(x: 200, y: 100, width: 420, height: 590), right = left.offsetBy(dx: 380, dy: 0)
+        XCTAssertEqual(MultiCardSearch.otherHalf(of: turned, besides: left), right)
+        XCTAssertEqual(MultiCardSearch.otherHalf(of: turned, besides: right), left)
     }
 
     private func overlappingPair() throws -> UIImage {

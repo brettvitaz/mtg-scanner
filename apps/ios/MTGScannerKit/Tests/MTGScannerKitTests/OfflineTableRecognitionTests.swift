@@ -33,6 +33,16 @@ final class OfflineTableRecognitionTests: XCTestCase {
         let titles = try await table.titles()
         XCTAssertEqual(titles, ["Unknown"])
         XCTAssertTrue(try XCTUnwrap(table.queue.problem).contains("No card found"))
+        XCTAssertEqual(table.model.newlyScannedCardCount, 1, "Results still counts the saved photo")
+        XCTAssertTrue(table.scan.identifiedCardsViewModel.recentCards.isEmpty, "The small note already says it")
+    }
+
+    func testACardThatWasFoundButNotRecognizedIsStillAnnounced() async throws {
+        let table = try makeTable(crops: 1) { _, _ in RecognizedCard(notes: "Not in the card data. Check the card.") }
+        await table.scan.enqueueCapturedImage(try makePayload(), cropEnabled: true)
+        _ = try await table.titles()
+        XCTAssertEqual(table.scan.identifiedCardsViewModel.recentCards.map(\.title), ["Unknown Card"])
+        XCTAssertEqual(table.model.newlyScannedCardCount, 1)
     }
 
     func testLocalFailureSaysWhy() async throws {
@@ -64,10 +74,11 @@ final class OfflineTableRecognitionTests: XCTestCase {
     func testALocalFailureGoesAwayByItselfAndStaysInResults() async throws {
         let table = try makeTable(crops: 1) { _, _ in throw OfflineError.missingAssets }
         table.queue.problemDuration = .milliseconds(300)
+        var wasShown = false
+        table.queue.onProblem = { [unowned queue = table.queue] _ in wasShown = queue.showsProblem }
         await table.scan.enqueueCapturedImage(try makePayload(), cropEnabled: true)
-        for _ in 0..<300 where table.queue.pendingCount > 0 { try await Task.sleep(for: .milliseconds(5)) }
-        XCTAssertTrue(table.queue.showsProblem)
-        for _ in 0..<300 where table.queue.showsProblem { try await Task.sleep(for: .milliseconds(10)) }
+        for _ in 0..<500 where !wasShown || table.queue.showsProblem { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertTrue(wasShown)
         XCTAssertFalse(table.queue.showsProblem)
         XCTAssertNil(table.queue.problem, "Nothing failed that could be retried")
         let titles = try await table.titles()

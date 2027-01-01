@@ -148,6 +148,8 @@ final class AutoScanViewModel {
     }
 
     private func setupRecognitionCallback() {
+        recognitionQueue.onPhotoWithoutCard = { [weak self] in self?.appModel?.recordScannedCard() }
+        recognitionQueue.onProblem = { [weak self] in self?.feedback.failed($0) }
         recognitionQueue.onCardIdentified = { [weak self] card in
             guard let self else { return }
             appModel?.recordScannedCard()

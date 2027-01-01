@@ -188,6 +188,8 @@ struct ScanView: View {
 
     private var captureControls: some View {
         VStack(spacing: 24) {
+            // First, so that nothing else moves when it goes away.
+            recognitionProblem
             if dynamicTypeSize.isAccessibilitySize {
                 recognitionStatus(showsThumbnail: false)
                     .frame(maxWidth: .infinity, minHeight: 44)
@@ -195,7 +197,6 @@ struct ScanView: View {
             if isAutoScanMode, let failure = autoScanViewModel.captureFailure {
                 StationCaptureFailureView(message: failure, retry: autoScanViewModel.captureManually)
             }
-            recognitionProblem
             if let failure = captureCoordinator.zoomFailure {
                 Button(action: captureCoordinator.retryZoom) {
                     Label(failure, systemImage: "arrow.clockwise").font(.caption)

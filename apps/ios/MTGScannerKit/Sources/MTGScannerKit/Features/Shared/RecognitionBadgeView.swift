@@ -107,6 +107,6 @@ struct RecognitionProblemView: View {
             .captureControlSurface(in: RoundedRectangle(cornerRadius: 13))
             .accessibilityAction(named: "Dismiss message", onDismiss)
             .accessibilityIdentifier("capture-recognition-problem")
-            .task(id: message) { AccessibilityNotification.Announcement(message).post() }
+            .allowsHitTesting(false)
     }
 }

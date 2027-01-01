@@ -102,13 +102,48 @@ final class RecognitionQueueTests: XCTestCase {
     func testAFailureLeavesTheScreenButStaysInTheMenu() async throws {
         let queue = makeFailingQueue()
         queue.problemDuration = .milliseconds(300)
+        var wasShown = false
+        queue.onProblem = { [unowned queue] _ in wasShown = queue.showsProblem }
         queue.enqueue(image: makeImage(), apiBaseURL: "http://localhost", modelContext: nil)
-        for _ in 0..<200 where queue.failedCount == 0 { try await Task.sleep(for: .milliseconds(5)) }
-        XCTAssertTrue(queue.showsProblem)
-        for _ in 0..<300 where queue.showsProblem { try await Task.sleep(for: .milliseconds(10)) }
+        for _ in 0..<500 where !wasShown || queue.showsProblem { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertTrue(wasShown)
         XCTAssertFalse(queue.showsProblem)
         XCTAssertNotNil(queue.problem, "The recognition menu still says why")
         XCTAssertEqual(queue.failedCount, 1)
+    }
+
+    func testALaterSuccessHidesTheNoteWhileAFailedScanWaits() async throws {
+        nonisolated(unsafe) var works = false
+        let queue = RecognitionQueue(recognize: { _, _, _, _ in
+            guard works else { throw URLError(.notConnectedToInternet) }
+            return RecognitionResult.sample
+        })
+        queue.problemDuration = .seconds(60)
+        queue.enqueue(image: makeImage(), apiBaseURL: "http://localhost", modelContext: nil)
+        for _ in 0..<500 where queue.failedCount == 0 { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertTrue(queue.showsProblem)
+        works = true
+        queue.enqueue(image: makeImage(), apiBaseURL: "http://localhost", modelContext: nil)
+        for _ in 0..<500 where queue.completedCount == 0 { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertFalse(queue.showsProblem)
+        XCTAssertEqual(queue.failedCount, 1)
+        XCTAssertNotNil(queue.problem, "The recognition menu still says why")
+    }
+
+    func testEachFailureIsSpokenInTheQueue() async throws {
+        let queue = makeFailingQueue()
+        let scan = AutoScanViewModel(detectorProvider: { nil }, recognitionQueue: queue)
+        var spoken = [String]()
+        scan.feedback.announce = { message, queued in
+            XCTAssertTrue(queued, "It must not interrupt the capture announcement")
+            spoken.append(message)
+        }
+        for _ in 0..<2 {
+            queue.enqueue(image: makeImage(), apiBaseURL: "http://localhost", modelContext: nil)
+        }
+        for _ in 0..<500 where spoken.count < 2 { try await Task.sleep(for: .milliseconds(10)) }
+        let reason = try XCTUnwrap(queue.problem)
+        XCTAssertEqual(spoken, [reason, reason])
     }
 
     func testASecondFailureIsShownForItsFullTime() async throws {

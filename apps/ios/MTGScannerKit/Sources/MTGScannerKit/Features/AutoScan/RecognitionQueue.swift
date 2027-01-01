@@ -29,6 +29,10 @@ final class RecognitionQueue {
 
     /// Called when a card is successfully identified. The callback receives each recognized card.
     var onCardIdentified: ((RecognizedCard) -> Void)?
+    /// Called when a photo without a card is saved as Unknown. `onProblem` tells the person about it.
+    var onPhotoWithoutCard: (() -> Void)?
+    /// Called with the reason each time a problem is shown, also when it is the same one again.
+    var onProblem: ((String) -> Void)?
 
     // MARK: - Configuration
 
@@ -248,7 +252,7 @@ final class RecognitionQueue {
                 id: scan.id, item: saved, capturedAt: job.capturedAt, sessionID: job.sessionID)
             // A replaced card was already counted and announced.
             guard earlier == nil else { return }
-            onCardIdentified?(scan.card)
+            if job.isCropped { onCardIdentified?(scan.card) } else { onPhotoWithoutCard?() }
         }
         completedCount += 1
     }
@@ -268,6 +272,7 @@ final class RecognitionQueue {
             guard !Task.isCancelled else { return }
             self?.hideProblem()
         }
+        onProblem?(reason)
     }
 
     /// Takes the message off the capture screen. Failed scans keep their reason for the recognition menu.
@@ -284,10 +289,9 @@ final class RecognitionQueue {
         report(reason, for: job)
     }
 
-    /// A success in a later photo clears an earlier problem unless failed scans are still waiting.
+    /// A success in a later photo takes an earlier problem off the screen.
     /// Another card in the same photo doesn't, because the failed one would be left unexplained.
     private func clearSettledProblem(after job: Job) {
-        guard failedCount == 0 else { return }
         if let problemPhotoTakenAt, job.photoTakenAt <= problemPhotoTakenAt { return }
         hideProblem()
     }

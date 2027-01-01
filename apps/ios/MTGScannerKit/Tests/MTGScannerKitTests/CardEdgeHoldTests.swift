@@ -56,6 +56,16 @@ final class CardEdgeHoldTests: XCTestCase {
         }
     }
 
+    func testTheOutlineOfAMovingCardKeepsItsSizeWhileOnlyInnerFramesAreFound() {
+        let finds = (0..<60).map { look in
+            (look % 6 < 2 ? Self.outer : Self.frame).offsetBy(dx: 8 * CGFloat(look), dy: 0)
+        }
+        for (look, outline) in follow(finds).enumerated() {
+            XCTAssertEqual(outline.minY, Self.outer.minY, accuracy: 1, "look \(look)")
+            XCTAssertEqual(outline.maxY, Self.outer.maxY, accuracy: 1, "look \(look)")
+        }
+    }
+
     func testTheOutlineOfAStillCardStaysStill() throws {
         let finds = try Self.recording.map { try find($0) }
         let outlines = follow(finds)

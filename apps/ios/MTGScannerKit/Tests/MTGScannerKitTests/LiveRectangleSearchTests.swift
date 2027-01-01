@@ -40,6 +40,28 @@ final class LiveRectangleSearchTests: XCTestCase {
         XCTAssertTrue(found.contains { matches($0, card) })
     }
 
+    func testARowOfThreeCardsShowsEveryCard() throws {
+        for isLandscape in [false, true] {
+            for gap: CGFloat in [3, 6, 10, 16, 24] {
+                let cards = (0..<3).map { index in
+                    let along = 200 + CGFloat(index) * (180 + gap)
+                    return isLandscape ? CGRect(x: along, y: 200, width: 180, height: 251)
+                        : CGRect(x: 200, y: along, width: 251, height: 180)
+                }
+                var search = LiveRectangleSearch()
+
+                let found = outlines(
+                    after: LiveRectangleSearch.parts.count, framesOf: try LiveFrame.make(showing: cards), in: &search,
+                    isLandscape: isLandscape)
+
+                for card in cards {
+                    XCTAssertTrue(
+                        found.contains { matches($0, card) }, "missed \(card), gap \(gap), landscape \(isLandscape)")
+                }
+            }
+        }
+    }
+
     func testCardsTakenAwayDisappearOnceEveryPartHadItsTurn() throws {
         let buffer = try LiveFrame.make(showing: page(cardSize: CGSize(width: 168, height: 120), spacing: 24))
         let empty = try LiveFrame.make(showing: [])
@@ -77,18 +99,19 @@ final class LiveRectangleSearchTests: XCTestCase {
         XCTAssertEqual(hidden + back, Array(repeating: 1, count: round * 4))
     }
 
-    /// The middle row is too tall for the overlap of the outer parts, and too small for the search of the whole
-    /// picture.
-    func testAPageHeldSidewaysShowsEveryCard() throws {
-        let cards = page(cardSize: CGSize(width: 172, height: 240), spacing: 24)
-        let buffer = try LiveFrame.make(showing: cards)
-        var search = LiveRectangleSearch()
+    /// The middle row is too tall for the overlap of the outer parts, so it needs the ones across the middle.
+    func testAPageShowsEveryCardWithThePhoneHeldSideways() throws {
+        for width: CGFloat in [165, 180, 200, 215] {
+            let cards = page(cardSize: CGSize(width: width, height: (width * 88 / 63).rounded()), spacing: 24)
+            var search = LiveRectangleSearch()
 
-        let found = outlines(
-            after: LiveRectangleSearch.parts.count, framesOf: buffer, in: &search, isLandscape: true)
+            let found = outlines(
+                after: LiveRectangleSearch.parts.count, framesOf: try LiveFrame.make(showing: cards), in: &search,
+                isLandscape: true)
 
-        for card in cards { XCTAssertTrue(found.contains { matches($0, card) }, "missed \(card)") }
-        XCTAssertEqual(found.count, cards.count)
+            for card in cards { XCTAssertTrue(found.contains { matches($0, card) }, "missed \(card)") }
+            XCTAssertEqual(found.count, cards.count, "cards \(width) wide")
+        }
     }
 
     func testAnOutlineNeverJumpsBackWhileThePhonePans() throws {

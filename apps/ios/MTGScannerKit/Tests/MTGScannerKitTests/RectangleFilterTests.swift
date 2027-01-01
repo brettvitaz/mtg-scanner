@@ -229,6 +229,49 @@ final class RectangleFilterTests: XCTestCase {
         }
     }
 
+    func testAPairStaysWhenVisionDrawsItsCardsTooSmall() {
+        // Found in a drawn frame: each card covers only 0.39 of the outline around both.
+        let boxes = [
+            CGRect(x: 192, y: 194, width: 263, height: 385),
+            CGRect(x: 205, y: 206, width: 238, height: 167),
+            CGRect(x: 205, y: 396, width: 238, height: 167)
+        ].map { CGRect(x: $0.minX / 1920, y: $0.minY / 1080, width: $0.width / 1920, height: $0.height / 1080) }
+
+        let found = filter.filter(boxes.map { makeObservation(box: $0, confidence: 0.9) }, isLandscape: false)
+
+        XCTAssertEqual(Set(found.map(\.boundingBox.origin.y)), Set(boxes[1...].map(\.origin.y)))
+    }
+
+    func testArtAndTextBoxOfATurnedCardAreNoPair() {
+        let card = CGRect(x: 0.2, y: 0.2, width: 0.12, height: 0.298)
+        let art = CGRect(x: 0.21, y: 0.21, width: card.width * 0.84, height: card.height * 0.44)
+        let textBox = CGRect(x: 0.21, y: 0.37, width: card.width * 0.84, height: card.height * 0.31)
+
+        let found = filter.filter(
+            [card, art, textBox].map { makeObservation(box: $0, confidence: 0.9) }, isLandscape: false)
+
+        XCTAssertTrue(found.isEmpty)
+    }
+
+    func testARowOfThreeCardsIsNoTurnedCard() {
+        let cards = (0..<3).map { CGRect(x: 200 + CGFloat($0) * 190, y: 200, width: 180, height: 251) }
+        for isLandscape in [false, true] {
+            // Held upright, the phone sees the row a quarter turn from how it looks on the screen.
+            let row = (isLandscape ? cards : cards.map {
+                CGRect(x: $0.minY, y: $0.minX, width: $0.height, height: $0.width)
+            }).map {
+                CGRect(x: $0.minX / 1920, y: $0.minY / 1080, width: $0.width / 1920, height: $0.height / 1080)
+            }
+            let outline = row.reduce(row[0]) { $0.union($1) }
+
+            let found = filter.filter(
+                ([outline] + row).map { makeObservation(box: $0, confidence: 0.9) }, isLandscape: isLandscape)
+
+            XCTAssertEqual(Set(found.map(\.boundingBox.origin.x)), Set(row.map(\.origin.x)), "landscape \(isLandscape)")
+            XCTAssertEqual(found.count, 3, "landscape \(isLandscape)")
+        }
+    }
+
     func testFilterSortsInTopLeftReadingOrder() {
         let bottomLeft = makeObservation(
             box: CGRect(x: 0.10, y: 0.10, width: 0.28, height: 0.40),

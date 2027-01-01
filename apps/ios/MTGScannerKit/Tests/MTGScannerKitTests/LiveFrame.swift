@@ -84,6 +84,9 @@ final class FrameFeed {
         timestamp += 1.0 / 30
         engine.process(frame, timestamp: timestamp)
         XCTAssertEqual(XCTWaiter.wait(for: [done], timeout: 10), .completed)
+        // The outlines arrive just before the engine is free again, and it skips a frame that comes too early.
+        // Asking for the mode waits for it.
+        _ = engine.currentDetectionMode
         return try XCTUnwrap(outlines)
     }
 }

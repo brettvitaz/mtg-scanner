@@ -1,6 +1,7 @@
 import CoreGraphics
+import Foundation
 
-/// Stabilizes raw per-frame card detections using three techniques:
+/// Stabilizes raw per-frame card detections using four techniques:
 ///
 /// 1. **Identity matching** — each raw detection is matched to the nearest tracked
 ///    card (by IoU) so smoothing is applied per-card identity rather than per-slot.
@@ -15,6 +16,8 @@ import CoreGraphics
 ///    visible through up to `gracePeriod` consecutive missed frames (covering brief
 ///    Vision detection gaps), and is removed after `dropFrames` total missed frames.
 ///    A card that isn't visible yet starts over after `newCardGracePeriod` missed frames.
+///
+/// 4. **Outer edge** — finds of a frame inside the card's border don't move the outline, see `CardEdgeHold`.
 ///
 /// Must be called from a single serial queue (visionQueue in CardDetectionEngine).
 final class CardTracker {
@@ -97,6 +100,7 @@ private final class Track {
     // MARK: State
 
     private(set) var smoothed: DetectedCard
+    private var edgeHold: CardEdgeHold
     private var missedFrames: Int = 0
     private var confirmedFrames: Int
     private let confirmThreshold: Int
@@ -114,6 +118,7 @@ private final class Track {
 
     init(initial: DetectedCard, confirmFrames: Int, gracePeriod: Int) {
         self.smoothed = initial
+        self.edgeHold = CardEdgeHold(initial)
         self.confirmedFrames = 1
         self.confirmThreshold = confirmFrames
         self.gracePeriod = gracePeriod
@@ -128,8 +133,9 @@ private final class Track {
         }
         // An earlier look only says that the card is still there, not where it is now.
         guard detection.timestamp > smoothed.timestamp else { return }
-        let rate = min(1, max(alpha, movedShare(to: detection) / CardTracker.fullMove))
-        smoothed = blend(from: smoothed, to: detection, alpha: rate)
+        let edge = edgeHold.outerEdge(for: detection)
+        let rate = min(1, max(alpha, movedShare(to: edge) / CardTracker.fullMove))
+        smoothed = blend(from: smoothed, to: edge, alpha: rate, timestamp: detection.timestamp)
     }
 
     func markMissed(dropFrames: Int) {
@@ -154,7 +160,9 @@ private final class Track {
 
     // MARK: EMA Blend
 
-    private func blend(from old: DetectedCard, to new: DetectedCard, alpha: CGFloat) -> DetectedCard {
+    private func blend(
+        from old: DetectedCard, to new: DetectedCard, alpha: CGFloat, timestamp: TimeInterval
+    ) -> DetectedCard {
         DetectedCard(
             boundingBox: blendRect(old.boundingBox, new.boundingBox, alpha: alpha),
             topLeft: blendPoint(old.topLeft, new.topLeft, alpha: alpha),
@@ -162,7 +170,7 @@ private final class Track {
             bottomRight: blendPoint(old.bottomRight, new.bottomRight, alpha: alpha),
             bottomLeft: blendPoint(old.bottomLeft, new.bottomLeft, alpha: alpha),
             confidence: old.confidence * Float(1 - alpha) + new.confidence * Float(alpha),
-            timestamp: new.timestamp
+            timestamp: timestamp
         )
     }
 

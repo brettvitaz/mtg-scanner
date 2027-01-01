@@ -58,6 +58,14 @@
       XCTAssertTrue(try result(.match, isNameSure: false).card(automatic: true).isNameUncertain)
     }
 
+    func testASavedCardRemembersThatItsFoilWasAssumed() throws {
+      for isAssumed in [true, false] {
+        let card = try result(.match, foil: true, isFoilAssumed: isAssumed).card(automatic: true)
+        XCTAssertEqual(card.foil, true)
+        XCTAssertEqual(CollectionItem(from: card).isFoilAssumed, isAssumed)
+      }
+    }
+
     func testStationDropsACardNamedOnlyByItsRulesText() throws {
       let held = result(.unlisted, nameScore: 0)
       XCTAssertFalse(held.isKept(automatic: true), "A card held in a hand shows its rules text too")
@@ -69,14 +77,14 @@
 
     private func result(
       _ verdict: OfflineVerdict, _ match: OfflineSameScan.Match? = nil, nameScore: Double = 1,
-      isNameSure: Bool = true
+      isNameSure: Bool = true, foil: Bool? = nil, isFoilAssumed: Bool = false
     ) -> OfflineRecognition {
       let row = OfflineCatalogRow(
         id: "example", name: "Storm Crow", set: "abc", collectorNumber: "7", artist: "", year: 2020,
         promo: false, odd: false, foil: nil)
       let choice = OfflineChoice(
-        row: row, confident: false, nameScore: nameScore, nameMargin: 3, printingMargin: 0, listMark: nil, foil: nil,
-        verdict: verdict, isNameSure: isNameSure)
+        row: row, confident: false, nameScore: nameScore, nameMargin: 3, printingMargin: 0, listMark: nil, foil: foil,
+        verdict: verdict, isNameSure: isNameSure, isFoilAssumed: isFoilAssumed)
       return OfflineRecognition(choice: choice, text: OfflineText(), seconds: [:], repeatMatch: match, details: nil)
     }
 

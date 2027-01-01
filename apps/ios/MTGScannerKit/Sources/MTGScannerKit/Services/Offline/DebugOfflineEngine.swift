@@ -50,6 +50,7 @@
       var card = try matchedCard(automatic: automatic)
       card.isNameUncertain = !choice.isNameSure || card.scryfallId == nil
       card.printingConfidence = choice.printingConfidence
+      card.isFoilAssumed = choice.isFoilAssumed
       return card
     }
 

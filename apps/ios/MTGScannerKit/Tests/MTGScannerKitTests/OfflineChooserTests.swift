@@ -82,9 +82,35 @@
       XCTAssertNil(try finish(nil, []))
     }
 
-    func testAnUnsurePrintingDoesNotDecideTheFinish() throws {
-      let rows = [row("a", set: "dom", number: "10", foil: true), row("b", set: "m19", number: "20", foil: true)]
-      XCTAssertNil(try choose(rows, scores: [0.9, 0.89], footer: []).foil)
+    func testAnUnsurePrintingOnlySettlesTheFinishWhenItOnlyComesInFoil() throws {
+      let finish = { (printing: Bool?) in
+        let rows = ["dom", "m19"].map { self.row($0, set: $0, number: "10", foil: printing) }
+        let choice = try self.choose(rows, scores: [0.9, 0.89], footer: [])
+        XCTAssertFalse(choice.confident)
+        return choice.foil
+      }
+      XCTAssertEqual(try finish(true), true, "A saved card has to exist")
+      XCTAssertNil(try finish(false), "The card can be a foil of another printing")
+      XCTAssertNil(try finish(nil))
+    }
+
+    func testFoilIsAssumedOnlyWhenNothingOnTheCardShowsIt() throws {
+      let rows = ["dom", "m19"].map { row($0, set: $0, number: "10", foil: true) }
+      XCTAssertTrue(try choose(rows, scores: [0.9, 0.89], footer: []).isFoilAssumed)
+      XCTAssertTrue(try choose([rows[0]], scores: [0.9], footer: []).isFoilAssumed, "A sure guess can be wrong too")
+      let marked = try choose(rows, scores: [0.9, 0.89], footer: [line("M19 * EN", y: 0.03)])
+      XCTAssertEqual(marked.foil, true)
+      XCTAssertFalse(marked.isFoilAssumed)
+      let both = ["dom", "m19"].map { row($0, set: $0, number: "10") }
+      XCTAssertFalse(try choose(both, scores: [0.9, 0.89], footer: []).isFoilAssumed)
+    }
+
+    func testACardThatIsNotInTheDataDoesNotTakeTheFinishOfItsGuess() throws {
+      let rows = ["dom", "m19"].map { row($0, set: $0, number: "10", foil: true) }
+      let choice = try choose(rows, scores: [0.68, 0.67], footer: [])
+      XCTAssertEqual(choice.verdict, .unlisted)
+      XCTAssertNil(choice.foil)
+      XCTAssertFalse(choice.isFoilAssumed)
     }
 
     // MARK: - Landing

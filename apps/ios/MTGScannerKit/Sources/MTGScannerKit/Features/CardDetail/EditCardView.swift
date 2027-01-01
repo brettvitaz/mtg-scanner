@@ -54,7 +54,7 @@ struct EditCardView: View {
         .sheet(item: $picker) { selection in
             AddCardView(
                 confirmTitle: "Use Card",
-                initialName: selection == .printing ? draft.printing.name : nil, initialFoil: draft.isFoil,
+                initialName: selection == .printing ? draft.printing.name : nil, initialFoil: draft.foilToKeep,
                 onPick: { draft.select($0, foil: $1) }, onAdd: { _ in }
             )
         }

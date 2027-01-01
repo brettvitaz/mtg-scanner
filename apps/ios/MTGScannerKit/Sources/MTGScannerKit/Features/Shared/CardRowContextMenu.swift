@@ -15,6 +15,8 @@ struct CardRowContextMenu<Content: View>: UIViewControllerRepresentable {
         let controller = UIHostingController(rootView: content)
         controller.view.backgroundColor = .clear
         controller.sizingOptions = .intrinsicContentSize
+        // A swiped row can slide under the tab bar. Resizing for that safe area restarts the list's layout forever.
+        controller.safeAreaRegions = []
         controller.view.addInteraction(UIContextMenuInteraction(delegate: context.coordinator))
         return controller
     }

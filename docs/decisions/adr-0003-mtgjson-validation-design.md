@@ -1,7 +1,7 @@
 # ADR-0003: MTGJSON Validation Design
 
 ## Status
-Accepted
+Accepted for the Python server only. The app recognizes cards on the phone; see [Server](README.md#server).
 
 ## Context
 AI recognition providers (OpenAI) sometimes return card names, set codes, or collector numbers that don't correspond to real Magic: The Gathering printings. The system needed a way to validate and normalize recognition output against authoritative card data without adding external API dependencies to the request path.

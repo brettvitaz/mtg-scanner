@@ -9,6 +9,8 @@ Monorepo for an iPhone-first Magic: The Gathering card scanning system.
 - Support human review/correction for uncertain recognitions
 - Build an evaluation loop that improves recognition quality over time
 
+What has been decided about the app, and why: [App decisions](docs/decisions/README.md).
+
 ## Repository layout
 - `apps/ios/` — SwiftUI app and runnable Xcode project
 - `services/api/` — FastAPI backend scaffold

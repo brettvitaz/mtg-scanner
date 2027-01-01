@@ -1,7 +1,7 @@
 # ADR-0001: Initial Monorepo Scaffold
 
 ## Status
-Accepted
+Accepted. Since 2026-12-31 the server is being taken out of the app; see [Server](README.md#server).
 
 ## Context
 The project needs a simple starting point for an iPhone-first card scanner with a backend recognition service. Early iteration speed and debuggability matter more than production completeness.

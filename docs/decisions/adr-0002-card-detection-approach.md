@@ -1,7 +1,9 @@
 # ADR-0002: Card Detection Approach
 
 ## Status
-Accepted
+Partly replaced. There is no separate binder mode or 3x3 grid any more: in photos, the card model finds every card,
+binder pages included ([#150](https://github.com/brettvitaz/mtg-scanner/pull/150)). See
+[Table and photos of several cards](README.md#table-and-photos-of-several-cards).
 
 ## Context
 The iOS app needs real-time card detection to locate MTG cards in the camera preview. The initial feature spec prescribed `VNDetectRectanglesRequest` (Apple Vision framework) for all detection modes. During implementation, rectangle detection proved insufficient for table mode — it struggled with overlapping cards, varied orientations, and low-contrast backgrounds (e.g., dark card art on dark surfaces).

@@ -13,6 +13,7 @@ import CoreGraphics
 ///    processed frames before its overlay becomes visible. A confirmed track stays
 ///    visible through up to `gracePeriod` consecutive missed frames (covering brief
 ///    Vision detection gaps), and is removed after `dropFrames` total missed frames.
+///    A card that isn't visible yet starts over after `newCardGracePeriod` missed frames.
 ///
 /// Must be called from a single serial queue (visionQueue in CardDetectionEngine).
 final class CardTracker {
@@ -34,6 +35,9 @@ final class CardTracker {
     /// Number of consecutive missed frames a confirmed track tolerates while
     /// remaining visible. Covers brief Vision detection gaps without popping.
     var gracePeriod: Int = 3
+
+    /// The same for a card that is not visible yet. Finds that come and go are often no cards, so this stays short.
+    static let newCardGracePeriod = 3
 
     // MARK: - Private State
 
@@ -96,8 +100,10 @@ private final class Track {
     /// Visible while confirmed AND within the grace period for missed frames.
     var isVisible: Bool { confirmedFrames >= confirmThreshold && missedFrames <= gracePeriod }
 
-    /// Remove unconfirmed tracks once they exceed the grace period without a match.
-    var shouldRemove: Bool { missedFrames > gracePeriod && confirmedFrames < confirmThreshold }
+    /// Remove unconfirmed tracks once they exceed their grace period without a match.
+    var shouldRemove: Bool {
+        missedFrames > CardTracker.newCardGracePeriod && confirmedFrames < confirmThreshold
+    }
 
     // MARK: Init
 

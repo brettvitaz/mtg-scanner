@@ -605,6 +605,7 @@
 		};
 /* End PBXProject section */
 
+/* Begin PBXShellScriptBuildPhase section */
 		FE0000000000000000000001 /* Write Build Info */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
@@ -618,17 +619,9 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/bash;
 			shellScript = "\"$SRCROOT/../../scripts/write-build-info.sh\" \"$SCRIPT_OUTPUT_FILE_0\"\n";
-		};/* End PBXShellScriptBuildPhase section */
-
-/* Begin PBXSourcesBuildPhase section */
-		A00000000000000000000007 /* Sources */ = {
-			isa = PBXSourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-				A00000000000000000000102 /* MTGScannerApp.swift in Sources */,
-			);
-			runOnlyForDeploymentPostprocessing = 0;
 		};
+/* End PBXShellScriptBuildPhase section */
+
 /* Begin PBXResourcesBuildPhase section */
 		A0000000000000000000000C /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
@@ -642,7 +635,6 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
-
 		F40000000000000000000001 /* Stage Offline Debug Assets */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
@@ -655,7 +647,17 @@
 			shellPath = /bin/bash;
 			shellScript = "set -eu\nif [ \"$CONFIGURATION\" != Debug ]; then exit 0; fi\nsource=\"$SRCROOT/../../tmp/offline-recognition/OfflineRecognition\"\ndestination=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/OfflineRecognition\"\nif [ -d \"$destination\" ]; then /bin/rm -rf \"$destination\"; fi\nif [ -f \"$source/manifest.json\" ]; then /usr/bin/ditto \"$source\" \"$destination\"; fi\n";
 		};
+/* End PBXShellScriptBuildPhase section */
 
+/* Begin PBXSourcesBuildPhase section */
+		A00000000000000000000007 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A00000000000000000000102 /* MTGScannerApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		A00000000000000000000037 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;

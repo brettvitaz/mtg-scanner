@@ -68,6 +68,9 @@ not visual approval. Refresh source anchors before implementation.
 
 ### 1. Use the same camera selection in both modes
 
+> Replaced on 2026-12-31: Table uses the main lens and Station the close-up lens. See
+> [ADR 0007](../decisions/adr-0007-auto-scan-focus-and-close-up-camera.md#one-lens-per-mode-2026-12-31).
+
 The user's later instruction was: “I think we need to make the modes use the same
 camera lens.” This supersedes the older brief's instruction to preserve separate
 mode-specific lens selection. Do not ask the user to decide again whether the

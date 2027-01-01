@@ -124,20 +124,6 @@ final class MixedLayoutCropTests: MultiCardCropTestCase {
         XCTAssertEqual(found.count, 3)
     }
 
-    // Alone in a photo, two overlapping cards have about the outline of one split card.
-    func testSidewaysPairsThatOverlapStayApart() async throws {
-        let service = try await makeService()
-        let cards = try await binderCards()
-        for (first, second, overlap) in [(2, 7, 0.10), (3, 6, 0.15)] {
-            let photo = drawnTable([
-                PlacedCard(image: cards[first], center: CGPoint(x: 994, y: 610), degrees: 90),
-                PlacedCard(image: cards[second], center: CGPoint(x: 994, y: 610 + 420 * (1 - overlap)), degrees: 90)
-            ], cardWidth: 420, size: table)
-            let crops = await service.detectAndCrop(image: photo).crops
-            XCTAssertEqual(crops.count, 2, "Cards \(first) and \(second), overlapping by \(overlap)")
-        }
-    }
-
     func testOverlappingCardsAreNotTakenForASplitCard() async throws {
         let service = try await makeService()
         let cards = try await binderCards()

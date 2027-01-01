@@ -22,6 +22,7 @@ final class CameraSessionManager: NSObject, CameraFrameSource, @unchecked Sendab
     init(session: AVCaptureSession) {
         self.session = session
         super.init()
+        observeRunning()
     }
 
     /// Called on the session queue for each delivered video frame.
@@ -49,7 +50,7 @@ final class CameraSessionManager: NSObject, CameraFrameSource, @unchecked Sendab
     let sessionQueue = DispatchQueue(label: "com.mtgscanner.camera-session", qos: .userInitiated)
 
     /// Set to `true` in tests to simulate a running session without real hardware.
-    /// In production this is always driven by `session.isRunning` via `start()`/`stop()`.
+    /// In production this follows `session.isRunning` while a screen wants photos.
     var isSessionReady = false
     // Confined to sessionQueue; navigation from an outgoing tab must not stop the new owner.
     var activeFrameOwner: UUID?
@@ -64,6 +65,8 @@ final class CameraSessionManager: NSObject, CameraFrameSource, @unchecked Sendab
     private let photoOutput = AVCapturePhotoOutput()
     private var isCaptureInFlight = false
     private var stopAfterCapture = false
+    private var wantsPhotos = false
+    private var runningObservation: NSKeyValueObservation?
     private var captureGeneration = 0
     private var _activeHandler: PhotoCaptureHandler?
     private(set) var captureDevice: AVCaptureDevice?
@@ -164,6 +167,9 @@ final class CameraSessionManager: NSObject, CameraFrameSource, @unchecked Sendab
         sessionQueue.async { [weak self] in
             guard let self else { return }
             guard self.isSessionReady, !self.isCaptureInFlight else {
+                let state = "wanted=\(self.wantsPhotos) running=\(self.session.isRunning) " +
+                    "interrupted=\(self.session.isInterrupted) inFlight=\(self.isCaptureInFlight)"
+                Self.focusLogger.error("Capture refused: \(state, privacy: .public)")
                 DispatchQueue.main.async { completion(.failure(.unavailable)) }
                 return
             }
@@ -458,11 +464,29 @@ extension CameraSessionManager {
     private func resumeSession() {
         stopAfterCapture = false
         if !session.isRunning { session.startRunning() }
-        isSessionReady = session.isRunning && captureDevice != nil
+        wantsPhotos = true
+        updateReadiness()
         if focusSettlingState == nil, let device = captureDevice {
             observeAdjustments(device)
             if !configureFocus(device, point: focusPoint) { print("[Camera] Could not restore continuous focus") }
         }
+    }
+
+    /// iOS can return the camera after `startRunning()` has come back, such as when the app reopens.
+    private func observeRunning() {
+        runningObservation = session.observe(\.isRunning) { [weak self] _, _ in
+            self?.sessionQueue.async { [weak self] in self?.updateReadiness() }
+        }
+    }
+
+    private func updateReadiness() {
+        guard wantsPhotos else { return }
+        isSessionReady = session.isRunning && (captureDevice != nil || suppressCaptureForTesting)
+    }
+
+    private func refusePhotos() {
+        wantsPhotos = false
+        isSessionReady = false
     }
 
     func shutDown(owner: UUID? = nil) {
@@ -484,7 +508,7 @@ extension CameraSessionManager {
 
     private func pauseOnSessionQueue() {
         stopAfterCapture = !captureVisible
-        isSessionReady = false
+        refusePhotos()
         if !captureVisible && !isCaptureInFlight { stopSession() }
     }
 
@@ -499,7 +523,7 @@ extension CameraSessionManager {
 
     private func stopOnSessionQueue() {
         stopAfterCapture = false
-        isSessionReady = false
+        refusePhotos()
         if isCaptureInFlight {
             captureGeneration &+= 1
             _activeHandler?.cancel()
@@ -511,7 +535,7 @@ extension CameraSessionManager {
 
     private func stopSession() {
         stopAfterCapture = false
-        isSessionReady = false
+        refusePhotos()
         clearFocusWait()
         if session.isRunning { session.stopRunning() }
     }

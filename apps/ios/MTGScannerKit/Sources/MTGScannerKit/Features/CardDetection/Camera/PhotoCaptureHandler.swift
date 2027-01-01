@@ -1,4 +1,5 @@
 import AVFoundation
+import OSLog
 import UIKit
 
 /// Owns the completion and AVCapturePhotoCaptureDelegate for exactly one photo capture.
@@ -9,6 +10,8 @@ import UIKit
 /// Both `cancel()` and `photoOutput(_:didFinishProcessingPhoto:)` are serialized through
 /// `sessionQueue` so the `completion` slot has a single writer at a time.
 final class PhotoCaptureHandler: NSObject, AVCapturePhotoCaptureDelegate, @unchecked Sendable {
+
+    private static let logger = Logger(subsystem: "com.mtgscanner", category: "CameraFocus")
 
     let generation: Int
     private let maxPhotoDimensions: CMVideoDimensions
@@ -60,6 +63,9 @@ final class PhotoCaptureHandler: NSObject, AVCapturePhotoCaptureDelegate, @unche
         didFinishProcessingPhoto photo: AVCapturePhoto,
         error: Error?
     ) {
+        if let error {
+            Self.logger.error("Capture \(self.generation) failed: \(error.localizedDescription, privacy: .public)")
+        }
         // Serialize completion mutation onto sessionQueue so cancel() and this delegate
         // callback cannot race — only one of them will find a non-nil completion.
         let payload: RecognitionImagePayload?

@@ -37,7 +37,8 @@ final class FoilTreatmentsTests: XCTestCase {
 
     @MainActor
     func testTheDetailPageFollowsTheShownFinish() {
-        let model = CardDetailViewModel(card: RecognizedCard(title: "Szarekh", foil: true, scryfallId: "a1"))
+        let card = RecognizedCard(title: "Szarekh", foil: true, scryfallId: "a1")
+        let model = CardDetailViewModel(card: card, cropImage: nil)
         model.treatments = FoilTreatments(lists: ["surgefoil": ["a1"]])
         XCTAssertEqual(model.finishName, "Surge foil")
         model.editFoil = false

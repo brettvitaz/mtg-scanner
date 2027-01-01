@@ -120,6 +120,36 @@
       }
     }
 
+    /// The pictures differ too little to tell a white border in warm light from a gold one.
+    func testAGoldBandDoesNotOverruleAnotherCardsNumber() throws {
+      let rows = [row("usg", "66", year: 1998, odd: false), row("7ed", "65", year: 2001, odd: false),
+        copy("wc00", "nl66", year: 2000)]
+      let scores: [Float] = [0.88, 0.88, 0.9]
+      XCTAssertFalse(try choose(rows, scores: scores, border: .gold, print: "65/350").confident)
+      let own = try choose(rows, scores: scores, border: .gold, print: "66/350")
+      XCTAssertEqual(own.row.set, "wc00")
+      XCTAssertTrue(own.confident)
+    }
+
+    func testTheBorderIsNotReadWhenThePrintedCodeIsAnOrdinaryCards() throws {
+      let rows = [row("m21", "65", year: 2020, odd: false), copy("wc00", "nl66", year: 2000)]
+      let choice = try choose(rows, border: .deep, print: "065/274 C", "M21 • EN David Martin")
+      XCTAssertEqual(choice.row.set, "m21")
+      XCTAssertTrue(choice.confident)
+      XCTAssertNil(choice.goldBorder)
+    }
+
+    func testANearTieOfThePicturesLeavesAnEnclosedGoldBandUnsure() throws {
+      let rows = [original, copy("wc01", "ar128")]
+      XCTAssertFalse(try choose(rows, scores: [0.9, 0.899], border: .enclosed).confident)
+      XCTAssertTrue(try choose(rows, scores: [0.9, 0.885], border: .enclosed).confident)
+    }
+
+    func testABorderThatCannotBeReadLeavesThePrintingUnsure() throws {
+      XCTAssertFalse(try choose([original, copy("wc01", "ar128")], border: nil).confident)
+      XCTAssertFalse(try choose([copy("wc01", "ar128")], border: nil).confident)
+    }
+
     func testCopiesFromSeveralDecksAreUnsure() throws {
       let rows = [original, copy("wc01", "ar128"), copy("wc02", "bk128", year: 2002)]
       let choice = try choose(rows, scores: [0.8, 0.9, 0.9], border: .gold)
@@ -169,12 +199,14 @@
         promo: false, odd: odd, foil: odd ? false : nil)
     }
 
-    private var text: OfflineText {
+    private var text: OfflineText { text(["Inc. 128/143"]) }
+
+    private func text(_ print: [String]) -> OfflineText {
       OfflineText(full: [
-        OfflineTextLine(text: "Fire", confidence: 1, x: 0.1, y: 0.92, width: 0.3, height: 0.04),
-        OfflineTextLine(
-          text: "Inc. 128/143", confidence: 1, x: 0.5, y: 0.04, width: 0.3, height: 0.02)
-      ])
+        OfflineTextLine(text: "Fire", confidence: 1, x: 0.1, y: 0.92, width: 0.3, height: 0.04)
+      ] + print.enumerated().map { index, line in
+        OfflineTextLine(text: line, confidence: 1, x: 0.05, y: 0.06 - 0.02 * Double(index), width: 0.3, height: 0.02)
+      })
     }
 
     private func search(_ rows: [OfflineCatalogRow]) -> OfflineSearchResult {
@@ -182,11 +214,13 @@
     }
 
     private func choose(
-      _ rows: [OfflineCatalogRow], scores: [Float]? = nil, border: OfflineGoldBorder.Reading?
+      _ rows: [OfflineCatalogRow], scores: [Float]? = nil, border: OfflineGoldBorder.Reading?,
+      print: String...
     ) throws -> OfflineChoice {
       let scores = Dictionary(uniqueKeysWithValues: zip(rows.map(\.id), scores ?? rows.map { _ in 0.9 }))
       return try OfflineChooser(catalog: rows, normalizer: OfflineTestSupport.normalizer()).choose(
-        search: OfflineSearchResult(top: rows, scores: scores), text: text, listMark: { nil }, goldBorder: { border })
+        search: OfflineSearchResult(top: rows, scores: scores), text: print.isEmpty ? text : text(print),
+        listMark: { nil }, goldBorder: { border })
     }
 
     /// A card with a border of 4% of its width and `left` in place of the border's left side, on a table that shows

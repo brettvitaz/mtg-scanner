@@ -141,7 +141,8 @@
         throw OfflineError.noCandidates
       }
       let border = applyGoldBorder(
-        rank(rowsByName[best.name] ?? [], footer: footer, image: image), image: image, goldBorder: goldBorder)
+        rank(rowsByName[best.name] ?? [], footer: footer, image: image), footer: footer, image: image,
+        goldBorder: goldBorder)
       let (star, stampScore) = border.isGold ? (StarDecision(ranked: border.ranked), nil) : try applyFoilMarks(
         border.ranked, footer: footer, image: image, foilStar: foilStar, promoStamp: promoStamp,
         isTight: { OfflineFraming.isTight(text.full) { (titles.matches($0)[best.name] ?? 0) >= Self.clearTitle } })
@@ -266,6 +267,10 @@
       return footer.sets.contains(code.set) && Self.reads(code.number, in: footer)
     }
 
+    private func readsNumber(of row: OfflineCatalogRow, _ footer: OfflineFooter) -> Bool {
+      Self.reads(Self.printedCode(row, normalizer).number, in: footer)
+    }
+
     private static func reads(_ number: String, in footer: OfflineFooter) -> Bool {
       let digits = number.filter { $0.isASCII && $0.isNumber }
       return footer.numbers.contains(number) || footer.numbers.contains(digits)
@@ -328,13 +333,21 @@
     /// A gold-bordered copy carries the original's small print, so only the border tells them apart. Copies from
     /// several decks differ only in a signature, which is not read.
     private func applyGoldBorder(
-      _ ranked: [Ranked], image: (OfflineCatalogRow) -> Double, goldBorder: () -> OfflineGoldBorder.Reading?
+      _ ranked: [Ranked], footer: OfflineFooter, image: (OfflineCatalogRow) -> Double,
+      goldBorder: () -> OfflineGoldBorder.Reading?
     ) -> BorderDecision {
       let gold = ranked.filter(\.row.hasGoldBorder)
       let others = ranked.filter { !$0.row.hasGoldBorder }
-      guard !gold.isEmpty, let reading = goldBorder() else { return BorderDecision(ranked: ranked) }
+      guard !gold.isEmpty else { return BorderDecision(ranked: ranked) }
+      // No copy has a printed set code.
+      if let best = others.first?.row, matchesCode(best, footer) { return BorderDecision(ranked: others) }
+      guard let reading = goldBorder() else { return BorderDecision(ranked: ranked, settled: false) }
       let lean = others.isEmpty ? 0 : closestPicture(gold, image) - closestPicture(others, image)
       if reading == .gold, lean >= 0 {
+        // A white border in warm light can look gold, but the number then belongs to another printing.
+        guard footer.numbers.isEmpty || gold.contains(where: { readsNumber(of: $0.row, footer) }) else {
+          return BorderDecision(ranked: ranked, reading: reading, settled: false)
+        }
         let isClear = others.isEmpty || lean >= Self.sureLean
         return BorderDecision(ranked: gold, reading: reading, isGold: true, settled: isClear && gold.count == 1)
       }
@@ -342,7 +355,7 @@
       let isOrdinary = switch reading {
       case .gold: lean < -Self.clearLean
       case .deep: false
-      case .enclosed: lean < 0
+      case .enclosed: lean < -Self.sureLean
       case .other: true
       }
       guard isOrdinary, !others.isEmpty else {

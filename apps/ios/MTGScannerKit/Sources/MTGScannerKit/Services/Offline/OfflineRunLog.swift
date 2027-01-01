@@ -17,6 +17,7 @@
       let printingConfidence: Double?
       let listMark: Double?
       let foilStar: Double?
+      let promoStamp: Double?
       let goldBorder: OfflineGoldBorder.Reading?
       let foil: Bool?
       let verdict: OfflineVerdict
@@ -68,9 +69,10 @@
         id: choice.row.id, name: choice.row.name, set: choice.row.set, number: choice.row.collectorNumber,
         confident: choice.confident, nameScore: choice.nameScore, nameMargin: choice.nameMargin,
         printingMargin: choice.printingMargin, printingConfidence: choice.printingConfidence,
-        listMark: choice.listMark, foilStar: choice.foilStar, goldBorder: choice.goldBorder,
-        foil: choice.foil, verdict: choice.verdict, repeated: result.isRepeat,
-        repeatCard: result.repeatMatch?.card, repeatEdge: result.repeatMatch?.edge,
+        listMark: choice.listMark, foilStar: choice.foilStar, promoStamp: choice.promoStamp,
+        goldBorder: choice.goldBorder,
+        foil: choice.foil, verdict: choice.verdict,
+        repeated: result.isRepeat, repeatCard: result.repeatMatch?.card, repeatEdge: result.repeatMatch?.edge,
         replaced: result.replacement?.reason,
         seconds: result.seconds,
         thermalState: ProcessInfo.processInfo.thermalState.rawValue, text: result.text)

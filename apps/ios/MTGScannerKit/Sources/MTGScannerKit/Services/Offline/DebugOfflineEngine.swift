@@ -91,6 +91,7 @@
         try resources.chooser.choose(
           search: search, text: text, rules: { try resources.rules().matches(text.topToBottom) },
           listMark: { try resources.listMark.score(pixels) }, foilStar: { try OfflineFoilStar.score(pixels) },
+          promoStamp: { try OfflinePromoStamp.score(pixels) },
           goldBorder: { OfflineGoldBorder.read(pixels) })
       }
       let scan = timer.measure("shrink") { try? OfflineSameScan(pixels) }

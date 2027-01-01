@@ -25,12 +25,17 @@
     private static let year = pattern(#"(?<!\d)(199\d|20[0-2]\d)(?!\d)"#)
     private static let collectorLine = pattern(#"(\d{3}|\ben\b|wi[sz])"#)
 
-    init(_ lines: [OfflineTextLine], validSets: Set<String>, normalizer: OfflineNormalizer) {
+    /// `halves` is the small print of a split card's halves. It says nothing about the corner, because a crop can cut
+    /// off part of the mark and still show the print beside it.
+    init(
+      _ lines: [OfflineTextLine], halves: [OfflineTextLine] = [], validSets: Set<String>,
+      normalizer: OfflineNormalizer
+    ) {
       let footer = lines.filter { $0.y + $0.height <= 0.2 }
-      for line in footer { read(line, validSets: validSets) }
+      for line in footer + halves { read(line, validSets: validSets) }
       // The code stands elsewhere on split cards, which print sideways.
-      for line in lines { readPromoCode(line, validSets: validSets) }
-      text = footer.map { normalizer.normalize($0.text) }.joined(separator: " ")
+      for line in lines + halves { readPromoCode(line, validSets: validSets) }
+      text = (footer + halves).map { normalizer.normalize($0.text) }.joined(separator: " ")
       let collector = footer.filter {
         $0.x < 0.45 && Self.first(Self.collectorLine, $0.text.lowercased()) != nil
       }

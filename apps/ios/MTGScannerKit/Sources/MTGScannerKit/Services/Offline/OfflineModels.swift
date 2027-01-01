@@ -73,6 +73,8 @@
     var full: [OfflineTextLine] = []
     var title: [OfflineTextLine] = []
     var footer: [OfflineTextLine] = []
+    /// The small print of a split card's halves, in coordinates of each half. Nil for other cards.
+    var halves: [OfflineTextLine]?
 
     /// Every line read on the card. The enlarged title comes last, because it repeats the top of the card.
     var topToBottom: [String] { (full.sorted { $0.y > $1.y } + title).map(\.text) }

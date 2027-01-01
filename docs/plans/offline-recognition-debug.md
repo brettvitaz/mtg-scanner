@@ -208,6 +208,14 @@ with the reference image of its pick (pick visible, so not blind).
   quarter of gold-framed cards become unsure. None of 530 saved scans changed. Cards that only exist with a gold
   border, such as bios and decklists, are unsure when it isn't seen. So is every card with such a copy when the
   border can't be read. No real gold-bordered card was scanned yet.
+- **Split cards:** they print sideways in an upright crop. `OfflineSplitCard` recognizes that from the
+  direction of the text, turns both halves upright and reads the small print and the FNM stamp on each,
+  plus the List mark under the left one. Since 2015 split cards carry their small print and List mark
+  where other cards do, so those places are still read too. The old foil star is not looked for.
+  On 613 published pictures of 94 sideways cards, some altered, 464 are right and sure (350 before), and
+  none that was right and sure before was lost. The print under a half doesn't prove that the List mark is
+  missing, because a slightly tight crop cuts off part of the mark first. Without a clear mark, the printing is
+  then unsure. On 160 cut or tilted pictures of ten split cards from The List, none became wrong and sure.
 - **Saved like other cards:** `details.sqlite` in the bundle holds what the API would add (set name,
   rarity, type, rules text, color identity, Card Kingdom links) for 108,367 printings; 6,304 of them
   have no rules text. At launch, `OfflineCardDetails.completeSavedCards` fills in cards that earlier

@@ -30,10 +30,11 @@
       }
     }
 
-    /// The best match from 0 to 1, or nil for a sideways crop.
-    func score(_ card: OfflinePixels) throws -> Double? {
+    /// The best match from 0 to 1, or nil for a sideways crop. Half of a split card needs the whole card's height,
+    /// because the mark has the same printed size there.
+    func score(_ card: OfflinePixels, cardHeight: Int? = nil) throws -> Double? {
       guard card.width <= card.height else { return nil }
-      let scale = Self.cardHeight / Double(card.height)
+      let scale = Self.cardHeight / Double(cardHeight ?? card.height)
       let region = try card.region([0, Self.corner.top, Self.corner.width, 1])
       let corner = OfflineGrayImage(
         region, width: max(1, Int((Double(region.width) * scale).rounded())),

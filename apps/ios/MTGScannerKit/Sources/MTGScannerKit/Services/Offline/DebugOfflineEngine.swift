@@ -87,12 +87,13 @@
       let search = try timer.measure("search") {
         try OfflineRetrieval.search(query, assets: resources.assets)
       }
-      let text = try readText(jpeg, pixels: pixels, top: search.top, timer: &timer)
+      let (text, split) = try readText(jpeg, pixels: pixels, top: search.top, timer: &timer)
       let choice = try timer.measure("choose") {
         try resources.chooser.choose(
           search: search, text: text, rules: { try resources.rules().matches(text.topToBottom) },
-          listMark: { try resources.listMark.score(pixels) }, foilStar: { try OfflineFoilStar.score(pixels) },
-          promoStamp: { try OfflinePromoStamp.score(pixels) },
+          listMark: { try split.map { try $0.listMark(resources.listMark) } ?? resources.listMark.score(pixels) },
+          foilStar: { try split == nil ? OfflineFoilStar.score(pixels) : nil },
+          promoStamp: { try split.map { try $0.promoStamp() } ?? OfflinePromoStamp.score(pixels) },
           goldBorder: { OfflineGoldBorder.read(pixels) })
       }
       let scan = timer.measure("shrink") { try? OfflineSameScan(pixels) }
@@ -114,16 +115,18 @@
 
     private func readText(
       _ jpeg: Data, pixels: OfflinePixels, top: [OfflineCatalogRow], timer: inout OfflineStageTimer
-    ) throws -> OfflineText {
+    ) throws -> (text: OfflineText, split: OfflineSplitCard?) {
       let words = Set(top.flatMap(\.aliases)).sorted()
-      return OfflineText(
-        full: try timer.measure("textCard") { try OfflineVision.lines(jpeg: jpeg, words: words) },
-        title: try timer.measure("textTitle") {
-          try OfflineVision.lines(in: OfflineVision.titleRegion, of: pixels, words: words)
-        },
-        footer: try timer.measure("textFooter") {
-          try OfflineVision.lines(in: OfflineVision.footerRegion, of: pixels, words: words)
-        })
+      let full = try timer.measure("textCard") { try OfflineVision.lines(jpeg: jpeg, words: words) }
+      let title = try timer.measure("textTitle") {
+        try OfflineVision.lines(in: OfflineVision.titleRegion, of: pixels, words: words)
+      }
+      let split = try timer.measure("turn") { try OfflineSplitCard(pixels, lines: full) }
+      let footer = try timer.measure("textFooter") {
+        try OfflineVision.lines(in: OfflineVision.footerRegion, of: pixels, words: words)
+      }
+      let halves = try timer.measure("textHalves") { try split?.footer(words: words) }
+      return (OfflineText(full: full, title: title, footer: footer, halves: halves), split)
     }
 
     private func loadedResources() throws -> OfflineResources {

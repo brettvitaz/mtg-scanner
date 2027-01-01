@@ -18,6 +18,17 @@ final class LiveRectangleSearchTests: XCTestCase {
         XCTAssertEqual(found.count, cards.count)
     }
 
+    /// The search of the whole picture often misses a card of this size, so a closer look has to show all of it.
+    func testACardFitsInOnePartWhereverItLies() {
+        let card = CGSize(width: 380 / frame.width, height: 280 / frame.height)
+        for x in stride(from: 0, through: 1 - card.width, by: 0.01) {
+            for y in stride(from: 0, through: 1 - card.height, by: 0.01) {
+                let place = CGRect(origin: CGPoint(x: x, y: y), size: card)
+                XCTAssertTrue(LiveRectangleSearch.parts.contains { $0.contains(place) }, "\(place)")
+            }
+        }
+    }
+
     func testALargeCardShowsInTheFirstFrame() throws {
         let card = CGRect(x: 610, y: 290, width: 700, height: 500)
         let buffer = try LiveFrame.make(showing: [card])
@@ -44,11 +55,12 @@ final class LiveRectangleSearchTests: XCTestCase {
         let feed = FrameFeed(engine: CardDetectionEngine())
         for _ in 0..<20 { _ = try feed.outlines(of: page) }
 
-        // Four frames until each part's finds are replaced, and four more until its next turn.
-        var counts = try (0..<8).map { _ in try feed.outlines(of: empty).count }
-        XCTAssertEqual(counts, Array(repeating: 9, count: 8))
+        // One round until each part's finds are replaced, and another until its next turn.
+        let twoRounds = LiveRectangleSearch.parts.count * 2
+        var counts = try (0..<twoRounds).map { _ in try feed.outlines(of: empty).count }
+        XCTAssertEqual(counts, Array(repeating: 9, count: twoRounds))
 
-        counts = try (0..<8).map { _ in try feed.outlines(of: empty).count }
+        counts = try (0..<twoRounds).map { _ in try feed.outlines(of: empty).count }
         XCTAssertEqual(counts.last, 0, "Outlines of cards that are gone must go too: \(counts)")
     }
 

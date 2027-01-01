@@ -179,15 +179,17 @@ with the reference image of its pick (pick visible, so not blind).
     more are sure and 1 is no longer.
 - **Gold borders:** World Championship decks and the Pro Tour Collector Set (1,320 printings of 624 names)
   copy ordinary cards down to the number. `OfflineGoldBorder` looks for a gold band at the edge of the crop, only
-  for cards with such a copy. A light wooden table has the same color, so a band with a black or white border
-  inside it doesn't count. Then the closest picture decides: if it is the original's, nothing changes, and
-  otherwise the printing is unsure. So is a band farther in, which may be the frame of a gold card, and a card
-  that was copied in several decks (211 names), because only a signature tells those apart.
+  for cards with such a copy. The closest picture has to agree, because a light wooden table has the same color
+  and warm light can turn a white border gold: the copy is sure only if its own picture is clearly closest.
+  A band with a black or white border inside it changes nothing when the original's picture is closest, and
+  otherwise leaves the printing unsure. So does a band farther in, which may be the frame of a gold card. Cards
+  copied in several decks (211 names) stay unsure, because only a signature tells those apart.
   *Altered pictures:* of 800 of gold-bordered cards, half tight and half loose on wood, dark and white tables, 490
-  were sure and wrong before and 14 are now; 143 are right and sure (none before). Of 1,600 of the same cards with
-  other borders, 13 of 773 right and sure results became unsure, and none became wrong. None of 530 saved scans
-  changed. Bios, decklists and other cards that only exist with a gold border are unsure when it isn't seen.
-  No real gold-bordered card was scanned yet.
+  were sure and wrong before and 16 are now; 92 are right and sure (none before). Of 1,600 of the same cards with
+  other borders, 13 of 773 right and sure results became unsure, and none became wrong. A reviewer altered 4,616
+  more with warm light, glare and sleeves: one became wrong and sure. In tight crops without any padding, about a
+  quarter of gold-framed cards become unsure. None of 530 saved scans changed. Cards that only exist with a gold
+  border, such as bios and decklists, are unsure when it isn't seen. No real gold-bordered card was scanned yet.
 - **Saved like other cards:** `details.sqlite` in the bundle holds what the API would add (set name,
   rarity, type, rules text, color identity, Card Kingdom links) for 108,367 printings; 6,304 of them
   have no rules text. At launch, `OfflineCardDetails.completeSavedCards` fills in cards that earlier

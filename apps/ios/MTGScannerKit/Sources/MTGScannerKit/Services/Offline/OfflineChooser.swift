@@ -54,6 +54,7 @@
     private struct BorderDecision {
       let ranked: [Ranked]
       var reading: OfflineGoldBorder.Reading?
+      var isGold = false
       /// False when the border is unclear, or when several gold-bordered copies exist.
       var settled = true
     }
@@ -73,6 +74,10 @@
 
     /// Image similarity relative to the best image match, on the same scale as the other evidence.
     private static let imageWeight = 12.0
+    /// Of 527 altered pictures with a visible gold border, 2 leaned this far to the original's picture.
+    private static let clearLean = 0.04 * imageWeight
+    /// A gold border is sure when the picture leans this far to its own copy. In very warm light white looks gold.
+    private static let sureLean = 0.01 * imageWeight
     private static let oddPenalty = 4.0
     /// Unsure results below this match no printing in the data. A real French card matched at 0.787.
     private static let listedSimilarity: Float = 0.75
@@ -128,7 +133,7 @@
       }
       let border = applyGoldBorder(
         rank(rowsByName[best.name] ?? [], footer: footer, image: image), image: image, goldBorder: goldBorder)
-      let star = border.reading == .gold ? StarDecision(ranked: border.ranked) : try applyFoilStar(
+      let star = border.isGold ? StarDecision(ranked: border.ranked) : try applyFoilStar(
         border.ranked, footer: footer, image: image, foilStar: foilStar,
         isTight: { OfflineFraming.isTight(text.full) { (titles.matches($0)[best.name] ?? 0) >= Self.clearTitle } })
       let list = try applyListMark(star.ranked, showsCorner: footer.showsCorner, listMark: listMark)
@@ -267,16 +272,26 @@
       let gold = ranked.filter(\.row.hasGoldBorder)
       let others = ranked.filter { !$0.row.hasGoldBorder }
       guard !gold.isEmpty, let reading = goldBorder() else { return BorderDecision(ranked: ranked) }
-      guard reading != .gold else {
-        return BorderDecision(ranked: gold, reading: reading, settled: gold.count == 1)
+      let lean = others.isEmpty ? 0 : closestPicture(gold, image) - closestPicture(others, image)
+      if reading == .gold, lean >= 0 {
+        let isClear = others.isEmpty || lean >= Self.sureLean
+        return BorderDecision(ranked: gold, reading: reading, isGold: true, settled: isClear && gold.count == 1)
       }
-      // An ordinary card on a wooden table looks the same, but its picture is then closer to the original's.
-      let isOrdinary = reading == .other
-        || (reading == .enclosed && ranked.max { image($0.row) < image($1.row) }?.row.hasGoldBorder == false)
+      // A wooden table or warm light can look like a gold border, but the picture is then closer to the original's.
+      let isOrdinary = switch reading {
+      case .gold: lean < -Self.clearLean
+      case .deep: false
+      case .enclosed: lean < 0
+      case .other: true
+      }
       guard isOrdinary, !others.isEmpty else {
         return BorderDecision(ranked: ranked, reading: reading, settled: false)
       }
       return BorderDecision(ranked: others, reading: reading)
+    }
+
+    private func closestPicture(_ ranked: [Ranked], _ image: (OfflineCatalogRow) -> Double) -> Double {
+      ranked.map { image($0.row) }.max() ?? -.infinity
     }
 
     // MARK: - Old foils

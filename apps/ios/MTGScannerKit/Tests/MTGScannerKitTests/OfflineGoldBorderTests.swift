@@ -65,10 +65,14 @@
     // MARK: - Printing
 
     func testAGoldBorderSelectsTheDeckCopyOverTheOriginal() throws {
-      let choice = try choose([original, copy("wc01", "ar128")], border: .gold)
+      let rows = [original, copy("wc01", "ar128")]
+      let choice = try choose(rows, scores: [0.88, 0.9], border: .gold)
       XCTAssertEqual(choice.row.set, "wc01")
       XCTAssertTrue(choice.confident)
       XCTAssertEqual(choice.goldBorder, .gold)
+      let open = try choose(rows, scores: [0.9, 0.9], border: .gold)
+      XCTAssertEqual(open.row.set, "wc01")
+      XCTAssertFalse(open.confident, "The picture must agree")
     }
 
     func testAnotherBorderKeepsTheOriginalSure() throws {
@@ -91,8 +95,26 @@
       XCTAssertFalse(try choose(rows, scores: [0.88, 0.9], border: .enclosed).confident)
     }
 
+    /// Warm light can make a white border look gold.
+    func testAGoldBandIsNotEnoughWhenThePictureIsTheOriginals() throws {
+      let rows = [original, copy("wc01", "ar128")]
+      let close = try choose(rows, scores: [0.9, 0.89], border: .gold)
+      XCTAssertEqual(close.row.set, "apc")
+      XCTAssertFalse(close.confident)
+      let clear = try choose(rows, scores: [0.9, 0.84], border: .gold)
+      XCTAssertEqual(clear.row.set, "apc")
+      XCTAssertTrue(clear.confident)
+    }
+
+    func testACardThatOnlyExistsWithAGoldBorderIsSureOnlyWhenItIsSeen() throws {
+      for border in [OfflineGoldBorder.Reading.gold, .deep, .enclosed, .other] {
+        XCTAssertEqual(try choose([copy("wc01", "ar128")], border: border).confident, border == .gold, border.rawValue)
+      }
+    }
+
     func testCopiesFromSeveralDecksAreUnsure() throws {
-      let choice = try choose([original, copy("wc01", "ar128"), copy("wc02", "bk128", year: 2002)], border: .gold)
+      let rows = [original, copy("wc01", "ar128"), copy("wc02", "bk128", year: 2002)]
+      let choice = try choose(rows, scores: [0.8, 0.9, 0.9], border: .gold)
       XCTAssertTrue(choice.row.hasGoldBorder)
       XCTAssertFalse(choice.confident, "Only a signature tells the decks apart")
     }

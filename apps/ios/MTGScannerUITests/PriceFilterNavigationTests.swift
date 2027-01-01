@@ -6,9 +6,8 @@ final class PriceFilterNavigationTests: XCTestCase {
     func testToolbarCommitsNavigatesAndBlocksInvalidCompletion() {
         continueAfterFailure = false
         let app = launch("pricing-filter-editing")
-        defer { app.terminate() }
         let minimum = app.textFields["Min Retail"]
-        XCTAssertTrue(minimum.waitForExistence(timeout: 5))
+        XCTAssertTrue(minimum.appears(within: 5))
         XCTAssertEqual(minimum.value as? String, ".50")
         XCTAssertFalse(app.buttons["price-previous"].isEnabled)
         app.buttons["price-next"].tap()
@@ -16,7 +15,7 @@ final class PriceFilterNavigationTests: XCTestCase {
         let maximum = app.textFields["Max Retail"]
         maximum.typeText("1.2.3")
         app.buttons["price-keyboard-done"].tap()
-        XCTAssertTrue(error(in: app).waitForExistence(timeout: 3))
+        XCTAssertTrue(error(in: app).appears(within: 3))
         XCTAssertEqual(maximum.value as? String, "1.2.3")
         maximum.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 5) + "2")
         app.buttons["price-previous"].tap()
@@ -26,38 +25,36 @@ final class PriceFilterNavigationTests: XCTestCase {
         app.buttons["price-next"].tap()
         XCTAssertFalse(app.buttons["price-next"].isEnabled)
         app.buttons["price-keyboard-done"].tap()
-        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3))
+        XCTAssertTrue(app.keyboards.firstMatch.disappears(within: 3))
     }
 
     func testSheetDoneValidatesResetClearsAndReopeningLoadsCommittedValues() {
         continueAfterFailure = false
         let app = launch("pricing-results")
-        defer { app.terminate() }
         let minimum = openFilter(in: app)
         minimum.tap()
         waitForKeyboardLayout(in: app)
         XCTAssertEqual(minimum.value as? String, "")
         minimum.typeText("1.2.3")
         app.buttons["price-filter-done"].tap()
-        XCTAssertTrue(error(in: app).waitForExistence(timeout: 3))
+        XCTAssertTrue(error(in: app).appears(within: 3))
         XCTAssertTrue(app.buttons["price-filter-done"].exists)
         waitForKeyboardLayout(in: app)
         minimum.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 5) + ".50")
         app.buttons["price-filter-done"].tap()
-        XCTAssertTrue(app.buttons["price-filter-done"].waitForNonExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["price-filter-done"].disappears(within: 3))
         let reopened = openFilter(in: app)
         XCTAssertEqual(reopened.value as? String, "0.50")
         app.buttons["price-filter-reset"].tap()
         XCTAssertEqual(reopened.value as? String, "Any")
         XCTAssertFalse(error(in: app).exists)
         app.buttons["price-filter-done"].tap()
-        XCTAssertTrue(app.buttons["price-filter-done"].waitForNonExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["price-filter-done"].disappears(within: 3))
     }
 
     func testFirstSeparatorAndHardwareReturn() {
         continueAfterFailure = false
         let app = launch("pricing-filter")
-        defer { app.terminate() }
         let minimum = revealMinimum(in: app)
         minimum.tap()
         minimum.typeText(".")
@@ -67,23 +64,22 @@ final class PriceFilterNavigationTests: XCTestCase {
         app.textFields["Max Retail"].typeText("2\n")
         app.textFields["Min Buylist"].typeText("1\n")
         app.textFields["Max Buylist"].typeText("3\n")
-        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3))
+        XCTAssertTrue(app.keyboards.firstMatch.disappears(within: 3))
         XCTAssertEqual(app.textFields["Max Buylist"].value as? String, "3.00")
     }
 
     func testEachClearButtonEmptiesOnlyItsFieldAndKeepsEditing() {
         continueAfterFailure = false
         let app = launch("pricing-filter-editing")
-        defer { app.terminate() }
         let labels = ["Min Retail", "Max Retail", "Min Buylist", "Max Buylist"]
         for (index, label) in labels.enumerated() {
             let field = app.textFields[label]
             if index > 0 { field.typeText("2") }
             let clear = app.buttons["Clear " + label]
-            XCTAssertTrue(clear.waitForExistence(timeout: 3))
+            XCTAssertTrue(clear.appears(within: 3))
             clear.tap()
             XCTAssertEqual(field.value as? String, "")
-            XCTAssertTrue(clear.waitForNonExistence(timeout: 3))
+            XCTAssertTrue(clear.disappears(within: 3))
             field.typeText("3")
             XCTAssertEqual(field.value as? String, "3")
             XCTAssertTrue(clear.exists)
@@ -97,10 +93,9 @@ final class PriceFilterNavigationTests: XCTestCase {
     func testClearRemovesInvalidDraftErrorAndKeepsKeyboardOpen() {
         continueAfterFailure = false
         let app = launch("pricing-filter-invalid")
-        defer { app.terminate() }
-        XCTAssertTrue(error(in: app).waitForExistence(timeout: 5))
+        XCTAssertTrue(error(in: app).appears(within: 5))
         app.buttons["Clear Min Retail"].tap()
-        XCTAssertTrue(error(in: app).waitForNonExistence(timeout: 3))
+        XCTAssertTrue(error(in: app).disappears(within: 3))
         XCTAssertEqual(app.textFields["Min Retail"].value as? String, "")
         XCTAssertTrue(app.keyboards.firstMatch.exists)
         app.textFields["Min Retail"].typeText(".50")
@@ -110,8 +105,7 @@ final class PriceFilterNavigationTests: XCTestCase {
     func testClearingAnotherFieldMovesEditingToThatField() {
         continueAfterFailure = false
         let app = launch("pricing-filter-editing")
-        defer { app.terminate() }
-        XCTAssertTrue(app.buttons["price-next"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["price-next"].appears(within: 5))
         app.buttons["price-next"].tap()
         app.textFields["Max Retail"].typeText("2")
         app.buttons["price-next"].tap()
@@ -124,7 +118,6 @@ final class PriceFilterNavigationTests: XCTestCase {
     func testEmptyFocusTypingAndClearKeepLayoutStable() {
         continueAfterFailure = false
         let app = launch("pricing-filter")
-        defer { app.terminate() }
         let field = revealMinimum(in: app)
         XCTAssertEqual(field.value as? String, "Any")
         capture("Empty-unfocused")
@@ -155,14 +148,15 @@ final class PriceFilterNavigationTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-UI_PREVIEW_ROUTE", "pricing-filter-editing",
                                "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        // The text size belongs to this launch, so the next test must not go on using it. A failure skips `defer`.
+        addTeardownBlock { @MainActor in app.terminate() }
         app.launch()
         waitForKeyboardLayout(in: app)
-        defer { app.terminate() }
         let field = app.textFields["Min Retail"]
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertTrue(field.appears(within: 5))
         XCTAssertGreaterThan(field.frame.height, 40, "The test must exercise accessibility-sized text")
         let next = app.buttons["price-next"]
-        XCTAssertTrue(next.waitForExistence(timeout: 3))
+        XCTAssertTrue(next.appears(within: 3))
         XCTAssertTrue(next.isHittable)
         app.buttons["Clear Min Retail"].tap()
         XCTAssertEqual(field.value as? String, "")
@@ -171,7 +165,7 @@ final class PriceFilterNavigationTests: XCTestCase {
         XCTAssertEqual(field.value as? String, "2.00")
         app.buttons["price-previous"].tap()
         app.buttons["price-keyboard-done"].tap()
-        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3))
+        XCTAssertTrue(app.keyboards.firstMatch.disappears(within: 3))
     }
 
     private func capture(_ name: String) {
@@ -183,8 +177,7 @@ final class PriceFilterNavigationTests: XCTestCase {
 
     private func launch(_ route: String) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-UI_PREVIEW_ROUTE", route]
-        app.launch()
+        showFixture(route, in: app)
         if route == "pricing-filter-editing" || route == "pricing-filter-invalid" {
             waitForKeyboardLayout(in: app)
         }
@@ -192,9 +185,10 @@ final class PriceFilterNavigationTests: XCTestCase {
     }
 
     private func waitForKeyboardLayout(in app: XCUIApplication, allowingIPadKeyboardIssue: Bool = false) {
-        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.keyboards.firstMatch.appears(within: 5))
         var previousFrame = CGRect.zero
-        let settled = NSPredicate { _, _ in
+        // Two equal frames count as settled, so leave time between looks for the keyboard to move.
+        let settled = waitUntil(timeout: 5, interval: 0.3) {
             let field = app.textFields["Min Retail"]
             let frame = field.frame
             let toolbar = app.buttons["price-keyboard-done"]
@@ -203,18 +197,16 @@ final class PriceFilterNavigationTests: XCTestCase {
             return stable && field.isHittable && field.placeholderValue != "Any"
                 && toolbar.isHittable && frame.maxY <= toolbar.frame.minY
         }
-        let ready = XCTNSPredicateExpectation(predicate: settled, object: nil)
-        let result = XCTWaiter.wait(for: [ready], timeout: 5)
-        if result != .completed { capture("Keyboard-layout-timeout") }
-        XCTAssertEqual(result, .completed)
-        let keyboardReady = XCTNSPredicateExpectation(
-            predicate: NSPredicate { _, _ in app.keyboards.firstMatch.keys["1"].isHittable }, object: nil
-        )
-        let keyboardResult = XCTWaiter.wait(for: [keyboardReady], timeout: 5)
+        if !settled { capture("Keyboard-layout-timeout") }
+        XCTAssertTrue(settled)
+        let expectsIPadIssue = allowingIPadKeyboardIssue && UIDevice.current.userInterfaceIdiom == .pad
+        // Give the keyboard time to minimize after Clear, or the check below could come too early to notice.
+        if allowingIPadKeyboardIssue { settle() }
+        let keysAreReady = waitUntil(timeout: 5) { app.keyboards.firstMatch.keys["1"].isHittable }
         let assertKeyboardVisible = {
-            XCTAssertEqual(keyboardResult, .completed, "Software keyboard keys must remain tappable")
+            XCTAssertTrue(keysAreReady, "Software keyboard keys must remain tappable")
         }
-        if allowingIPadKeyboardIssue, UIDevice.current.userInterfaceIdiom == .pad {
+        if expectsIPadIssue {
             XCTExpectFailure("iPadOS can minimize the keyboard after Clear in a SwiftUI List; deferred") {
                 assertKeyboardVisible()
             }
@@ -225,16 +217,16 @@ final class PriceFilterNavigationTests: XCTestCase {
 
     private func openFilter(in app: XCUIApplication) -> XCUIElement {
         let filter = app.buttons["Filter cards"]
-        XCTAssertTrue(filter.waitForExistence(timeout: 5))
+        XCTAssertTrue(filter.appears(within: 5))
         filter.tap()
-        XCTAssertTrue(app.buttons["price-filter-done"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["price-filter-done"].appears(within: 5))
         return revealMinimum(in: app)
     }
 
     private func revealMinimum(in app: XCUIApplication) -> XCUIElement {
         let minimum = app.textFields["Min Retail"]
         for _ in 0..<8 {
-            if minimum.isHittable, app.frame.contains(minimum.frame) { return minimum }
+            if minimum.isOnScreen, app.frame.contains(minimum.frame) { return minimum }
             app.swipeUp()
         }
         XCTFail("Min Retail did not become visible")

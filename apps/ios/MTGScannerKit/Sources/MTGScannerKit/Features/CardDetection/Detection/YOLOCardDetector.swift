@@ -33,9 +33,15 @@ final class YOLOCardDetector {
 
     // MARK: - Init
 
-    init?() {
+    convenience init?() {
+        guard let modelURL = Bundle.main.url(forResource: "MTGCardDetector", withExtension: "mlmodelc") else {
+            return nil
+        }
+        self.init(modelURL: modelURL)
+    }
+
+    init?(modelURL: URL) {
         guard
-            let modelURL = Bundle.main.url(forResource: "MTGCardDetector", withExtension: "mlmodelc"),
             let mlModel = try? MLModel(contentsOf: modelURL),
             let vnModel = try? VNCoreMLModel(for: mlModel)
         else { return nil }

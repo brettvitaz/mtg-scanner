@@ -59,6 +59,17 @@ struct RectangleFilter {
     /// Minimum larger/smaller area ratio required before containment suppression fires.
     static let containmentAreaRatioThreshold: CGFloat = 1.50
 
+    /// A card's art covers about 0.37 of it. Two cards side by side also look like one turned card, but each
+    /// covers nearly half of it.
+    static let largestPartOfCard: CGFloat = 0.42
+    /// How much smaller one card of a pair may look, and how much their boxes may overlap. A text box has about 0.7 of
+    /// the art's size.
+    static let smallestShareInPair: CGFloat = 0.85
+    static let overlapInPair: CGFloat = 0.1
+    /// Art and text boxes span most of a card's short side. Cards on a mat or a page span less of it.
+    static let partSpan: CGFloat = 0.7
+    static let bufferAspectRatio: CGFloat = 1920.0 / 1080.0
+
     static let hintedCropMinAreaRatio: CGFloat = 0.60
     static let hintedCropMinHintCoverage: CGFloat = 0.45
     static let hintedCropMinCandidateCoverage: CGFloat = 0.50
@@ -109,7 +120,7 @@ struct RectangleFilter {
 
     func filterResult(_ observations: [VNRectangleObservation], isLandscape: Bool) -> FilterResult {
         let result = rankedResult(
-            observations,
+            droppingPartsOfTurnedCards(observations, isLandscape: isLandscape),
             isLandscape: isLandscape,
             visionHint: nil,
             preferSingle: false
@@ -178,6 +189,42 @@ struct RectangleFilter {
 }
 
 private extension RectangleFilter {
+    /// The art and text box of a card lying across the phone have an upright card's shape. The card itself
+    /// fails the shape check, so its parts have to go before that.
+    func droppingPartsOfTurnedCards(
+        _ observations: [VNRectangleObservation], isLandscape: Bool
+    ) -> [VNRectangleObservation] {
+        let turned = observations.filter {
+            $0.confidence >= Self.minConfidence && isCardAspectRatio($0, isLandscape: !isLandscape)
+                && hasCardShapeInPixels($0)
+        }
+        return observations.filter { part in
+            !turned.contains { card in
+                let parts = observations.map(\.boundingBox).filter { Self.isPart($0, ofCard: card.boundingBox) }
+                return parts.contains(part.boundingBox) && !parts.contains { Self.areAPair($0, part.boundingBox) }
+            }
+        }
+    }
+
+    /// The shape check above is loose enough to take a row of three cards (0.47) for one card (0.72).
+    func hasCardShapeInPixels(_ observation: VNRectangleObservation) -> Bool {
+        guard let ratio = edgeAspectRatio(observation, width: Self.bufferAspectRatio) else { return false }
+        return abs(ratio / Self.targetAspectRatio - 1) <= Self.cropAspectRatioTolerance
+    }
+
+    /// Two cards side by side, which together look like one turned card. A card's art and text box differ more in size.
+    static func areAPair(_ one: CGRect, _ other: CGRect) -> Bool {
+        let areas = [area(of: one), area(of: other)].sorted()
+        return areas[0] >= areas[1] * smallestShareInPair && iou(one, other) < overlapInPair
+    }
+
+    static func isPart(_ part: CGRect, ofCard card: CGRect) -> Bool {
+        let isUpright = card.width * bufferAspectRatio < card.height
+        let span = isUpright ? part.width / card.width : part.height / card.height
+        return span >= partSpan && area(of: part) <= area(of: card) * largestPartOfCard
+            && containmentRatio(of: part, in: card) >= containmentThreshold
+    }
+
     private func applyNMS(to candidates: [VNRectangleObservation]) -> [VNRectangleObservation] {
         var accepted: [VNRectangleObservation] = []
         for obs in candidates {
@@ -236,21 +283,19 @@ private extension RectangleFilter {
         return ratio >= lower && ratio <= upper
     }
 
-    private func edgeAspectRatio(_ obs: VNRectangleObservation) -> CGFloat? {
-        let topEdge = dist(obs.topLeft, obs.topRight)
-        let bottomEdge = dist(obs.bottomLeft, obs.bottomRight)
-        let leftEdge = dist(obs.topLeft, obs.bottomLeft)
-        let rightEdge = dist(obs.topRight, obs.bottomRight)
+    /// `width` is the picture's width when its height is 1.
+    private func edgeAspectRatio(_ obs: VNRectangleObservation, width: CGFloat = 1) -> CGFloat? {
+        func length(_ a: CGPoint, _ b: CGPoint) -> CGFloat { hypot((a.x - b.x) * width, a.y - b.y) }
+        let topEdge = length(obs.topLeft, obs.topRight)
+        let bottomEdge = length(obs.bottomLeft, obs.bottomRight)
+        let leftEdge = length(obs.topLeft, obs.bottomLeft)
+        let rightEdge = length(obs.topRight, obs.bottomRight)
 
         let avgWidth = (topEdge + bottomEdge) / 2
         let avgHeight = (leftEdge + rightEdge) / 2
         guard avgWidth > 0, avgHeight > 0 else { return nil }
 
         return min(avgWidth, avgHeight) / max(avgWidth, avgHeight)
-    }
-
-    private func dist(_ a: CGPoint, _ b: CGPoint) -> CGFloat {
-        hypot(a.x - b.x, a.y - b.y)
     }
 
     private func hintSupportScore(_ rect: CGRect, hint: CGRect) -> CGFloat {

@@ -302,12 +302,14 @@ private extension CollectionDetailView {
     }
 
     func toggleFoil(_ item: CollectionItem) {
-        if item.toggleFoilIfNoDuplicate(in: collection.items) {
-            Task { await appModel.refreshPrice(for: item) }
+        Task {
+            guard await appModel.canToggleFoil(item), item.toggleFoilIfNoDuplicate(in: collection.items) else {
+                UINotificationFeedbackGenerator().notificationOccurred(.warning)
+                return
+            }
             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
             collection.updatedAt = Date()
-        } else {
-            UINotificationFeedbackGenerator().notificationOccurred(.warning)
+            await appModel.refreshPrice(for: item)
         }
     }
 

@@ -14,10 +14,11 @@ The iOS code is split into two parts:
 
 1. `CameraSessionManager` delivers `CMSampleBuffer` frames on a dedicated serial queue.
 2. `CardDetectionEngine` processes frames on `visionQueue` (one in flight at a time — drops excess frames).
-3. **Scan mode**: `VNDetectRectanglesRequest` → `RectangleFilter`, with throttled YOLO validation through `ScanYOLOValidationState`.
-4. **Auto Scan mode**: `YOLOCardDetector` detects cards for the scanning-station flow. Convert its top-left-origin boxes into Vision bottom-left-origin coordinates before tracking.
-5. `CardTracker` smooths results with EMA on positions + presence hysteresis.
-6. `DetectionOverlayRenderer` draws `CAShapeLayer` overlays on the preview layer (main thread).
+3. **Scan mode**: `LiveRectangleSearch` (Vision rectangles in the whole frame, plus one of six overlapping parts per frame) → `RectangleFilter`, with throttled YOLO validation through `ScanYOLOValidationState`.
+4. **Photos** (manual capture and import): `CardCropService` finds every complete card with the card model, by searching overlapping tiles of the full photo at several turns. It crops them in reading order, turns upside-down cards over, and leaves out card backs and cards cut off by the photo's edge.
+5. **Auto Scan mode**: `YOLOCardDetector` detects cards for the scanning-station flow. Convert its top-left-origin boxes into Vision bottom-left-origin coordinates before tracking.
+6. `CardTracker` smooths results with EMA on positions + presence hysteresis, and follows a clear move of the whole card at once. Scan mode has a longer grace period, because each part is searched only every sixth frame.
+7. `DetectionOverlayRenderer` draws `CAShapeLayer` overlays on the preview layer (main thread).
 
 ## Critical coordinate transform rules
 
@@ -42,17 +43,13 @@ These were established through debugging. Do not deviate:
 
 ## Testing
 
-Do not use `swift test` for this iOS package. Use `make ios-test` or run `xcodebuild test` directly against the workspace and the appropriate scheme.
+Do not use `swift test` for this iOS package. Use `make`, not plain `xcodebuild test`, which makes the photo tests several times slower:
 
 ```bash
-xcodebuild test \
-  -workspace apps/ios/MTGScanner.xcworkspace \
-  -scheme MTGScanner \
-  -destination 'platform=iOS Simulator,name=iPhone 16,OS=18.6' \
-  2>&1 | xcpretty
+make ios-test                                                      # all unit tests, two to three minutes
+make ios-test IOS_TEST_FILTER='MTGScannerKitTests/SplitCardCropTests MTGScannerKitTests/TablePhotoCropTests'
+make ios-test IOS_TEST_DESTINATION='id=<simulator>' IOS_TEST_DERIVED_DATA=<folder>   # beside another task
 ```
-
-Or via Makefile: `make ios-test`
 
 - Logic tests in `MTGScannerKit/Tests/MTGScannerKitTests/`; UI workflows in `MTGScannerUITests/`.
 - For interactive changes, run the relevant UI workflow with `make ios-ui-test` alongside logic tests and screenshot inspection. If existing coverage cannot exercise the changed interaction, add a workflow using the production controls, stable accessibility identifiers, and bounded condition waits. Report commands, results, artifacts, and coverage gaps.
@@ -66,12 +63,12 @@ Or via Makefile: `make ios-test`
 - Use `XCTUnwrap` for required optional values in tests; SwiftLint also checks test files.
 - Use `XCTAssertEqual(_:_:accuracy:)` for CGFloat/Double comparisons.
 - Test models and pure logic, including filters, tracking, YOLO validation, and decoding.
-- If you need to target the Swift package tests directly, run `xcodebuild test` with the `MTGScannerKitTests` scheme rather than `swift test`.
 - Pin simulator OS in scripted commands. `name=iPhone 16` alone resolves to `OS:latest`, which can fail when latest runtimes only have newer device families.
 
 ### UI workflow command and artifacts
 
 ```bash
+make ios-test-all   # everything, on iOS 18.6 and 26.5; run before a phone build
 make ios-ui-test
 make ios-ui-test IOS_UI_TEST_FILTER=MTGScannerUITests/CardFinishTests/testEditFinishPersistsAfterRelaunch
 make ios-ui-test IOS_UI_TEST_DESTINATION='platform=iOS Simulator,name=iPhone 17,OS=26.5'
@@ -166,6 +163,10 @@ Set `IOS_SNAPSHOT_SIMULATOR_ID=<udid>` to target a specific simulator.
 | `send-card-kingdom` | `CardListPricingFixtureView` | Send to Card Kingdom page; do not tap Open Card Kingdom in automated checks, it opens the live site |
 | `confidence-filter` | `CardListPricingFixtureView` | Filter page with **Show low-confidence matches** on |
 | `confidence-results` | `CardListPricingFixtureView` | Results with two low-confidence cards out of four, unfiltered |
+| `verify` | `VerifyFixtureView` | Verify mode on the first of two undecided cards, with a scan |
+| `verify-results` | `VerifyFixtureView` | Results with accepted and rejected cards; Verify in the "..." menu, Verify from Here on a held row |
+| `verify-printings` | `VerifyFixtureView` | Printing pictures; needs the staged offline card data or the API, and a network connection |
+| `verify-summary` | `VerifyFixtureView` | End of a pass with one rejected card |
 | `pricing-large` | `CardListPricingFixtureView` | Large monetary totals for layout checks |
 | `result-scan-artwork` | `ResultScanFixtureView` | Persisted result, artwork first; cached sample artwork |
 | `result-scan-image` | `ResultScanFixtureView` | Persisted captured scan with full card bounds |
@@ -182,7 +183,7 @@ Set `IOS_SNAPSHOT_SIMULATOR_ID=<udid>` to target a specific simulator.
 | `capture-station-stopped` / `capture-station-error` / `capture-station-paused` | `CaptureFixtureView` | Explicit Start, capture retry, temporary zoom suspension with activity still started |
 | `capture-recognition-foil` / `capture-recognition-disabled` | `CaptureFixtureView` | Foil completion notice or notification preference suppression |
 | `capture-recognition-stack` / `capture-recognition-processing` | `CaptureFixtureView` | Three compact completion notices with three queued requests, or queued requests alone; production queue actions |
-| `capture-recognition-problem` | `CaptureFixtureView` | An on-device failure with nothing to retry; its message has a dismiss button |
+| `capture-recognition-problem` | `CaptureFixtureView` | The brief message after an on-device failure, held for 60 seconds instead of 4 |
 | `capture-zoom-open` / `capture-zoom-menu` | `CaptureFixtureView` | Fully exposed inline selector at 1.5×; former menu route is a compatibility alias |
 | `capture-zoom-pinch-low` / `capture-zoom-pinch-high` / `capture-zoom-pinch-edge` / `capture-zoom-pinch-upper` | `CaptureFixtureView` | Station Ready after zoom at applied 1.9× / 2.1× / 1.99× / 3.2× (1.99× displays 1.9×) with the corresponding family centered |
 | `capture-zoom-transition` / `capture-station-zoom-transition` | `CaptureFixtureView` | Fixture driver held at intermediate applied zoom, chosen destination displayed; shutter locked, active Stop available; another target interrupts and resumes detection |

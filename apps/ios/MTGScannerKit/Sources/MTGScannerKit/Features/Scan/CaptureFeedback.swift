@@ -25,6 +25,14 @@ final class CaptureFeedback {
         }
     }
 
+    /// Waits like `recognized`, because a scan can fail before "Captured" is announced, which would cut it off.
+    func failed(_ reason: String) {
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1))
+            self?.announce(reason, true)
+        }
+    }
+
     func cancelRecognition() {
         recognitionSpeech?.cancel()
         recognitionSpeech = nil

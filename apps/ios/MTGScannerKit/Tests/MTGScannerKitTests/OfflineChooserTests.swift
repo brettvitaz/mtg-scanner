@@ -33,6 +33,18 @@
       XCTAssertTrue(footer([line("007/249 U", y: 0.4)]).numbers.isEmpty)
     }
 
+    func testPromoCodeAfterAShortNumberIsRead() {
+      let promo = footer([line("™ & © 1993-2011 Wizards of the Coast LLC 8/12 F11", y: 0.04)])
+      XCTAssertEqual(promo.sets, ["f11"])
+      XCTAssertEqual(promo.numbers, ["8"])
+      XCTAssertEqual(footer([line("Inc. 10/12 FO6", y: 0.04)]).sets, ["f06"], "An O can pass for a zero")
+      XCTAssertEqual(footer([line("Inc. 12/12 F06", y: 0.4)]).numbers, ["12"], "Split cards print it sideways")
+    }
+
+    func testShortNumbersWithoutAKnownPromoCodeAreIgnored() {
+      XCTAssertTrue(footer([line("LLC 8/12", y: 0.04), line("8/12 F99", y: 0.04)]).numbers.isEmpty)
+    }
+
     func testCornerIsHiddenWhenTheCropCutsThroughTheCollectorLine() {
       XCTAssertTrue(footer([line("078/351 U", y: 0.05)]).showsCorner)
       XCTAssertFalse(footer([line("078/351 U", y: 0.005)]).showsCorner)
@@ -70,9 +82,35 @@
       XCTAssertNil(try finish(nil, []))
     }
 
-    func testAnUnsurePrintingDoesNotDecideTheFinish() throws {
-      let rows = [row("a", set: "dom", number: "10", foil: true), row("b", set: "m19", number: "20", foil: true)]
-      XCTAssertNil(try choose(rows, scores: [0.9, 0.89], footer: []).foil)
+    func testAnUnsurePrintingOnlySettlesTheFinishWhenItOnlyComesInFoil() throws {
+      let finish = { (printing: Bool?) in
+        let rows = ["dom", "m19"].map { self.row($0, set: $0, number: "10", foil: printing) }
+        let choice = try self.choose(rows, scores: [0.9, 0.89], footer: [])
+        XCTAssertFalse(choice.confident)
+        return choice.foil
+      }
+      XCTAssertEqual(try finish(true), true, "A saved card has to exist")
+      XCTAssertNil(try finish(false), "The card can be a foil of another printing")
+      XCTAssertNil(try finish(nil))
+    }
+
+    func testFoilIsAssumedOnlyWhenNothingOnTheCardShowsIt() throws {
+      let rows = ["dom", "m19"].map { row($0, set: $0, number: "10", foil: true) }
+      XCTAssertTrue(try choose(rows, scores: [0.9, 0.89], footer: []).isFoilAssumed)
+      XCTAssertTrue(try choose([rows[0]], scores: [0.9], footer: []).isFoilAssumed, "A sure guess can be wrong too")
+      let marked = try choose(rows, scores: [0.9, 0.89], footer: [line("M19 * EN", y: 0.03)])
+      XCTAssertEqual(marked.foil, true)
+      XCTAssertFalse(marked.isFoilAssumed)
+      let both = ["dom", "m19"].map { row($0, set: $0, number: "10") }
+      XCTAssertFalse(try choose(both, scores: [0.9, 0.89], footer: []).isFoilAssumed)
+    }
+
+    func testACardThatIsNotInTheDataDoesNotTakeTheFinishOfItsGuess() throws {
+      let rows = ["dom", "m19"].map { row($0, set: $0, number: "10", foil: true) }
+      let choice = try choose(rows, scores: [0.68, 0.67], footer: [])
+      XCTAssertEqual(choice.verdict, .unlisted)
+      XCTAssertNil(choice.foil)
+      XCTAssertFalse(choice.isFoilAssumed)
     }
 
     // MARK: - Landing
@@ -228,7 +266,7 @@
     }
 
     private func footer(_ lines: [OfflineTextLine]) -> OfflineFooter {
-      OfflineFooter(lines, validSets: ["dom", "m19"], normalizer: normalizer)
+      OfflineFooter(lines, validSets: ["dom", "m19", "f06", "f11"], normalizer: normalizer)
     }
 
     private func line(_ text: String, x: Double = 0.08, y: Double) -> OfflineTextLine {
@@ -245,11 +283,11 @@
   }
 
   enum OfflineTestSupport {
-    /// Lowercase letters, digits and spaces pass through; everything else is removed.
+    /// Lowercase letters, digits and spaces pass through and a line break becomes a space; everything else is removed.
     static func normalizer() throws -> OfflineNormalizer {
       let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).json")
       defer { try? FileManager.default.removeItem(at: url) }
-      let table = #"{"mapping":{"32":" "},"casefold":{"77":"m"},"identity_ranges":[[48,57],[97,122]]}"#
+      let table = #"{"mapping":{"10":" ","32":" "},"casefold":{"77":"m"},"identity_ranges":[[48,57],[97,122]]}"#
       try Data(table.utf8).write(to: url)
       return try OfflineNormalizer(url: url)
     }

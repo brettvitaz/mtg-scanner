@@ -16,7 +16,7 @@ installing the debug build on their iPhone for this test on December 29, 2026.
 4. When the chosen printing has a List twin, `OfflineListMark` looks for the planeswalker
    mark in the lower left corner. If the crop cuts that corner off, the result is unsure.
 5. A result is certain only when the evidence clearly separates one printing. Otherwise the
-   card is saved with `isPrintingUncertain`, which shows as 70% until someone edits the card.
+   card is saved with `isPrintingUncertain`, which shows as uncertain until someone accepts or edits it.
 
 Comparing set symbols with aligned reference images was tried and left out. It decided
 1 of 600 cards and would have needed reference images on the phone.
@@ -72,7 +72,8 @@ with the reference image of its pick (pick visible, so not blind).
   112 older scans and all 7 star cards from the phone test. By eye, 2 blurred stars passed for
   dots, and one false star was body text, which the set code check drops. A confident printing
   sold in only one finish also settles it. Otherwise the card is saved as non-foil: mostly
-  older cards, whose foils carry no printed mark, so an older foil is still saved wrongly.
+  older cards. Most old-frame foils from 1999 to 2003 show a shooting star instead; see "Old promo foils"
+  below. Foils from 2003 to M15 carry no printed mark, so they are still saved wrongly.
 
 - **False captures:** live frames reach the card model a quarter turn from upright, which hid many
   borderless and white-bordered cards and let the empty station pass. `StationCardSearch` now looks
@@ -98,7 +99,8 @@ with the reference image of its pick (pick visible, so not blind).
   same name. If the earlier picture is at least 15% larger, the card was tilted toward the camera, and
   a second copy can't lie flat over it. If a skin-colored area of at least 2% is gone, a finger was in
   the way. The queue then replaces the saved card without announcing it again, unless more than 10
-  seconds passed, another card landed in between, or the card was edited, filed or deleted. A sure
+  seconds passed, another card landed in between, the zoom changed or scanning was restarted, or the
+  card was edited, filed or deleted. Zooming out makes a second copy look like the first one lying flatter. A sure
   printing outlives an unsure replacement. On 2,414 saved back-to-back pairs this picked 13 tilted
   cards and 2 with fingers, all confirmed by eye. Finger examples are few, so that limit needs more
   station use. Vision's hand pose request missed real fingers and found hands in the art.
@@ -120,6 +122,92 @@ with the reference image of its pick (pick visible, so not blind).
   and all 3 cards and 1 false one after it. In portrait it found 1 card and 1 false one before, and
   both fully visible cards and nothing else after.
 
+- **Name from the rules text:** when no title can be read clearly, `OfflineRulesIndex` compares every
+  word read on the card with the rules text, types and name of each card, and adds that to the image
+  evidence. Rare words count more and one wrong letter is tolerated. It never makes a printing sure on
+  its own. Each run of up to 7 neighboring lines also counts alone, because flavor text hid good matches.
+  On 40 dim foils cut from binder photos, names went from 24 to 31 right with the phone's own text (29
+  without the runs of lines), and from 24 to 30 with text read again on a Mac. The 40 were also used to
+  pick the weights, so expect less on other cards. On 1,800 older
+  scans it gained 2 names and lost none, and no sure printing changed. Eight of the 40 had no legible
+  text, and only one of those was named. The index takes about 0.9 seconds to build on a Mac, once per
+  launch, when it is first needed. Contrast changes, enlarging and reading single color channels were
+  tried and added little.
+- **Confidence of an uncertain printing:** `OfflineChoice.printingConfidence` says how often saved scans
+  with similar evidence had the right printing. It replaces a fixed 70% on screen. The steps come from how
+  far the printing leads the next one (under 0.25, under 0.5, more): 20%, 60% and 90% when the title or
+  printed code was read, and 15%, 50% and 75% when it wasn't. An unread name that leads by less than 0.5
+  gets 5%, shown as "under 10%". On 163 uncertain scans with a known printing (1,200 older scans, 600
+  others and 40 binder foils) the steps predict 78 right and 79 were. The steps were chosen with all of
+  them in view, so they are not proven on unseen scans. They are too high for old promo foils: 8 predicted
+  and 1 right of 40. The value never changes what counts as uncertain.
+- **Cards named only by their rules text:** a picture that matches no printing well (under 0.75) is dropped by
+  Station, and saved without a name from Table and imported photos, when no title can be read. In those photos a
+  rules text score of 0.8 now gives it its name, with a note to check it. Station still needs a title: one saved picture of a hand holding a
+  card scored 0.87. All 40 binder foils matched a printing at 0.81 or better, so none of the 31 names was
+  lost before. The two saved empty-station pictures score 0. Of 60 random cuts from the binder photos, one
+  more would be kept, a cut that shows part of a card. Line breaks in rules text separate words because
+  `unicode.json` maps them to spaces; the staging script checks that file's checksum.
+- **Old promo foils:** most old-frame foils from 1999 to 2003 carry a shooting star at the lower left of the
+  text box, and often only that tells a promo from an ordinary card. `OfflineFoilStar` compares the corner
+  with a small picture averaged from 13 station scans.
+  - *Which printings have it:* the staging script writes `foil_star` for old-frame printings sold in foil,
+    except five whose published picture shows none, such as the Silent Specter prerelease. On published
+    pictures the detector found 468 of 472 stars and none on 8,044 pictures without one, including all 413
+    new-frame foils checked. The 4 it missed were pale or partly hidden. It doesn't cover the star's 1998 position.
+    Old-frame foils from other years, such as Time Spiral Timeshifted and Dominaria Remastered, get
+    `may_have_foil_star`: 237 of the 1,359 published pictures show the star. 104 of them share their name and
+    picture with a 1999 to 2003 card.
+  - *Tilted, loose, long or short crops:* the star then lies outside the searched corner, so a missing star only
+    counts when the title and the type line are where a straight, tight crop has them, and the star's height
+    worked out from both lines is well inside that corner (`OfflineFraming`). With 6% extra at the bottom, 18 of
+    20 promo pictures lost their star and still counted as tight before. Of 960 pictures cropped 48 ways, none
+    does now. Of 78 tilted 2 degrees to the left, 4 still do, because Vision reports their lines as level. In 515
+    saved scans, 8 that were sure without this check now ask for one.
+  - *What it decides:* only between printings that look alike, and not when both the set code and the number
+    were read. A star picks one that carries it or may carry it, and the year and number decide between those.
+    A clear corner rules out foils that would show it. An unclear corner leaves the card uncertain, and so does a
+    star that no lookalike can have, or one shared by a promo and an ordinary foil.
+  - *Printed codes:* newer Friday Night Magic cards print a short number and a set code, such as "8/12 F11",
+    which `OfflineFooter` now reads anywhere on the card.
+  - *35 promo foils scanned on the station:* exact and sure went from 18 to 32, and wrong but sure from 7 to 0.
+    The star picture came from 11 of these cards.
+  - *Published pictures, shrunk and dimmed:* on 127 old promo foils, wrong but sure went from 26 to 0, and
+    right and sure from 49 to 70. None of 60 8th Edition foils was sure; they look like the ordinary card.
+    The same pictures are the references, so real scans will do worse.
+  - *Older scans:* on 1,800 with a known printing and 342 more from a phone, no right printing was lost, 12
+    more are sure and 1 is no longer.
+- **Friday Night Magic stamp:** promos from late 2003 to early 2011 are foils of ordinary cards with a
+  boxed "FNM" behind the rules text. `OfflinePromoStamp` looks for it when a printing of the card has
+  one. It is not read when the set code or number of an ordinary best printing was read, or a copyright
+  year after the promos. A missing stamp means nothing, because blur and glare hide it.
+  On published pictures it found all 90 promos and none of 1,067 other printings of the same cards. The
+  first limit, 0.38, was too low: of 12,804 altered pictures of the others, 40 passed and most of those
+  became a sure, wrong promo. With 0.45, none passed in that set or in a second one that was altered
+  more. Of 1,080 altered promos, 915 are now sure and right (560 without the stamp). In three photos of
+  one binder page, exact printings went from 3 to 22 of 27.
+  A match from 0.45 to 0.5 picks the promo but leaves it unsure, since the others reached 0.444. In the
+  second set that turned 56 of 858 sure promos unsure. Loose crops are a limit: with 4% extra border on
+  each side no promo is found, and the usual matching applies.
+- **Foil-only printings** are saved as foil even when the printing is unsure.
+  The card remembers when no mark on it showed the foil (`isFoilAssumed`). Correcting such a card to another
+  printing starts with non-foil, in Verify and in the editor.
+- **Gold borders:** World Championship decks and the Pro Tour Collector Set (1,320 printings of 624 names)
+  copy ordinary cards down to the number. `OfflineGoldBorder` looks for a gold band at the edge of the crop, only
+  for cards with such a copy. The closest picture has to agree, because a light wooden table has the same color
+  and warm light can turn a white border gold: the copy is sure only if its own picture is clearly closest.
+  It is also unsure when a number was read that isn't the copy's own. When the set code and number of an ordinary
+  printing were read, the border doesn't count, because no copy has a printed set code.
+  A band with a black or white border inside it changes nothing when the original's picture is clearly closest, and
+  otherwise leaves the printing unsure. So does a band farther in, which may be the frame of a gold card. Cards
+  copied in several decks (211 names) stay unsure, because only a signature tells those apart.
+  *Altered pictures:* of 800 of gold-bordered cards, half tight and half loose on wood, dark and white tables, 490
+  were sure and wrong before and 12 are now; 92 are right and sure (none before). Of 1,600 of the same cards with
+  other borders, 20 of 773 right and sure results became unsure, and none became wrong. A reviewer altered 4,616
+  more with warm light, glare and sleeves: one became wrong and sure. In tight crops without any padding, about a
+  quarter of gold-framed cards become unsure. None of 530 saved scans changed. Cards that only exist with a gold
+  border, such as bios and decklists, are unsure when it isn't seen. So is every card with such a copy when the
+  border can't be read. No real gold-bordered card was scanned yet.
 - **Saved like other cards:** `details.sqlite` in the bundle holds what the API would add (set name,
   rarity, type, rules text, color identity, Card Kingdom links) for 108,367 printings; 6,304 of them
   have no rules text. At launch, `OfflineCardDetails.completeSavedCards` fills in cards that earlier
@@ -193,7 +281,8 @@ python3 scripts/stage-offline-recognition.py ~/Development/mtg-recognition-spike
 open apps/ios/MTGScanner.xcworkspace
 ```
 
-The staging command refuses to overwrite an existing stage. It never downloads
+The staging command refuses to overwrite an existing stage, so delete
+`tmp/offline-recognition/OfflineRecognition` first to stage again. It never downloads
 anything. The stage contains about 563 MB of model, vectors and metadata, a 38 MB
 card details database, plus the ignored arm64 device/simulator decoder XCFramework. No scan photos or
 derived query fixtures are packaged. Start a fresh Xcode build after staging,
@@ -204,10 +293,10 @@ configured by this spike.
 
 In Debug, use **Settings > Diagnostics > On-Device Recognition**. This
 affects new Station and Table captures and imported photos. In a Table or imported photo,
-every card the card model finds is cropped and recognized by itself. The rectangle search
-is used instead when it separates more cards. The capture screen says why when a scan
-fails. The message goes away when a later photo succeeds or when it is dismissed; another
-card in the same photo doesn't clear it. Turning it off restores the normal
+every card the card model finds is cropped and recognized by itself; if it finds none, no
+card was found. When a scan fails, the capture screen says why in a small message for 4
+seconds, or until a later photo succeeds; another card in the same photo doesn't clear it.
+Turning it off restores the normal
 path for new captures without changing jobs already queued. CoreML, vectors and
 metadata load lazily on first local recognition and stay cached for the queue's
 lifetime. Results retain the cropped JPEG, or the source frame when cropping

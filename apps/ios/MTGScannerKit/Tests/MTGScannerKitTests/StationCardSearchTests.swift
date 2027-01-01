@@ -86,14 +86,6 @@ final class StationCardSearchTests: XCTestCase {
         XCTAssertNil(StationCardSearch.photoBox(requiresCardSize: true, upright: { [box(hole)] }, sideways: { [] }))
     }
 
-    func testAPhotoOfSeveralCardsKeepsEveryBox() {
-        let small = CGRect(x: 0.1, y: 0.1, width: 0.1, height: 0.1)
-        XCTAssertEqual(
-            StationCardSearch.photoBoxes(upright: { [box(self.card), box(small)] }, sideways: { [] }), [card, small])
-        XCTAssertEqual(
-            StationCardSearch.photoBoxes(upright: { [] }, sideways: { [box(small), box(self.card)] }).count, 2)
-    }
-
     func testPhotoPrefersTheUprightCardAndKeepsSmallOnesForManualCapture() {
         let hole = stationFloorHole
         XCTAssertEqual(StationCardSearch.photoBox(upright: { [box(hole)] }, sideways: { [box(self.card)] }), hole)

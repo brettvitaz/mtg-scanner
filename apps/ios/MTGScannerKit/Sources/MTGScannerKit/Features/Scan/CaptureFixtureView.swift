@@ -77,6 +77,7 @@ private final class CaptureFixtureState {
             for: CollectionItem.self, CardCollection.self, Deck.self, RecognitionFeedbackEvent.self,
             configurations: ModelConfiguration(isStoredInMemoryOnly: true)
         )
+        if let container { FixtureStores.keep(container) }
         app.modelContext = container?.mainContext
         library.modelContext = container?.mainContext
         for camera in [tableCamera, stationCamera] {
@@ -120,6 +121,7 @@ private final class CaptureFixtureState {
         seeded = true
         let model = mode == .auto ? station : table
         model.recognitionQueue.maxConcurrent = 0
+        model.recognitionQueue.problemDuration = .seconds(60)
         model.captureDelay = 60
         model.captureFocusedPhoto = { [card] _ in
             try? await Task.sleep(for: .seconds(60))

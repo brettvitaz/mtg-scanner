@@ -22,6 +22,7 @@ final class CameraSessionManager: NSObject, CameraFrameSource, @unchecked Sendab
     init(session: AVCaptureSession) {
         self.session = session
         super.init()
+        observeRunning()
     }
 
     /// Called on the session queue for each delivered video frame.
@@ -49,14 +50,14 @@ final class CameraSessionManager: NSObject, CameraFrameSource, @unchecked Sendab
     let sessionQueue = DispatchQueue(label: "com.mtgscanner.camera-session", qos: .userInitiated)
 
     /// Set to `true` in tests to simulate a running session without real hardware.
-    /// In production this is always driven by `session.isRunning` via `start()`/`stop()`.
+    /// In production this follows `session.isRunning` while a screen wants photos.
     var isSessionReady = false
     // Confined to sessionQueue; navigation from an outgoing tab must not stop the new owner.
     var activeFrameOwner: UUID?
     var zoomRampGeneration = 0
 
-    /// Set to `true` in tests to skip issuing a real AVCapturePhotoOutput request.
-    /// This allows state-machine tests to run without a configured camera pipeline.
+    /// Set to `true` in tests to run without a camera. It skips the real AVCapturePhotoOutput request, and a
+    /// running session then counts as ready for photos although no camera is configured.
     var suppressCaptureForTesting = false
 
     // MARK: - Private
@@ -64,6 +65,8 @@ final class CameraSessionManager: NSObject, CameraFrameSource, @unchecked Sendab
     private let photoOutput = AVCapturePhotoOutput()
     private var isCaptureInFlight = false
     private var stopAfterCapture = false
+    private var wantsPhotos = false
+    private var runningObservation: NSKeyValueObservation?
     private var captureGeneration = 0
     private var _activeHandler: PhotoCaptureHandler?
     private(set) var captureDevice: AVCaptureDevice?
@@ -164,6 +167,10 @@ final class CameraSessionManager: NSObject, CameraFrameSource, @unchecked Sendab
         sessionQueue.async { [weak self] in
             guard let self else { return }
             guard self.isSessionReady, !self.isCaptureInFlight else {
+                let state = "configured=\(self.captureDevice != nil) " +
+                    "wanted=\(self.wantsPhotos) running=\(self.session.isRunning) " +
+                    "interrupted=\(self.session.isInterrupted) inFlight=\(self.isCaptureInFlight)"
+                Self.focusLogger.error("Capture refused: \(state, privacy: .public)")
                 DispatchQueue.main.async { completion(.failure(.unavailable)) }
                 return
             }
@@ -248,6 +255,19 @@ extension CameraSessionManager {
                 print("[Camera] Could not retarget continuous focus")
             }
         }
+    }
+}
+
+extension CameraSessionManager {
+    /// iOS can take the camera away while the photo waits for focus.
+    func issueCapture(handler: PhotoCaptureHandler) {
+        guard session.isRunning else {
+            Self.focusLogger.error("Capture \(handler.generation) failed: the camera stopped before the photo")
+            handler.fail(.unavailable)
+            return
+        }
+        guard !suppressCaptureForTesting else { return }
+        handler.issueCapture(to: photoOutput)
     }
 }
 
@@ -337,10 +357,10 @@ private extension CameraSessionManager {
         switch decision {
         case .settled:
             logFocusCapture(handler: handler, device: device, deadline: deadline, settled: true)
-            handler.issueCapture(to: photoOutput)
+            issueCapture(handler: handler)
         case .captureAtDeadline:
             logFocusCapture(handler: handler, device: device, deadline: deadline, settled: false)
-            handler.issueCapture(to: photoOutput)
+            issueCapture(handler: handler)
         case .waiting:
             sessionQueue.asyncAfter(deadline: .now() + Self.captureSettlePollInterval) { [weak self] in
                 self?.waitForFocus(handler: handler, deadline: deadline)
@@ -458,11 +478,29 @@ extension CameraSessionManager {
     private func resumeSession() {
         stopAfterCapture = false
         if !session.isRunning { session.startRunning() }
-        isSessionReady = session.isRunning && captureDevice != nil
+        wantsPhotos = true
+        updateReadiness()
         if focusSettlingState == nil, let device = captureDevice {
             observeAdjustments(device)
             if !configureFocus(device, point: focusPoint) { print("[Camera] Could not restore continuous focus") }
         }
+    }
+
+    /// iOS can return the camera after `startRunning()` has come back, such as when the app reopens.
+    private func observeRunning() {
+        runningObservation = session.observe(\.isRunning) { [weak self] _, _ in
+            self?.sessionQueue.async { [weak self] in self?.updateReadiness() }
+        }
+    }
+
+    private func updateReadiness() {
+        guard wantsPhotos else { return }
+        isSessionReady = session.isRunning && (captureDevice != nil || suppressCaptureForTesting)
+    }
+
+    private func refusePhotos() {
+        wantsPhotos = false
+        isSessionReady = false
     }
 
     func shutDown(owner: UUID? = nil) {
@@ -484,7 +522,7 @@ extension CameraSessionManager {
 
     private func pauseOnSessionQueue() {
         stopAfterCapture = !captureVisible
-        isSessionReady = false
+        refusePhotos()
         if !captureVisible && !isCaptureInFlight { stopSession() }
     }
 
@@ -499,7 +537,7 @@ extension CameraSessionManager {
 
     private func stopOnSessionQueue() {
         stopAfterCapture = false
-        isSessionReady = false
+        refusePhotos()
         if isCaptureInFlight {
             captureGeneration &+= 1
             _activeHandler?.cancel()
@@ -511,9 +549,10 @@ extension CameraSessionManager {
 
     private func stopSession() {
         stopAfterCapture = false
-        isSessionReady = false
+        refusePhotos()
         clearFocusWait()
-        if session.isRunning { session.stopRunning() }
+        // Also when it isn't running: iOS keeps a start request while it withholds the camera, and would start it later.
+        session.stopRunning()
     }
 }
 

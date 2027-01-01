@@ -53,6 +53,24 @@ struct AddCardView: View {
     // MARK: - Stage 1: Name Search
 
     private var nameSearchView: some View {
+        VStack(spacing: 0) {
+            // A system search field collapses to a button on a folded iPhone Duo.
+            ListSearchField(text: $viewModel.searchText, prompt: "Card name")
+            nameResults
+        }
+        .navigationTitle(isPicking ? "Change Card" : "Add Card")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Cancel") { dismiss() }
+            }
+        }
+        .onChange(of: viewModel.searchText) { _, _ in
+            viewModel.updateSearch(using: appModel)
+        }
+    }
+
+    private var nameResults: some View {
         Group {
             if viewModel.isSearching {
                 ProgressView()
@@ -82,23 +100,21 @@ struct AddCardView: View {
                 .listStyle(.plain)
             }
         }
-        .navigationTitle(isPicking ? "Change Card" : "Add Card")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                Button("Cancel") { dismiss() }
-            }
-        }
-        .searchable(text: $viewModel.searchText, prompt: "Card name")
-        .autocorrectionDisabled(true)
-        .onChange(of: viewModel.searchText) { _, _ in
-            viewModel.updateSearch(using: appModel)
-        }
     }
 
     // MARK: - Stage 2: Printing Selection
 
     private var printingSelectionView: some View {
+        VStack(spacing: 0) {
+            ListSearchField(text: $viewModel.printingFilterText, prompt: "Filter by set, code, or number",
+                            focusesOnAppear: false)
+            printingResults
+        }
+        .navigationTitle(viewModel.selectedName ?? "Select Edition")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var printingResults: some View {
         Group {
             if viewModel.isLoadingPrintings {
                 ProgressView("Loading editions…")
@@ -125,13 +141,6 @@ struct AddCardView: View {
                 .listStyle(.plain)
             }
         }
-        .navigationTitle(viewModel.selectedName ?? "Select Edition")
-        .navigationBarTitleDisplayMode(.inline)
-        .searchable(text: Binding(
-            get: { viewModel.printingFilterText },
-            set: { viewModel.printingFilterText = $0 }
-        ), prompt: "Filter by set, code, or number")
-        .autocorrectionDisabled(true)
     }
 
     // MARK: - Stage 3: Confirm & Add

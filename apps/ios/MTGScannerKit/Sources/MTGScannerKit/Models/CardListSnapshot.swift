@@ -2,7 +2,7 @@ import Foundation
 
 struct CardItemSnapshot: Equatable, Identifiable {
     var id: UUID
-    let card: RecognizedCard
+    private(set) var card: RecognizedCard
     let priceRetail: String?
     let priceBuy: String?
     let qtyBuying: Int?
@@ -11,6 +11,7 @@ struct CardItemSnapshot: Equatable, Identifiable {
     let resultScanJPEG: Data?
     let originalRecognition: Data?
     var isPrintingUncertain: Bool
+    let review: ScanReview?
 
     init(_ item: CollectionItem) {
         id = item.id
@@ -23,6 +24,7 @@ struct CardItemSnapshot: Equatable, Identifiable {
         resultScanJPEG = item.resultScanJPEG
         originalRecognition = item.originalRecognition
         isPrintingUncertain = item.isPrintingUncertain
+        review = item.review
     }
 
     func matches(_ other: Self) -> Bool {
@@ -36,7 +38,11 @@ struct CardItemSnapshot: Equatable, Identifiable {
 
     /// One confirmed copy confirms the row it joins.
     mutating func confirm(ifSureIn other: Self) {
-        isPrintingUncertain = isPrintingUncertain && other.isPrintingUncertain
+        card.isFoilAssumed = card.isFoilAssumed && other.card.isFoilAssumed
+        guard isPrintingUncertain && !other.isPrintingUncertain else { return }
+        isPrintingUncertain = false
+        card.isNameUncertain = other.card.isNameUncertain
+        card.printingConfidence = other.card.printingConfidence
     }
 
     func hasSameInventory(as other: Self) -> Bool {
@@ -57,7 +63,8 @@ struct CardItemSnapshot: Equatable, Identifiable {
         lhs.id == rhs.id && lhs.quantity == rhs.quantity && lhs.addedAt == rhs.addedAt
             && lhs.card.foil == rhs.card.foil && lhs.printingMetadata == rhs.printingMetadata
             && lhs.resultScanJPEG == rhs.resultScanJPEG && lhs.originalRecognition == rhs.originalRecognition
-            && lhs.isPrintingUncertain == rhs.isPrintingUncertain && lhs.priceRetail == rhs.priceRetail
+            && lhs.isPrintingUncertain == rhs.isPrintingUncertain && lhs.review == rhs.review
+            && lhs.priceRetail == rhs.priceRetail
             && lhs.priceBuy == rhs.priceBuy && lhs.qtyBuying == rhs.qtyBuying
     }
 
@@ -72,6 +79,10 @@ struct CardItemSnapshot: Equatable, Identifiable {
         item.resultScanJPEG = resultScanJPEG
         item.originalRecognition = originalRecognition
         item.isPrintingUncertain = isPrintingUncertain
+        item.isNameUncertain = card.isNameUncertain
+        item.isFoilAssumed = card.isFoilAssumed
+        item.printingConfidence = card.printingConfidence
+        item.review = review
     }
 
     func makeItem() -> CollectionItem {

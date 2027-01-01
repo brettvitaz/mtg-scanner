@@ -12,8 +12,13 @@
       let number: String
       let confident: Bool
       let nameScore: Double
+      let nameMargin: Double
       let printingMargin: Double
+      let printingConfidence: Double?
       let listMark: Double?
+      let foilStar: Double?
+      let promoStamp: Double?
+      let goldBorder: OfflineGoldBorder.Reading?
       let foil: Bool?
       let verdict: OfflineVerdict
       let repeated: Bool
@@ -23,6 +28,14 @@
       let seconds: [String: Double]
       let thermalState: Int
       let text: OfflineText
+    }
+
+    private struct PhotoEntry: Encodable {
+      let cards: Int
+      let width: Int
+      let height: Int
+      let seconds: Double
+      let thermalState: Int
     }
 
     static let standard = OfflineRunLog(
@@ -54,17 +67,33 @@
       let choice = result.choice
       let entry = Entry(
         id: choice.row.id, name: choice.row.name, set: choice.row.set, number: choice.row.collectorNumber,
-        confident: choice.confident, nameScore: choice.nameScore, printingMargin: choice.printingMargin,
-        listMark: choice.listMark, foil: choice.foil, verdict: choice.verdict,
+        confident: choice.confident, nameScore: choice.nameScore, nameMargin: choice.nameMargin,
+        printingMargin: choice.printingMargin, printingConfidence: choice.printingConfidence,
+        listMark: choice.listMark, foilStar: choice.foilStar, promoStamp: choice.promoStamp,
+        goldBorder: choice.goldBorder,
+        foil: choice.foil, verdict: choice.verdict,
         repeated: result.isRepeat, repeatCard: result.repeatMatch?.card, repeatEdge: result.repeatMatch?.edge,
         replaced: result.replacement?.reason,
         seconds: result.seconds,
         thermalState: ProcessInfo.processInfo.thermalState.rawValue, text: result.text)
-      let time = Int(Date.now.timeIntervalSince1970 * 1000)
-      let file = directory.appendingPathComponent("\(time)-\(UUID().uuidString.prefix(8))")
+      write(entry, jpeg: jpeg, to: "\(Self.milliseconds)-\(UUID().uuidString.prefix(8))")
+    }
+
+    /// Writes `<time>-photo.json` with how long finding the cards in a whole photo took.
+    func recordPhoto(cards: Int, size: CGSize, seconds: Double) {
+      let entry = PhotoEntry(
+        cards: cards, width: Int(size.width), height: Int(size.height), seconds: seconds,
+        thermalState: ProcessInfo.processInfo.thermalState.rawValue)
+      write(entry, jpeg: nil, to: "\(Self.milliseconds)-photo")
+    }
+
+    private static var milliseconds: Int { Int(Date.now.timeIntervalSince1970 * 1000) }
+
+    private func write(_ entry: some Encodable, jpeg: Data?, to name: String) {
+      let file = directory.appendingPathComponent(name)
       do {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        try jpeg.write(to: file.appendingPathExtension("jpg"))
+        try jpeg?.write(to: file.appendingPathExtension("jpg"))
         try JSONEncoder().encode(entry).write(to: file.appendingPathExtension("json"))
       } catch {
         Self.logger.warning("Could not save an offline run: \(String(describing: error), privacy: .private)")

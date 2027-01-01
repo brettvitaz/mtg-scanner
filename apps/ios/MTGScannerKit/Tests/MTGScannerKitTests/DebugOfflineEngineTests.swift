@@ -50,14 +50,41 @@
       XCTAssertNil(card.setCode)
       XCTAssertNil(card.collectorNumber)
       XCTAssertEqual(card.notes, "Not in the card data. Check the card.")
+      XCTAssertTrue(CollectionItem(from: card).isNameUncertain)
     }
 
-    private func result(_ verdict: OfflineVerdict, _ match: OfflineSameScan.Match? = nil) -> OfflineRecognition {
+    func testAnUnreadableNameIsToldApartFromAnUnsurePrinting() throws {
+      XCTAssertFalse(try result(.match).card(automatic: true).isNameUncertain)
+      XCTAssertTrue(try result(.match, isNameSure: false).card(automatic: true).isNameUncertain)
+    }
+
+    func testASavedCardRemembersThatItsFoilWasAssumed() throws {
+      for isAssumed in [true, false] {
+        let card = try result(.match, foil: true, isFoilAssumed: isAssumed).card(automatic: true)
+        XCTAssertEqual(card.foil, true)
+        XCTAssertEqual(CollectionItem(from: card).isFoilAssumed, isAssumed)
+      }
+    }
+
+    func testStationDropsACardNamedOnlyByItsRulesText() throws {
+      let held = result(.unlisted, nameScore: 0)
+      XCTAssertFalse(held.isKept(automatic: true), "A card held in a hand shows its rules text too")
+      XCTAssertThrowsError(try held.card(automatic: true))
+      XCTAssertTrue(held.isKept(automatic: false))
+      XCTAssertEqual(try held.card(automatic: false).title, held.choice.row.name)
+      XCTAssertTrue(result(.unlisted).isKept(automatic: true), "A readable title still counts")
+    }
+
+    private func result(
+      _ verdict: OfflineVerdict, _ match: OfflineSameScan.Match? = nil, nameScore: Double = 1,
+      isNameSure: Bool = true, foil: Bool? = nil, isFoilAssumed: Bool = false
+    ) -> OfflineRecognition {
       let row = OfflineCatalogRow(
         id: "example", name: "Storm Crow", set: "abc", collectorNumber: "7", artist: "", year: 2020,
         promo: false, odd: false, foil: nil)
       let choice = OfflineChoice(
-        row: row, confident: false, nameScore: 1, printingMargin: 0, listMark: nil, foil: nil, verdict: verdict)
+        row: row, confident: false, nameScore: nameScore, nameMargin: 3, printingMargin: 0, listMark: nil, foil: foil,
+        verdict: verdict, isNameSure: isNameSure, isFoilAssumed: isFoilAssumed)
       return OfflineRecognition(choice: choice, text: OfflineText(), seconds: [:], repeatMatch: match, details: nil)
     }
 
@@ -100,6 +127,22 @@
       return OfflinePixels(rgba: rgba, width: 732, height: 1020)
     }
 
+    func testRunLogKeepsHowLongAPhotoTook() throws {
+      let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+      defer { try? FileManager.default.removeItem(at: directory) }
+      let log = OfflineRunLog(directory: directory)
+
+      log.recordPhoto(cards: 9, size: CGSize(width: 2376, height: 4224), seconds: 2.5)
+
+      let files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+      XCTAssertEqual(files.count, 1)
+      let entry = try JSONSerialization.jsonObject(
+        with: Data(contentsOf: XCTUnwrap(files.first))) as? [String: Any]
+      XCTAssertEqual(entry?["cards"] as? Int, 9)
+      XCTAssertEqual(entry?["seconds"] as? Double, 2.5)
+      XCTAssertEqual(log.unsureScans(), [:])
+    }
+
     func testRunLogKeepsTheScanWithItsResult() throws {
       let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
       defer { try? FileManager.default.removeItem(at: directory) }
@@ -107,7 +150,8 @@
         id: "example", name: "Card", set: "abc", collectorNumber: "7", artist: "", year: 2020,
         promo: false, odd: false, foil: nil)
       let choice = OfflineChoice(
-        row: row, confident: true, nameScore: 1, printingMargin: 3, listMark: nil, foil: true, verdict: .covered)
+        row: row, confident: true, nameScore: 1, nameMargin: 3, printingMargin: 3, listMark: nil, foil: true,
+        verdict: .covered, foilStar: 0.6, goldBorder: .deep)
       OfflineRunLog(directory: directory).record(
         OfflineRecognition(
           choice: choice, text: OfflineText(), seconds: ["encode": 0.5],
@@ -122,6 +166,8 @@
       XCTAssertEqual(entry?["replaced"] as? String, "hand")
       XCTAssertEqual(entry?["seconds"] as? [String: Double], ["encode": 0.5])
       XCTAssertEqual(entry?["foil"] as? Bool, true)
+      XCTAssertEqual(entry?["foilStar"] as? Double, 0.6)
+      XCTAssertEqual(entry?["goldBorder"] as? String, "deep")
       XCTAssertEqual(entry?["verdict"] as? String, "covered")
       XCTAssertEqual(entry?["repeatEdge"] as? Double, 0.5)
       XCTAssertEqual(entry?["repeated"] as? Bool, false)

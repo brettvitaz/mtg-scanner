@@ -69,6 +69,18 @@ extension Color {
         light: oklch(0.52, 0.16, 248),
         dark: oklch(0.60, 0.14, 248)
     ))
+
+    /// Fill of the foil mark. It stands out from a row in both modes.
+    static let dsFoil = Color(uiColor: adaptive(
+        light: oklch(0.52, 0.16, 248),
+        dark: oklch(0.80, 0.11, 235)
+    ))
+
+    /// The symbol on `dsFoil`.
+    static let dsOnFoil = Color(uiColor: adaptive(
+        light: oklch(1.00, 0.000, 0),
+        dark: oklch(0.16, 0.012, 50)
+    ))
 }
 
 // MARK: - Spacing

@@ -15,6 +15,8 @@ struct CardRowContextMenu<Content: View>: UIViewControllerRepresentable {
         let controller = UIHostingController(rootView: content)
         controller.view.backgroundColor = .clear
         controller.sizingOptions = .intrinsicContentSize
+        // A swiped row can slide under the tab bar. Resizing for that safe area restarts the list's layout forever.
+        controller.safeAreaRegions = []
         controller.view.addInteraction(UIContextMenuInteraction(delegate: context.coordinator))
         return controller
     }
@@ -81,6 +83,7 @@ struct CardRowMenuActions {
     var toggleFoil: (() -> Void)?
     var delete: (() -> Void)?
     var navigate: (() -> Void)?
+    var verify: (() -> Void)?
 
     var isAvailable: Bool { transfer != nil || toggleFoil != nil || delete != nil }
 
@@ -97,6 +100,12 @@ struct CardRowMenuActions {
         }
         var groups: [UIMenuElement] = []
         if !primary.isEmpty { groups.append(UIMenu(options: .displayInline, children: primary)) }
+        if let verify {
+            let action = UIAction(
+                title: "Verify from Here", image: UIImage(systemName: "checkmark.rectangle.stack")
+            ) { _ in verify() }
+            groups.append(UIMenu(options: .displayInline, children: [action]))
+        }
         if let delete {
             let action = UIAction(title: "Delete", image: UIImage(systemName: "trash"), attributes: .destructive) { _ in
                 delete()

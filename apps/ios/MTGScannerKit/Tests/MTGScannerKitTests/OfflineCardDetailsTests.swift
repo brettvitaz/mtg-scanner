@@ -37,6 +37,12 @@
       XCTAssertEqual(item.setSymbolUrl, "https://svgs.scryfall.io/sets/2x2.svg")
     }
 
+    func testRulesTextsHoldRulesAndTypesOfTheAskedPrintings() throws {
+      let table = try OfflineCardDetails.Table(url: file)
+      XCTAssertEqual(try table.rulesTexts { $0 == flail }, [flail: "Equip {2} Artifact — Equipment"])
+      XCTAssertEqual(try table.rulesTexts { _ in false }, [:])
+    }
+
     func testAnUnsureMatchHasALowerConfidence() {
       let sure = row.recognizedCard(confident: true, foil: nil, details: nil).confidence
       let unsure = row.recognizedCard(confident: false, foil: nil, details: nil).confidence

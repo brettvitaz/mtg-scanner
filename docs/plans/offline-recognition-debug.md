@@ -203,7 +203,8 @@ with the reference image of its pick (pick visible, so not blind).
   other borders, 20 of 773 right and sure results became unsure, and none became wrong. A reviewer altered 4,616
   more with warm light, glare and sleeves: one became wrong and sure. In tight crops without any padding, about a
   quarter of gold-framed cards become unsure. None of 530 saved scans changed. Cards that only exist with a gold
-  border, such as bios and decklists, are unsure when it isn't seen. So is every card with such a copy when the border can't be read. No real gold-bordered card was scanned yet.
+  border, such as bios and decklists, are unsure when it isn't seen. So is every card with such a copy when the
+  border can't be read. No real gold-bordered card was scanned yet.
 - **Saved like other cards:** `details.sqlite` in the bundle holds what the API would add (set name,
   rarity, type, rules text, color identity, Card Kingdom links) for 108,367 printings; 6,304 of them
   have no rules text. At launch, `OfflineCardDetails.completeSavedCards` fills in cards that earlier

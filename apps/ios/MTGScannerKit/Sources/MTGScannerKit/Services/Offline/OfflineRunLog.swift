@@ -17,7 +17,7 @@
       let printingConfidence: Double?
       let listMark: Double?
       let foilStar: Double?
-      let goldBorder: Double?
+      let goldBorder: OfflineGoldBorder.Reading?
       let foil: Bool?
       let verdict: OfflineVerdict
       let repeated: Bool

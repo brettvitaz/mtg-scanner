@@ -18,7 +18,7 @@
     /// Nil when no printing in question could carry the star.
     var foilStar: Double?
     /// Nil when no printing of this card has a gold border.
-    var goldBorder: Double?
+    var goldBorder: OfflineGoldBorder.Reading?
   }
 
   enum OfflineVerdict: String, Codable, Sendable {
@@ -53,8 +53,7 @@
 
     private struct BorderDecision {
       let ranked: [Ranked]
-      var score: Double?
-      var isSeen = false
+      var reading: OfflineGoldBorder.Reading?
       /// False when the border is unclear, or when several gold-bordered copies exist.
       var settled = true
     }
@@ -111,7 +110,8 @@
     /// and `goldBorder` only when a printing of the card has one.
     func choose(
       search: OfflineSearchResult, text: OfflineText, rules: () throws -> [String: Double] = { [:] },
-      listMark: () throws -> Double?, foilStar: () throws -> Double? = { nil }, goldBorder: () -> Double? = { nil }
+      listMark: () throws -> Double?, foilStar: () throws -> Double? = { nil },
+      goldBorder: () -> OfflineGoldBorder.Reading? = { nil }
     ) throws -> OfflineChoice {
       guard let closest = search.top.first, let bestScore = search.scores[closest.id] else {
         throw OfflineError.noCandidates
@@ -127,8 +127,8 @@
         throw OfflineError.noCandidates
       }
       let border = applyGoldBorder(
-        rank(rowsByName[best.name] ?? [], footer: footer, image: image), goldBorder: goldBorder)
-      let star = border.isSeen ? StarDecision(ranked: border.ranked) : try applyFoilStar(
+        rank(rowsByName[best.name] ?? [], footer: footer, image: image), image: image, goldBorder: goldBorder)
+      let star = border.reading == .gold ? StarDecision(ranked: border.ranked) : try applyFoilStar(
         border.ranked, footer: footer, image: image, foilStar: foilStar,
         isTight: { OfflineFraming.isTight(text.full) { (titles.matches($0)[best.name] ?? 0) >= Self.clearTitle } })
       let list = try applyListMark(star.ranked, showsCorner: footer.showsCorner, listMark: listMark)
@@ -144,7 +144,7 @@
         verdict: verdict(
           text, confident: confident, similarity: bestScore,
           isNamed: nameScore > 0 || (rulesScores[best.name] ?? 0) >= Self.clearRules),
-        isNameSure: identified, foilStar: star.score, goldBorder: border.score
+        isNameSure: identified, foilStar: star.score, goldBorder: border.reading
       )
     }
 
@@ -261,17 +261,22 @@
 
     /// A gold-bordered copy carries the original's small print, so only the border tells them apart. Copies from
     /// several decks differ only in a signature, which is not read.
-    private func applyGoldBorder(_ ranked: [Ranked], goldBorder: () -> Double?) -> BorderDecision {
+    private func applyGoldBorder(
+      _ ranked: [Ranked], image: (OfflineCatalogRow) -> Double, goldBorder: () -> OfflineGoldBorder.Reading?
+    ) -> BorderDecision {
       let gold = ranked.filter(\.row.hasGoldBorder)
-      guard !gold.isEmpty, let score = goldBorder() else { return BorderDecision(ranked: ranked) }
-      if score >= OfflineGoldBorder.seen {
-        return BorderDecision(ranked: gold, score: score, isSeen: true, settled: gold.count == 1)
-      }
       let others = ranked.filter { !$0.row.hasGoldBorder }
-      guard score < OfflineGoldBorder.absent, !others.isEmpty else {
-        return BorderDecision(ranked: ranked, score: score, settled: false)
+      guard !gold.isEmpty, let reading = goldBorder() else { return BorderDecision(ranked: ranked) }
+      guard reading != .gold else {
+        return BorderDecision(ranked: gold, reading: reading, settled: gold.count == 1)
       }
-      return BorderDecision(ranked: others, score: score)
+      // An ordinary card on a wooden table looks the same, but its picture is then closer to the original's.
+      let isOrdinary = reading == .other
+        || (reading == .enclosed && ranked.max { image($0.row) < image($1.row) }?.row.hasGoldBorder == false)
+      guard isOrdinary, !others.isEmpty else {
+        return BorderDecision(ranked: ranked, reading: reading, settled: false)
+      }
+      return BorderDecision(ranked: others, reading: reading)
     }
 
     // MARK: - Old foils

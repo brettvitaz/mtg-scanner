@@ -7,59 +7,92 @@
     private static let black: [UInt8] = [24, 22, 20]
     /// The frame of a gold card, which shows at the edge when the crop is too tight.
     private static let inner: [UInt8] = [205, 180, 105]
-    private static let wood: [UInt8] = [150, 105, 75]
+    /// The light wood of a real table in a photo.
+    private static let wood: [UInt8] = [192, 150, 102]
+    private static let blue: [UInt8] = [90, 110, 140]
 
     // MARK: - Border
 
-    func testOnlyAGoldBorderIsSeen() throws {
-      XCTAssertEqual(try XCTUnwrap(OfflineGoldBorder.score(card(border: Self.gold))), 1)
-      for color in [Self.black, [235, 235, 230], Self.wood] {
-        XCTAssertEqual(try XCTUnwrap(OfflineGoldBorder.score(card(border: color))), 0)
+    func testAGoldBorderIsSeenInATightCropAndOnAnyTable() {
+      let tables = [(Self.black, 0), (Self.wood, 8), (Self.wood, 16), ([215, 213, 208], 6), (Self.black, 6)]
+      for (table, slack) in tables {
+        let crop = card(border: Self.gold, table: table, slack: slack)
+        XCTAssertEqual(OfflineGoldBorder.read(crop), .gold, "\(table) \(slack)")
       }
     }
 
-    func testAGoldFrameInsideABlackBorderIsNotSeen() throws {
-      XCTAssertEqual(try XCTUnwrap(OfflineGoldBorder.score(card(border: Self.black, inner: Self.inner))), 0)
+    func testOtherBordersAreNotGold() {
+      for border in [Self.black, [235, 235, 230], [150, 40, 40]] {
+        XCTAssertEqual(OfflineGoldBorder.read(card(border: border)), .other)
+        XCTAssertEqual(OfflineGoldBorder.read(card(border: border, table: Self.black, slack: 10)), .other)
+      }
     }
 
-    func testOneSpoiledSideDoesNotHideTheBorder() throws {
-      let spoiled = card(border: Self.gold, left: [255, 255, 255])
-      XCTAssertEqual(try XCTUnwrap(OfflineGoldBorder.score(spoiled)), 1)
+    func testAnOrdinaryCardOnLightWoodIsNotAGoldBorder() throws {
+      for border in [Self.black, [235, 235, 230]] {
+        for slack in [8, 11, 16] {
+          let crop = card(border: border, table: Self.wood, slack: slack)
+          let reading = try XCTUnwrap(OfflineGoldBorder.read(crop))
+          XCTAssertTrue([.enclosed, .other].contains(reading), "\(border) \(slack) \(reading)")
+        }
+      }
     }
 
-    func testOneGoldSideIsNotEnough() throws {
-      let tilted = card(border: Self.black, left: Self.gold)
-      XCTAssertEqual(try XCTUnwrap(OfflineGoldBorder.score(tilted)), 0)
+    func testAGoldFrameInsideABlackBorderIsNotAGoldBorder() {
+      let padded = card(border: Self.black, inner: Self.inner, table: Self.black, slack: 8)
+      XCTAssertEqual(OfflineGoldBorder.read(padded), .other)
+      let tight = card(border: Self.black, inner: Self.inner)
+      XCTAssertEqual(OfflineGoldBorder.read(tight), .deep, "A tight crop is unclear")
     }
 
-    func testASidewaysOrTinyCropHasNoScore() {
-      XCTAssertNil(OfflineGoldBorder.score(card(border: Self.gold, width: 880, height: 630)))
-      XCTAssertNil(OfflineGoldBorder.score(card(border: Self.gold, width: 50, height: 70)))
+    func testAGoldBorderFarInsideTheCropIsUnclear() {
+      XCTAssertEqual(OfflineGoldBorder.read(card(border: Self.gold, table: Self.black, slack: 15)), .deep)
+    }
+
+    func testOneSpoiledSideDoesNotHideTheBorder() {
+      XCTAssertEqual(OfflineGoldBorder.read(card(border: Self.gold, left: [255, 255, 255])), .gold)
+    }
+
+    func testOneGoldSideIsNotEnough() {
+      XCTAssertEqual(OfflineGoldBorder.read(card(border: Self.black, left: Self.gold)), .other)
+    }
+
+    func testASidewaysOrTinyCropIsNotRead() {
+      XCTAssertNil(OfflineGoldBorder.read(card(border: Self.gold, width: 440, height: 315)))
+      XCTAssertNil(OfflineGoldBorder.read(card(border: Self.gold, width: 50, height: 70)))
     }
 
     // MARK: - Printing
 
     func testAGoldBorderSelectsTheDeckCopyOverTheOriginal() throws {
-      let choice = try choose([original, copy("wc01", "ar128")], border: 0.9)
+      let choice = try choose([original, copy("wc01", "ar128")], border: .gold)
       XCTAssertEqual(choice.row.set, "wc01")
       XCTAssertTrue(choice.confident)
-      XCTAssertEqual(choice.goldBorder, 0.9)
+      XCTAssertEqual(choice.goldBorder, .gold)
     }
 
     func testAnotherBorderKeepsTheOriginalSure() throws {
-      let choice = try choose([original, copy("wc01", "ar128")], border: 0.41)
+      let choice = try choose([original, copy("wc01", "ar128")], border: .other)
       XCTAssertEqual(choice.row.set, "apc")
       XCTAssertTrue(choice.confident)
     }
 
     func testAnUnclearBorderLeavesThePrintingUnsure() throws {
-      let choice = try choose([original, copy("wc01", "ar128")], border: 0.55)
+      let choice = try choose([original, copy("wc01", "ar128")], border: .deep)
       XCTAssertFalse(choice.confident)
       XCTAssertEqual(choice.printingMargin, 0, "The shown confidence follows from this")
     }
 
+    func testThePictureDecidesWhatAnEnclosedGoldBandMeans() throws {
+      let rows = [original, copy("wc01", "ar128")]
+      let ordinary = try choose(rows, scores: [0.9, 0.86], border: .enclosed)
+      XCTAssertEqual(ordinary.row.set, "apc")
+      XCTAssertTrue(ordinary.confident, "An ordinary card on a wooden table")
+      XCTAssertFalse(try choose(rows, scores: [0.88, 0.9], border: .enclosed).confident)
+    }
+
     func testCopiesFromSeveralDecksAreUnsure() throws {
-      let choice = try choose([original, copy("wc01", "ar128"), copy("wc02", "bk128", year: 2002)], border: 0.9)
+      let choice = try choose([original, copy("wc01", "ar128"), copy("wc02", "bk128", year: 2002)], border: .gold)
       XCTAssertTrue(choice.row.hasGoldBorder)
       XCTAssertFalse(choice.confident, "Only a signature tells the decks apart")
     }
@@ -69,7 +102,7 @@
         search: search([original]), text: text, listMark: { nil },
         goldBorder: {
           XCTFail("No copy of this card has a gold border")
-          return 0.9
+          return .gold
         })
       XCTAssertTrue(choice.confident)
       XCTAssertNil(choice.goldBorder)
@@ -82,7 +115,7 @@
         foilStar: {
           XCTFail("These cards were never sold as foils")
           return 0.9
-        }, goldBorder: { 0.9 })
+        }, goldBorder: { .gold })
     }
 
     func testOnlyDeckAndCollectorSetsHaveAGoldBorder() {
@@ -118,22 +151,28 @@
       OfflineSearchResult(top: rows, scores: Dictionary(uniqueKeysWithValues: rows.map { ($0.id, 0.9) }))
     }
 
-    private func choose(_ rows: [OfflineCatalogRow], border: Double?) throws -> OfflineChoice {
-      try OfflineChooser(catalog: rows, normalizer: OfflineTestSupport.normalizer()).choose(
-        search: search(rows), text: text, listMark: { nil }, goldBorder: { border })
+    private func choose(
+      _ rows: [OfflineCatalogRow], scores: [Float]? = nil, border: OfflineGoldBorder.Reading?
+    ) throws -> OfflineChoice {
+      let scores = Dictionary(uniqueKeysWithValues: zip(rows.map(\.id), scores ?? rows.map { _ in 0.9 }))
+      return try OfflineChooser(catalog: rows, normalizer: OfflineTestSupport.normalizer()).choose(
+        search: OfflineSearchResult(top: rows, scores: scores), text: text, listMark: { nil }, goldBorder: { border })
     }
 
-    /// A card with a border of 4% of its width, and `left` in place of the border's left side.
+    /// A card with a border of 4% of its width and `left` in place of the border's left side, on a table that shows
+    /// `slack` pixels wide around it.
     private func card(
-      border: [UInt8], inner: [UInt8] = [90, 110, 140], left: [UInt8]? = nil, width: Int = 630, height: Int = 880
+      border: [UInt8], inner: [UInt8] = blue, left: [UInt8]? = nil, table: [UInt8] = black, slack: Int = 0,
+      width: Int = 315, height: Int = 440
     ) -> OfflinePixels {
       let edge = max(width / 25, 1)
       var rgba = [UInt8]()
       rgba.reserveCapacity(width * height * 4)
       for y in 0..<height {
         for x in 0..<width {
-          let isInside = (edge..<width - edge).contains(x) && (edge..<height - edge).contains(y)
-          rgba += (isInside ? inner : (x < edge ? left ?? border : border)) + [255]
+          let depth = min(x, width - 1 - x, y, height - 1 - y) - slack
+          let side = x - slack < edge ? left ?? border : border
+          rgba += (depth < 0 ? table : depth < edge ? side : inner) + [255]
         }
       }
       return OfflinePixels(rgba: rgba, width: width, height: height)

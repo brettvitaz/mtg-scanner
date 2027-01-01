@@ -178,12 +178,15 @@ with the reference image of its pick (pick visible, so not blind).
   - *Older scans:* on 1,800 with a known printing and 342 more from a phone, no right printing was lost, 12
     more are sure and 1 is no longer.
 - **Gold borders:** World Championship decks and the Pro Tour Collector Set (1,320 printings of 624 names)
-  copy ordinary cards down to the number. `OfflineGoldBorder` measures how much of the border is gold, only for
-  cards with such a copy. From 0.6 the copy is chosen, and below 0.5 the original; between them the printing is
-  unsure. So is a card that was copied in several decks (211 names), because only a signature tells those apart.
-  Of 400 altered pictures of gold-bordered cards, 236 were sure and wrong before and 4 are now; 101 are right
-  and sure (none before). The results for 800 altered pictures of their originals and for 530 saved scans, gold
-  cards included, did not change. The highest score among the scans was 0.41, a tight crop of a gold Terminate.
+  copy ordinary cards down to the number. `OfflineGoldBorder` looks for a gold band at the edge of the crop, only
+  for cards with such a copy. A light wooden table has the same color, so a band with a black or white border
+  inside it doesn't count. Then the closest picture decides: if it is the original's, nothing changes, and
+  otherwise the printing is unsure. So is a band farther in, which may be the frame of a gold card, and a card
+  that was copied in several decks (211 names), because only a signature tells those apart.
+  *Altered pictures:* of 800 of gold-bordered cards, half tight and half loose on wood, dark and white tables, 490
+  were sure and wrong before and 14 are now; 143 are right and sure (none before). Of 1,600 of the same cards with
+  other borders, 13 of 773 right and sure results became unsure, and none became wrong. None of 530 saved scans
+  changed. Bios, decklists and other cards that only exist with a gold border are unsure when it isn't seen.
   No real gold-bordered card was scanned yet.
 - **Saved like other cards:** `details.sqlite` in the bundle holds what the API would add (set name,
   rarity, type, rules text, color identity, Card Kingdom links) for 108,367 printings; 6,304 of them

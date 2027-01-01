@@ -111,6 +111,38 @@
       XCTAssertTrue(printed.confident, "Its own print is enough")
     }
 
+    func testAWeakMatchIsSureOnlyWhenThePromoLeadsClearlyAnyway() throws {
+      let rows = [row("f07", number: "6", foil: true), row("apc", number: "5", year: 2001)]
+      let year = "™ & © 2007 Wizards of the Coast"
+      XCTAssertTrue(try choose(rows, footer: year) { 0.46 }.confident)
+      // The same year for both leaves only a small lead.
+      let sameYear = [rows[0], row("apc", number: "5")]
+      let close = try choose(sameYear, scores: [0.9, 0.8]) { 0.46 }
+      XCTAssertEqual(close.row.set, "f07")
+      XCTAssertLessThan(close.printingMargin, 1.5)
+      XCTAssertFalse(close.confident)
+    }
+
+    func testAWeakMatchDoesNotOverruleAMissingStar() throws {
+      // An ordinary card whose copyright year was misread as the promo's.
+      let rows = [
+        row("apc", number: "5", year: 2001), row("f03", number: "12", year: 2003, foil: true, foilStar: true)
+      ]
+      let footer = "™ & © 2003 Wizards of the Coast"
+      for stamp in [nil, 0.46] {
+        let choice = try choose(rows, footer: footer, foilStar: { 0.1 }, promoStamp: { stamp })
+        XCTAssertFalse(choice.confident && choice.row.set == "f03", "\(stamp ?? 0)")
+      }
+      XCTAssertTrue(try choose(rows, footer: footer, foilStar: { 0.1 }, promoStamp: { 0.6 }).confident)
+    }
+
+    func testAnErrorInTheStampSearchLeavesTheUsualMatching() throws {
+      let rows = [row("apc", number: "5"), row("f07", number: "6", foil: true)]
+      let choice = try choose(rows) { throw OfflineError.invalidImage }
+      XCTAssertEqual(choice.row.set, "apc")
+      XCTAssertNil(choice.promoStamp)
+    }
+
     func testALaterYearRulesOutTheStampWhenThePromoRanksFirst() throws {
       let rows = [row("apc", number: "5", year: 2001), row("f07", number: "6", foil: true)]
       let footer = "™ & © 2008 Wizards of the Coast"
@@ -133,21 +165,24 @@
 
     private func choose(
       _ rows: [OfflineCatalogRow], title: String = "terror", footer: String = "wizards",
-      promoStamp: () throws -> Double?
+      scores: [Float] = [0.9, 0.88], foilStar: () throws -> Double? = { nil }, promoStamp: () throws -> Double?
     ) throws -> OfflineChoice {
       let text = OfflineText(full: [
         OfflineTextLine(text: title, confidence: 1, x: 0.1, y: 0.9, width: 0.4, height: 0.04),
         OfflineTextLine(text: footer, confidence: 1, x: 0.1, y: 0.03, width: 0.4, height: 0.02)
       ])
-      let scores = Dictionary(uniqueKeysWithValues: zip(rows.map(\.id), [Float(0.9), 0.88]))
+      let scores = Dictionary(uniqueKeysWithValues: zip(rows.map(\.id), scores))
       return try OfflineChooser(catalog: rows, normalizer: OfflineTestSupport.normalizer()).choose(
-        search: OfflineSearchResult(top: rows, scores: scores), text: text, listMark: { nil }, promoStamp: promoStamp)
+        search: OfflineSearchResult(top: rows, scores: scores), text: text, listMark: { nil }, foilStar: foilStar,
+        promoStamp: promoStamp)
     }
 
-    private func row(_ set: String, number: String, year: Int = 2007, foil: Bool? = nil) -> OfflineCatalogRow {
+    private func row(
+      _ set: String, number: String, year: Int = 2007, foil: Bool? = nil, foilStar: Bool? = nil
+    ) -> OfflineCatalogRow {
       OfflineCatalogRow(
         id: set + number, name: "terror", set: set, collectorNumber: number, artist: "", year: year,
-        promo: foil == true, odd: false, foil: foil)
+        promo: foil == true, odd: false, foil: foil, foilStar: foilStar)
     }
   }
 #endif

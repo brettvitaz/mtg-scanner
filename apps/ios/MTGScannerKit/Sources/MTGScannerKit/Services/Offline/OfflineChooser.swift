@@ -15,6 +15,8 @@
     let verdict: OfflineVerdict
     /// False when neither the name nor the set and number could be read.
     var isNameSure = true
+    /// True when `foil` comes only from the printing, which has no other finish, and not from a mark on the card.
+    var isFoilAssumed = false
     /// Nil when no printing in question could carry the star.
     var foilStar: Double?
     /// Nil when no printing of this card carries the stamp.
@@ -153,14 +155,28 @@
       let nameScore = titleScores[best.name] ?? 0
       let identified = matchesCode(first.row, footer) || nameScore >= Self.clearTitle
       let confident = list.settled && margin >= Self.clearMargin && identified
+      let verdict = verdict(
+        text, confident: confident, similarity: bestScore,
+        isNamed: nameScore > 0 || (rulesScores[best.name] ?? 0) >= Self.clearRules)
+      let finish = star.isFoil
+        ? true : finish(of: first.row, confident: confident, verdict: verdict, marked: footer.foil)
       return OfflineChoice(
         row: first.row, confident: confident, nameScore: nameScore, nameMargin: best.margin, printingMargin: margin,
-        listMark: list.mark, foil: star.isFoil ? true : (confident ? first.row.foil : nil) ?? footer.foil,
-        verdict: verdict(
-          text, confident: confident, similarity: bestScore,
-          isNamed: nameScore > 0 || (rulesScores[best.name] ?? 0) >= Self.clearRules),
-        isNameSure: identified, foilStar: star.score, promoStamp: stampScore, goldBorder: border.reading
+        listMark: list.mark, foil: finish, verdict: verdict, isNameSure: identified,
+        isFoilAssumed: finish == true && !star.isFoil && footer.foil != true, foilStar: star.score,
+        promoStamp: stampScore, goldBorder: border.reading
       )
+    }
+
+    /// `marked` is the finish that a star or dot beside the set code shows.
+    private func finish(
+      of row: OfflineCatalogRow, confident: Bool, verdict: OfflineVerdict, marked: Bool?
+    ) -> Bool? {
+      // The finish of the guess says nothing about a card that is not in the data.
+      guard verdict != .unlisted else { return marked }
+      // A foil-only printing is saved as foil even when unsure, because no other card with that printing exists.
+      if row.foil == true { return true }
+      return confident ? row.foil ?? marked : marked
     }
 
     private func verdict(

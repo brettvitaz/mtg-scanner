@@ -189,6 +189,9 @@ with the reference image of its pick (pick visible, so not blind).
   A match from 0.45 to 0.5 picks the promo but leaves it unsure, since the others reached 0.444. In the
   second set that turned 56 of 858 sure promos unsure. Loose crops are a limit: with 4% extra border on
   each side no promo is found, and the usual matching applies.
+- **Foil-only printings** are saved as foil even when the printing is unsure.
+  The card remembers when no mark on it showed the foil (`isFoilAssumed`). Correcting such a card to another
+  printing starts with non-foil, in Verify and in the editor.
 - **Gold borders:** World Championship decks and the Pro Tour Collector Set (1,320 printings of 624 names)
   copy ordinary cards down to the number. `OfflineGoldBorder` looks for a gold band at the edge of the crop, only
   for cards with such a copy. The closest picture has to agree, because a light wooden table has the same color

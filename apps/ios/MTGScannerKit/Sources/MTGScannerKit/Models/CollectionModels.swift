@@ -36,6 +36,8 @@ public final class CollectionItem {
     public var isNameUncertain: Bool = false
     /// Counts only while `isPrintingUncertain` is set: how often scans with evidence like this were right.
     public var printingConfidence: Double?
+    /// True when a scan took the foil finish from its printing and saw no mark of it on the card.
+    public var isFoilAssumed: Bool = false
     /// Raw value of `review`. Only cards in Results have one.
     public var reviewStatus: String?
 
@@ -146,6 +148,7 @@ public final class CollectionItem {
             colorIdentity: colorIdentity
         )
         card.isNameUncertain = isNameUncertain
+        card.isFoilAssumed = isFoilAssumed
         card.printingConfidence = printingConfidence
         card.uncertainty = uncertainty
         return card
@@ -185,8 +188,7 @@ public final class CollectionItem {
     @discardableResult
     func toggleFoilIfNoDuplicate(in siblings: [CollectionItem]) -> Bool {
         guard !hasFoilCollision(in: siblings) else { return false }
-        foil.toggle()
-        clearPrices()
+        toggleFoilUnconditionally()
         return true
     }
 
@@ -201,12 +203,14 @@ public final class CollectionItem {
     /// foil and non-foil copies of the same card in their inbox.
     func toggleFoilUnconditionally() {
         foil.toggle()
+        isFoilAssumed = false
         clearPrices()
     }
 
     /// Adds copies of the same card to this row. One confirmed copy confirms the row.
     func addCopies(_ count: Int, of other: CollectionItem) {
         quantity += count
+        isFoilAssumed = isFoilAssumed && other.isFoilAssumed
         guard isPrintingUncertain && !other.isPrintingUncertain else { return }
         isPrintingUncertain = false
         isNameUncertain = other.isNameUncertain
@@ -241,6 +245,7 @@ public final class CollectionItem {
         )
         copy.isPrintingUncertain = isPrintingUncertain
         copy.isNameUncertain = isNameUncertain
+        copy.isFoilAssumed = isFoilAssumed
         copy.printingConfidence = printingConfidence
         return copy
     }
@@ -311,6 +316,7 @@ extension CollectionItem {
             colorIdentity: printing?.colorIdentity ?? card.colorIdentity
         )
         isNameUncertain = card.isNameUncertain
+        isFoilAssumed = card.isFoilAssumed && correction == nil
         printingConfidence = card.printingConfidence
     }
 

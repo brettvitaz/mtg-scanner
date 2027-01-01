@@ -27,32 +27,32 @@ final class AppModelUndoTests: XCTestCase {
         let store = CardDeleteUndoStore()
         let item = CollectionItem(title: "Bolt", edition: "Test")
         store.register([item], in: .results)
-        var availability = CardDeleteUndoAvailability(selectedTab: 1)
+        var availability = CardDeleteUndoAvailability(selectedTab: .results)
         XCTAssertTrue(availability.allows(.results))
-        for tab in [0, 2, 3] {
+        for tab in AppTab.allCases where tab != .results {
             availability.selectedTab = tab
             XCTAssertFalse(availability.allows(.results))
         }
-        availability.selectedTab = 1
+        availability.selectedTab = .results
         XCTAssertTrue(availability.allows(.results))
         XCTAssertEqual(store.deletion(in: .results)?.items.first?.id, item.id)
     }
 
     func testHiddenPagesPresentationsInactiveSceneAndTextEditingBlockUndo() {
         let scope = CardDeleteUndoScope.deck(UUID())
-        XCTAssertTrue(CardDeleteUndoAvailability(selectedTab: 2).allows(scope))
+        XCTAssertTrue(CardDeleteUndoAvailability(selectedTab: .library).allows(scope))
         let blockedStates = [
             CardDeleteUndoAvailability(selectedTab: nil),
-            CardDeleteUndoAvailability(selectedTab: 2, pageVisible: false),
-            CardDeleteUndoAvailability(selectedTab: 2, blocked: true),
-            CardDeleteUndoAvailability(selectedTab: 2, sceneActive: false),
-            CardDeleteUndoAvailability(selectedTab: 2, editingText: true)
+            CardDeleteUndoAvailability(selectedTab: .library, pageVisible: false),
+            CardDeleteUndoAvailability(selectedTab: .library, blocked: true),
+            CardDeleteUndoAvailability(selectedTab: .library, sceneActive: false),
+            CardDeleteUndoAvailability(selectedTab: .library, editingText: true)
         ]
         for availability in blockedStates {
             XCTAssertFalse(availability.allows(scope))
             XCTAssertFalse(availability.allowsShake(scope, shakeEnabled: true))
         }
-        let available = CardDeleteUndoAvailability(selectedTab: 2)
+        let available = CardDeleteUndoAvailability(selectedTab: .library)
         XCTAssertFalse(available.allowsShake(scope, shakeEnabled: false))
         XCTAssertTrue(available.allowsShake(scope, shakeEnabled: true))
     }

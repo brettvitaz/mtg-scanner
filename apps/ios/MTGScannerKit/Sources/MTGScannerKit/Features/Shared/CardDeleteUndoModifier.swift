@@ -3,11 +3,11 @@ import SwiftUI
 import UIKit
 
 private struct UndoSelectedTabKey: EnvironmentKey {
-    static let defaultValue: Int? = nil
+    static let defaultValue: AppTab? = nil
 }
 
 extension EnvironmentValues {
-    var undoSelectedTab: Int? {
+    var undoSelectedTab: AppTab? {
         get { self[UndoSelectedTabKey.self] }
         set { self[UndoSelectedTabKey.self] = newValue }
     }

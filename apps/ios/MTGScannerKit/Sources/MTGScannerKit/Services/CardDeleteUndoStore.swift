@@ -6,7 +6,7 @@ enum CardDeleteUndoScope: Hashable {
     case collection(UUID)
     case deck(UUID)
 
-    var tab: Int { self == .results ? 1 : 2 }
+    var tab: AppTab { self == .results ? .results : .library }
 
     @MainActor
     func destination(in context: ModelContext) throws -> CardListReference? {
@@ -37,7 +37,7 @@ struct PendingCardDeletion: Identifiable {
 }
 
 struct CardDeleteUndoAvailability {
-    var selectedTab: Int?
+    var selectedTab: AppTab?
     var pageVisible = true
     var blocked = false
     var sceneActive = true

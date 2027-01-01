@@ -90,7 +90,7 @@ public struct RootTabView: View {
                 Task { await appModel.updatePrices() }
             }
         }
-        .environment(\.undoSelectedTab, appModel.selectedTab.rawValue)
+        .environment(\.undoSelectedTab, appModel.selectedTab)
     }
     private func updateCameraVisibility() {
         captureModel.setSceneActive(scenePhase == .active)

@@ -32,6 +32,43 @@ final class CardEditDraftTests: XCTestCase {
         XCTAssertEqual(item.quantity, 7)
     }
 
+    func testChangingAndRestoringTheFinish() {
+        let draft = CardEditDraft(card: RecognizedCard(title: "A", edition: "Set", foil: false, scryfallId: "a"))
+        XCTAssertFalse(draft.hasChanges)
+        draft.isFoil = true
+        XCTAssertTrue(draft.hasChanges)
+        draft.isFoil = false
+        XCTAssertFalse(draft.hasChanges)
+    }
+
+    func testAnotherPrintingIsAChangeAndTheSameOneIsNot() {
+        let same = CardEditDraft(card: RecognizedCard(title: "A", edition: "Set", foil: false, scryfallId: "bolt"))
+        // The printing list has more details than the stored card.
+        same.select(printing(), foil: false)
+        XCTAssertFalse(same.hasChanges)
+        let other = CardEditDraft(card: RecognizedCard(title: "A", edition: "Set", foil: false, scryfallId: "a"))
+        other.select(printing(), foil: false)
+        XCTAssertTrue(other.hasChanges)
+        let unknown = CardEditDraft(card: RecognizedCard(title: "A", edition: "Set", foil: false))
+        XCTAssertFalse(unknown.hasChanges)
+        unknown.select(printing(), foil: false)
+        XCTAssertTrue(unknown.hasChanges)
+    }
+
+    func testLoadingFinishesIsNotAChange() async {
+        for (scryfallId, finishes) in [("a", "foil"), ("a", "nonfoil,foil"), (nil, "foil")] {
+            let card = RecognizedCard(title: "A", edition: "Set", foil: false, scryfallId: scryfallId)
+            let draft = CardEditDraft(card: card)
+            await draft.loadFinishes { _, _ in finishes }
+            XCTAssertEqual(draft.isFoil, finishes == "foil")
+            XCTAssertFalse(draft.hasChanges)
+        }
+        let edited = CardEditDraft(card: RecognizedCard(title: "A", edition: "Set", foil: false, scryfallId: "a"))
+        edited.isFoil = true
+        await edited.loadFinishes { _, _ in "nonfoil,foil" }
+        XCTAssertTrue(edited.hasChanges, "Loading finishes must not hide the user's change")
+    }
+
     func testSelectionEnforcesFinishAvailability() {
         let draft = CardEditDraft(card: CollectionItem(title: "A", edition: "B").toRecognizedCard())
         draft.select(printing(finishes: "foil"), foil: false)

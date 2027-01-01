@@ -29,7 +29,7 @@ struct CSVPrintingPicker: View {
             .navigationTitle("Choose Printing")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton { dismiss() } }
             }
             .onAppear { viewModel.selectedName = record.title }
             .task(id: "\(viewModel.selectedName ?? record.title)-\(retryCount)") { await loadPrintings() }

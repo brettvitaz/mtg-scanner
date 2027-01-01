@@ -7,6 +7,8 @@
     /// On published pictures all 90 promos scored 0.66 or more, and 1,067 other printings of the same cards 0.40 or
     /// less. Turned, cropped, blurred or with other contrast, the others reached 0.444.
     static let seen = 0.45
+    /// Matches below this pick the promo but leave it unsure, because the others came so close.
+    static let clear = 0.5
     static let width = 81
     static let height = 36
 
@@ -22,7 +24,7 @@
         Double(area.left) / cardSize.width, Double(area.top) / cardSize.height,
         Double(area.left + area.width) / cardSize.width, Double(area.top + area.height) / cardSize.height
       ])
-      let shapes = OfflineGrayImage(region, width: area.width, height: area.height)
+      let shapes = try OfflineGrayImage(region, width: area.width, height: area.height)
         .removingThinDarkLines(size: 5).removingShading(radius: blurRadius).halved()
       // Foil can make the stamp lighter or darker than the paper.
       return max(shapes.bestMatch(light), shapes.bestMatch(dark))

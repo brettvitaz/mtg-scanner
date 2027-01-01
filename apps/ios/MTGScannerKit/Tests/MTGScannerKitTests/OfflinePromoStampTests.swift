@@ -8,7 +8,8 @@
     func testTheStampIsFoundInEitherShadeBehindText() throws {
       for contrast in [0.25, -0.25] {
         let score = try OfflinePromoStamp.score(card(contrast: contrast, hasText: true))
-        XCTAssertGreaterThan(try XCTUnwrap(score), OfflinePromoStamp.seen)
+        // The wrong shade alone reaches about 0.5.
+        XCTAssertGreaterThan(try XCTUnwrap(score), 0.8)
       }
     }
 
@@ -97,6 +98,25 @@
       let choice = try choose(stamp: 0.6, title: "~~")
       XCTAssertEqual(choice.row.set, "f07")
       XCTAssertFalse(choice.confident)
+      XCTAssertEqual(choice.foil, true, "The promo only comes in foil")
+    }
+
+    func testAMatchJustOverTheLimitPicksThePromoButStaysUnsure() throws {
+      let weak = try choose(stamp: 0.46)
+      XCTAssertEqual(weak.row.set, "f07")
+      XCTAssertEqual(weak.foil, true)
+      XCTAssertFalse(weak.confident)
+      let printed = try choose(stamp: 0.46, footer: "6/12 F07")
+      XCTAssertEqual(printed.row.set, "f07")
+      XCTAssertTrue(printed.confident, "Its own print is enough")
+    }
+
+    func testALaterYearRulesOutTheStampWhenThePromoRanksFirst() throws {
+      let rows = [row("apc", number: "5", year: 2001), row("f07", number: "6", foil: true)]
+      let footer = "™ & © 2008 Wizards of the Coast"
+      let choice = try choose(rows, footer: footer) { XCTFail("Not even read"); return 0.9 }
+      XCTAssertEqual(choice.row.set, "f07")
+      XCTAssertFalse(choice.confident)
     }
 
     func testTheStampIsNotReadWhenNoPrintingCarriesIt() throws {
@@ -124,9 +144,9 @@
         search: OfflineSearchResult(top: rows, scores: scores), text: text, listMark: { nil }, promoStamp: promoStamp)
     }
 
-    private func row(_ set: String, number: String, foil: Bool? = nil) -> OfflineCatalogRow {
+    private func row(_ set: String, number: String, year: Int = 2007, foil: Bool? = nil) -> OfflineCatalogRow {
       OfflineCatalogRow(
-        id: set + number, name: "terror", set: set, collectorNumber: number, artist: "", year: 2007,
+        id: set + number, name: "terror", set: set, collectorNumber: number, artist: "", year: year,
         promo: foil == true, odd: false, foil: foil)
     }
   }

@@ -52,9 +52,9 @@
     }
 
     private struct StampDecision {
-      let ranked: [Ranked]
       var score: Double?
-      var isSeen = false
+      /// Set when the stamp was seen. It then takes the place of the star.
+      var found: StarDecision?
     }
 
     private struct StarDecision {
@@ -126,12 +126,9 @@
         throw OfflineError.noCandidates
       }
       let ranked = rank(rowsByName[best.name] ?? [], footer: footer, image: image)
-      let stamp = try applyPromoStamp(ranked, footer: footer, promoStamp: promoStamp)
-      let star = stamp.isSeen
-        ? StarDecision(ranked: stamp.ranked)
-        : try applyFoilStar(
-          ranked, footer: footer, image: image, foilStar: foilStar,
-          isTight: { OfflineFraming.isTight(text.full) { (titles.matches($0)[best.name] ?? 0) >= Self.clearTitle } })
+      let (star, stampScore) = try applyFoilMarks(
+        ranked, footer: footer, image: image, foilStar: foilStar, promoStamp: promoStamp,
+        isTight: { OfflineFraming.isTight(text.full) { (titles.matches($0)[best.name] ?? 0) >= Self.clearTitle } })
       let list = try applyListMark(star.ranked, showsCorner: footer.showsCorner, listMark: listMark)
       guard let first = list.ranked.first else { throw OfflineError.noCandidates }
       let lead = list.ranked.count > 1 ? first.score - list.ranked[1].score : 9
@@ -145,7 +142,7 @@
         verdict: verdict(
           text, confident: confident, similarity: bestScore,
           isNamed: nameScore > 0 || (rulesScores[best.name] ?? 0) >= Self.clearRules),
-        isNameSure: identified, foilStar: star.score, promoStamp: stamp.score
+        isNameSure: identified, foilStar: star.score, promoStamp: stampScore
       )
     }
 
@@ -260,22 +257,36 @@
 
     // MARK: - Promo stamp
 
+    /// The stamp belongs to one promo, so the star matters only when no stamp was seen.
+    private func applyFoilMarks(
+      _ ranked: [Ranked], footer: OfflineFooter, image: (OfflineCatalogRow) -> Double, foilStar: () throws -> Double?,
+      promoStamp: () throws -> Double?, isTight: () -> Bool
+    ) throws -> (star: StarDecision, stampScore: Double?) {
+      let stamp = try applyPromoStamp(ranked, footer: footer, promoStamp: promoStamp)
+      let star = try stamp.found
+        ?? applyFoilStar(ranked, footer: footer, image: image, foilStar: foilStar, isTight: isTight)
+      return (star, stamp.score)
+    }
+
     /// Only a promo carries the stamp, but blur or glare can hide it, so a missing one means nothing. Other cards
-    /// can look like they have one, so print that belongs to the best printing or to a later year rules it out.
+    /// can look like they have one, so a later year, or print that belongs to an ordinary best printing, rules it out.
     private func applyPromoStamp(
       _ ranked: [Ranked], footer: OfflineFooter, promoStamp: () throws -> Double?
     ) throws -> StampDecision {
       let stamped = ranked.filter(\.row.hasPromoStamp)
       guard let best = ranked.first?.row, let latest = stamped.map(\.row.year).max() else {
-        return StampDecision(ranked: ranked)
+        return StampDecision()
       }
       let code = Self.printedCode(best, normalizer)
       let showsCode = footer.sets.contains(code.set) || Self.reads(code.number, in: footer)
       let isLater = footer.years.contains { $0 > latest }
-      guard best.hasPromoStamp || !(showsCode || isLater) else { return StampDecision(ranked: ranked) }
-      let score = try promoStamp()
-      let isSeen = (score ?? 0) >= OfflinePromoStamp.seen
-      return StampDecision(ranked: isSeen ? stamped : ranked, score: score, isSeen: isSeen)
+      guard !isLater, best.hasPromoStamp || !showsCode else { return StampDecision() }
+      guard let score = try promoStamp() else { return StampDecision() }
+      guard score >= OfflinePromoStamp.seen else { return StampDecision(score: score) }
+      // A weak match leaves the promo unsure, unless it was clear without the stamp.
+      let lead = ranked.count > 1 ? ranked[0].score - ranked[1].score : Self.clearMargin
+      let isClear = score >= OfflinePromoStamp.clear || (best.hasPromoStamp && lead >= Self.clearMargin)
+      return StampDecision(score: score, found: StarDecision(ranked: stamped, isFoil: true, settled: isClear))
     }
 
     // MARK: - Old foils

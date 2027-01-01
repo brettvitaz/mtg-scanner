@@ -39,13 +39,13 @@
     }
 
     /// Brightens then darkens every neighborhood, which wipes out dark lines such as printed text.
-    func removingThinDarkLines(size: Int) -> OfflineGrayImage {
+    func removingThinDarkLines(size: Int) throws -> OfflineGrayImage {
       var input = values
       var brightest = values
       var output = values
       let kernel = vImagePixelCount(size)
       let rowBytes = width * MemoryLayout<Float>.stride
-      input.withUnsafeMutableBytes { input in
+      let error = input.withUnsafeMutableBytes { input in
         brightest.withUnsafeMutableBytes { brightest in
           output.withUnsafeMutableBytes { output in
             let buffer = { (bytes: UnsafeMutableRawBufferPointer) in
@@ -54,11 +54,14 @@
                 rowBytes: rowBytes)
             }
             var from = buffer(input), middle = buffer(brightest), into = buffer(output)
-            vImageMax_PlanarF(&from, &middle, nil, 0, 0, kernel, kernel, vImage_Flags(kvImageNoFlags))
-            vImageMin_PlanarF(&middle, &into, nil, 0, 0, kernel, kernel, vImage_Flags(kvImageNoFlags))
+            let flags = vImage_Flags(kvImageNoFlags)
+            let error = vImageMax_PlanarF(&from, &middle, nil, 0, 0, kernel, kernel, flags)
+            guard error == kvImageNoError else { return error }
+            return vImageMin_PlanarF(&middle, &into, nil, 0, 0, kernel, kernel, flags)
           }
         }
       }
+      guard error == kvImageNoError else { throw OfflineError.invalidImage }
       return OfflineGrayImage(values: output, width: width, height: height)
     }
 

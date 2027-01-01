@@ -186,6 +186,9 @@ with the reference image of its pick (pick visible, so not blind).
   became a sure, wrong promo. With 0.45, none passed in that set or in a second one that was altered
   more. Of 1,080 altered promos, 915 are now sure and right (560 without the stamp). In three photos of
   one binder page, exact printings went from 3 to 22 of 27.
+  A match from 0.45 to 0.5 picks the promo but leaves it unsure, since the others reached 0.444. In the
+  second set that turned 56 of 858 sure promos unsure. Loose crops are a limit: with 4% extra border on
+  each side no promo is found, and the usual matching applies.
 - **Saved like other cards:** `details.sqlite` in the bundle holds what the API would add (set name,
   rarity, type, rules text, color identity, Card Kingdom links) for 108,367 printings; 6,304 of them
   have no rules text. At launch, `OfflineCardDetails.completeSavedCards` fills in cards that earlier

@@ -95,13 +95,66 @@ final class CameraPreviewLifecycleTests: XCTestCase {
         model.stop()
         camera.shutDown()
     }
+
+    // Reopening the app can ask for the camera before iOS gives it back. The picture then returns by itself.
+    func testCameraReturnedLateAfterReopeningAcceptsPhotos() {
+        let session = LifecycleCaptureSession()
+        let manager = makeVisibleManager(session)
+        manager.sessionQueue.sync { XCTAssertTrue(manager.isSessionReady) }
+        manager.setCaptureVisible(false)
+        manager.sessionQueue.sync { session.interrupt() }
+        manager.setCaptureVisible(true)
+        manager.start(owner: nil, onStarted: {})
+        manager.sessionQueue.sync { XCTAssertFalse(manager.isSessionReady) }
+        manager.sessionQueue.sync { session.endInterruption() }
+        manager.sessionQueue.sync { XCTAssertTrue(manager.isSessionReady) }
+    }
+
+    func testInterruptedCameraRefusesPhotosUntilItReturns() {
+        let session = LifecycleCaptureSession()
+        let manager = makeVisibleManager(session)
+        manager.sessionQueue.sync { session.interrupt() }
+        manager.sessionQueue.sync { XCTAssertFalse(manager.isSessionReady) }
+        manager.sessionQueue.sync { session.endInterruption() }
+        manager.sessionQueue.sync { XCTAssertTrue(manager.isSessionReady) }
+    }
+
+    // A camera that comes back while its screen is paused must not accept photos for that screen.
+    func testCameraReturnedWhilePausedStaysUnavailable() {
+        let session = LifecycleCaptureSession()
+        let manager = makeVisibleManager(session)
+        manager.sessionQueue.sync { session.interrupt() }
+        manager.pauseForNavigation()
+        manager.sessionQueue.sync { session.endInterruption() }
+        manager.sessionQueue.sync {
+            XCTAssertTrue(session.isRunning)
+            XCTAssertFalse(manager.isSessionReady)
+        }
+    }
+
+    private func makeVisibleManager(_ session: LifecycleCaptureSession) -> CameraSessionManager {
+        let manager = CameraSessionManager(session: session)
+        manager.sessionQueue.sync { manager.suppressCaptureForTesting = true }
+        manager.setCaptureVisible(true)
+        manager.start(owner: nil, onStarted: {})
+        return manager
+    }
 }
 
 final class LifecycleCaptureSession: AVCaptureSession, @unchecked Sendable {
     var starts = 0
     var stops = 0
-    private var simulatedRunning = false
-    override var isRunning: Bool { simulatedRunning }
-    override func startRunning() { starts += 1; simulatedRunning = true }
-    override func stopRunning() { stops += 1; simulatedRunning = false }
+    private var wantsRunning = false
+    private var heldBySystem = false
+    override var isRunning: Bool { wantsRunning && !heldBySystem }
+    override func startRunning() { starts += 1; change { wantsRunning = true } }
+    override func stopRunning() { stops += 1; change { wantsRunning = false } }
+    func interrupt() { change { heldBySystem = true } }
+    func endInterruption() { change { heldBySystem = false } }
+
+    private func change(_ update: () -> Void) {
+        willChangeValue(for: \.isRunning)
+        update()
+        didChangeValue(for: \.isRunning)
+    }
 }

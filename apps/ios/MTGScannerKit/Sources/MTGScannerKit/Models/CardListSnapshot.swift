@@ -38,6 +38,7 @@ struct CardItemSnapshot: Equatable, Identifiable {
 
     /// One confirmed copy confirms the row it joins.
     mutating func confirm(ifSureIn other: Self) {
+        card.isFoilAssumed = card.isFoilAssumed && other.card.isFoilAssumed
         guard isPrintingUncertain && !other.isPrintingUncertain else { return }
         isPrintingUncertain = false
         card.isNameUncertain = other.card.isNameUncertain
@@ -79,6 +80,7 @@ struct CardItemSnapshot: Equatable, Identifiable {
         item.originalRecognition = originalRecognition
         item.isPrintingUncertain = isPrintingUncertain
         item.isNameUncertain = card.isNameUncertain
+        item.isFoilAssumed = card.isFoilAssumed
         item.printingConfidence = card.printingConfidence
         item.review = review
     }

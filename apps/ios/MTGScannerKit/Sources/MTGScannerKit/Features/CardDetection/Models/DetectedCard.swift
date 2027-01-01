@@ -2,7 +2,7 @@ import CoreGraphics
 import Foundation
 
 /// A single card-shaped region detected in a camera frame.
-public struct DetectedCard: Identifiable, Equatable {
+public struct DetectedCard: Identifiable, Equatable, Sendable {
     public let id: UUID
     /// Bounding box in Vision normalized coordinates (origin bottom-left, values 0...1).
     public let boundingBox: CGRect

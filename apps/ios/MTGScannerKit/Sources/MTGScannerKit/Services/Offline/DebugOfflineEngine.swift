@@ -50,6 +50,7 @@
       var card = try matchedCard(automatic: automatic)
       card.isNameUncertain = !choice.isNameSure || card.scryfallId == nil
       card.printingConfidence = choice.printingConfidence
+      card.isFoilAssumed = choice.isFoilAssumed
       return card
     }
 
@@ -90,7 +91,8 @@
       let choice = try timer.measure("choose") {
         try resources.chooser.choose(
           search: search, text: text, rules: { try resources.rules().matches(text.topToBottom) },
-          listMark: { try resources.listMark.score(pixels) }, foilStar: { try OfflineFoilStar.score(pixels) })
+          listMark: { try resources.listMark.score(pixels) }, foilStar: { try OfflineFoilStar.score(pixels) },
+          promoStamp: { try OfflinePromoStamp.score(pixels) })
       }
       let scan = timer.measure("shrink") { try? OfflineSameScan(pixels) }
       let match = timer.measure("compare") { lastScan.match(name: choice.row.name, scan: scan) }

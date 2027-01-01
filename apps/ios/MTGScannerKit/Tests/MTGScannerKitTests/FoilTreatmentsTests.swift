@@ -35,6 +35,15 @@ final class FoilTreatmentsTests: XCTestCase {
         XCTAssertEqual(FoilTreatments(url: url).finishName(scryfallId: "a1", isFoil: true), "Foil")
     }
 
+    @MainActor
+    func testTheDetailPageFollowsTheShownFinish() {
+        let model = CardDetailViewModel(card: RecognizedCard(title: "Szarekh", foil: true, scryfallId: "a1"))
+        model.treatments = FoilTreatments(lists: ["surgefoil": ["a1"]])
+        XCTAssertEqual(model.finishName, "Surge foil")
+        model.editFoil = false
+        XCTAssertEqual(model.finishName, "Non-foil")
+    }
+
     private func treatments(from json: String) throws -> FoilTreatments {
         try Data(json.utf8).write(to: url)
         return FoilTreatments(url: url)

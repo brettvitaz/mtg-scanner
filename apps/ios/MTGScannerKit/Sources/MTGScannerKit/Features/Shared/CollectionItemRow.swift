@@ -242,11 +242,13 @@ private extension CollectionItemRow {
 extension CollectionItemRow {
     var accessibilitySummary: String { Self.accessibilitySummary(for: item) }
 
-    static func accessibilitySummary(for item: CollectionItem) -> String {
+    static func accessibilitySummary(
+        for item: CollectionItem, treatments: FoilTreatments = .bundled
+    ) -> String {
         var parts = [item.title, item.edition]
         if let rarity = item.rarity { parts.append("\(rarity) rarity") }
         if let cn = item.collectorNumber { parts.append("collector number \(cn)") }
-        if item.foil { parts.append(item.finishName.lowercased()) }
+        if item.foil { parts.append(item.finishName(in: treatments).lowercased()) }
         if let review = item.review { parts.append(review.title.lowercased()) }
         if let uncertainty = item.uncertainty { parts.append(uncertainty.lowercased()) }
         if item.quantity > 1 { parts.append("quantity \(item.quantity)") }

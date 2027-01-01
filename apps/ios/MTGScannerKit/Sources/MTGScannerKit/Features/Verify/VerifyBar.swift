@@ -98,6 +98,9 @@ struct VerifyBar: View {
             Text(treatments.finishName(scryfallId: card.scryfallId, isFoil: card.foil)).font(.headline)
             Text(finishReason).font(.subheadline).foregroundStyle(Color.dsTextSecondary)
         }
+        // The popover would otherwise take over the bar's single line and smaller text.
+        .lineLimit(nil)
+        .minimumScaleFactor(1)
         .fixedSize(horizontal: false, vertical: true)
         .padding(Spacing.lg)
         .accessibilityElement(children: .combine)

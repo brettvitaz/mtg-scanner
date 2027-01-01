@@ -133,5 +133,7 @@ extension CollectionItem {
         FoilTreatments.bundled.treatment(scryfallId: scryfallId, isFoil: foil)
     }
 
-    var finishName: String { FoilTreatments.bundled.finishName(scryfallId: scryfallId, isFoil: foil) }
+    func finishName(in treatments: FoilTreatments = .bundled) -> String {
+        treatments.finishName(scryfallId: scryfallId, isFoil: foil)
+    }
 }

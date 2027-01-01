@@ -33,6 +33,16 @@ final class FoilMarkTests: XCTestCase {
         XCTAssertEqual(Set(FoilTreatment.allCases.map(\.name)).count, FoilTreatment.allCases.count)
     }
 
+    func testTheBarShowsTheTreatmentOfAFoilCopy() throws {
+        let treatments = FoilTreatments(lists: ["surgefoil": ["a1"]])
+        for (isFoil, expected) in [(true, FoilTreatment.surge), (false, nil)] as [(Bool, FoilTreatment?)] {
+            let card = CollectionItem(title: "Szarekh", edition: "40K", foil: isFoil, scryfallId: "a1")
+            let bar = VerifyBar(card: card, onlyFinishIsFoil: nil, treatments: treatments, onDecide: { _ in },
+                                onToggleFoil: {}, onChangeCard: {}, onChoosePrinting: {})
+            XCTAssertEqual(try bar.inspect().find(FoilMark.self).actualView().treatment, expected)
+        }
+    }
+
     func testTheMarkSwitchesOnlyAFinishThatHasAnAlternative() throws {
         for (onlyFinishIsFoil, expected) in [(nil, 1), (false, 1), (true, 0)] as [(Bool?, Int)] {
             var toggles = 0

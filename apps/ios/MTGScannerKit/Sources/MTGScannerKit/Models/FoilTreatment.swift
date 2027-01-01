@@ -97,8 +97,12 @@ struct FoilTreatments: Sendable {
 
     /// Without readable data, every foil counts as ordinary.
     init(url: URL?) {
-        let lists = url.flatMap { try? Data(contentsOf: $0) }
-            .flatMap { try? JSONDecoder().decode([String: [String]].self, from: $0) } ?? [:]
+        self.init(lists: url.flatMap { try? Data(contentsOf: $0) }
+            .flatMap { try? JSONDecoder().decode([String: [String]].self, from: $0) } ?? [:])
+    }
+
+    /// Scryfall IDs by the treatment's name in the card data.
+    init(lists: [String: [String]]) {
         var treatments = [String: FoilTreatment]()
         for (name, ids) in lists {
             guard let treatment = FoilTreatment(rawValue: name) else { continue }

@@ -78,7 +78,7 @@ extension Color {
 
     /// The ring around the foil mark of a printing that comes only in foil.
     static let dsFoilOnly = Color(uiColor: adaptive(
-        light: oklch(0.62, 0.13, 80),
+        light: oklch(0.64, 0.135, 87),
         dark: oklch(0.82, 0.15, 85)
     ))
 

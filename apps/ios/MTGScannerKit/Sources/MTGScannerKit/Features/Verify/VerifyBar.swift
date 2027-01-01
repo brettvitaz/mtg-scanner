@@ -5,6 +5,7 @@ struct VerifyBar: View {
     let card: CollectionItem
     /// Set when the printing comes in one finish.
     let onlyFinishIsFoil: Bool?
+    var treatments = FoilTreatments.bundled
     let onDecide: (ScanReview) -> Void
     let onToggleFoil: () -> Void
     let onChangeCard: () -> Void
@@ -78,7 +79,7 @@ struct VerifyBar: View {
     /// Switches the finish, or explains why there is nothing to switch.
     private var foilButton: some View {
         Button { if isFinishSettled { showsFinish = true } else { onToggleFoil() } } label: {
-            FoilMark(isFoil: card.foil, treatment: card.foilTreatment, isOnlyFinish: isFinishSettled)
+            FoilMark(isFoil: card.foil, treatment: treatment, isOnlyFinish: isFinishSettled)
                 .frame(maxHeight: .infinity)
                 // Reaches further away from the name, which opens another page.
                 .contentShape(Rectangle().inset(by: -10).offset(x: 6))
@@ -86,7 +87,7 @@ struct VerifyBar: View {
         .buttonStyle(SteadyButtonStyle())
         .popover(isPresented: $showsFinish) { finishExplanation.presentationCompactAdaptation(.popover) }
         .accessibilityLabel("Foil")
-        .accessibilityValue(card.foilTreatment?.name ?? "")
+        .accessibilityValue(treatment?.name ?? "")
         .accessibilityHint(isFinishSettled ? finishReason : "")
         .accessibilityAddTraits(card.foil ? .isSelected : [])
         .accessibilityIdentifier("verify-foil")
@@ -94,13 +95,17 @@ struct VerifyBar: View {
 
     private var finishExplanation: some View {
         VStack(alignment: .leading, spacing: Spacing.xs) {
-            Text(card.finishName).font(.headline)
+            Text(treatments.finishName(scryfallId: card.scryfallId, isFoil: card.foil)).font(.headline)
             Text(finishReason).font(.subheadline).foregroundStyle(Color.dsTextSecondary)
         }
         .fixedSize(horizontal: false, vertical: true)
         .padding(Spacing.lg)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("verify-finish-reason")
+    }
+
+    private var treatment: FoilTreatment? {
+        treatments.treatment(scryfallId: card.scryfallId, isFoil: card.foil)
     }
 
     private var finishReason: String { "This printing comes only in \(card.foil ? "foil" : "non-foil")." }

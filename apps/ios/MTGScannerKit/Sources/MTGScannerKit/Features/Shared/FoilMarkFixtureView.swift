@@ -5,6 +5,11 @@ import SwiftUI
 public struct FoilMarkFixtureView: View {
     private static let foil = CollectionItem(title: "Counterspell", edition: "Dominaria Remastered", foil: true)
     private static let nonFoil = CollectionItem(title: "Lightning Bolt", edition: "Double Masters 2022")
+    private static let surge = CollectionItem(
+        title: "Szarekh, the Silent King", edition: "Warhammer 40,000 Commander", collectorNumber: "1", foil: true,
+        scryfallId: "surge-sample"
+    )
+    private static let treatments = FoilTreatments(lists: [FoilTreatment.surge.rawValue: ["surge-sample"]])
 
     public init() {}
 
@@ -13,6 +18,7 @@ public struct FoilMarkFixtureView: View {
             VStack(spacing: Spacing.lg) {
                 bar(Self.foil, onlyFinishIsFoil: nil)
                 bar(Self.foil, onlyFinishIsFoil: true)
+                bar(Self.surge, onlyFinishIsFoil: true)
                 bar(Self.nonFoil, onlyFinishIsFoil: nil)
                 bar(Self.nonFoil, onlyFinishIsFoil: false)
                 marks
@@ -24,7 +30,7 @@ public struct FoilMarkFixtureView: View {
     }
 
     private func bar(_ card: CollectionItem, onlyFinishIsFoil: Bool?) -> some View {
-        VerifyBar(card: card, onlyFinishIsFoil: onlyFinishIsFoil, onDecide: { _ in },
+        VerifyBar(card: card, onlyFinishIsFoil: onlyFinishIsFoil, treatments: Self.treatments, onDecide: { _ in },
                   onToggleFoil: {}, onChangeCard: {}, onChoosePrinting: {})
     }
 

@@ -87,6 +87,14 @@
       XCTAssertEqual(choice.printingMargin, 0, "The shown confidence follows from this")
     }
 
+    func testThePictureDoesNotOverruleADeepBandOrAnotherBorder() throws {
+      let rows = [original, copy("wc01", "ar128")]
+      XCTAssertFalse(try choose(rows, scores: [0.9, 0.8], border: .deep).confident)
+      let other = try choose(rows, scores: [0.88, 0.9], border: .other)
+      XCTAssertEqual(other.row.set, "apc")
+      XCTAssertTrue(other.confident)
+    }
+
     func testThePictureDecidesWhatAnEnclosedGoldBandMeans() throws {
       let rows = [original, copy("wc01", "ar128")]
       let ordinary = try choose(rows, scores: [0.9, 0.86], border: .enclosed)

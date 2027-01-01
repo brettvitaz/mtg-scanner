@@ -167,7 +167,8 @@ final class CameraSessionManager: NSObject, CameraFrameSource, @unchecked Sendab
         sessionQueue.async { [weak self] in
             guard let self else { return }
             guard self.isSessionReady, !self.isCaptureInFlight else {
-                let state = "wanted=\(self.wantsPhotos) running=\(self.session.isRunning) " +
+                let state = "configured=\(self.captureDevice != nil) " +
+                    "wanted=\(self.wantsPhotos) running=\(self.session.isRunning) " +
                     "interrupted=\(self.session.isInterrupted) inFlight=\(self.isCaptureInFlight)"
                 Self.focusLogger.error("Capture refused: \(state, privacy: .public)")
                 DispatchQueue.main.async { completion(.failure(.unavailable)) }

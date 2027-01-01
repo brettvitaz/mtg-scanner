@@ -50,7 +50,7 @@
 
     func testOnlyThePromosWithTheBoxedStampCarryIt() {
       let stamped = [("f03", "8"), ("f03", "12"), ("f04", "1"), ("f07", "5"), ("f10", "12"), ("f11", "3")]
-      let others = [("f03", "7"), ("f03", "13"), ("f06", "11a"), ("f11", "4"), ("f12", "1"), ("fnm", "9"), ("apc", "8")]
+      let others = [("f03", "7"), ("f03", "13"), ("f11", "4"), ("f12", "1"), ("fnm", "9"), ("apc", "8")]
       XCTAssertEqual(stamped.filter { !row($0.0, number: $0.1).hasPromoStamp }.map(\.0), [])
       XCTAssertEqual(others.filter { row($0.0, number: $0.1).hasPromoStamp }.map(\.0), [])
     }

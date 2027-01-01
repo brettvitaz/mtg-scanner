@@ -5,6 +5,11 @@
   struct OfflineSearchResult {
     let top: [OfflineCatalogRow]
     let scores: [String: Float]
+
+    var bestScore: Float? { scores.values.max() }
+
+    /// The names found, which the text recognizer is offered as likely words.
+    var words: [String] { Set(top.flatMap(\.aliases)).sorted() }
   }
 
   enum OfflineRetrieval {

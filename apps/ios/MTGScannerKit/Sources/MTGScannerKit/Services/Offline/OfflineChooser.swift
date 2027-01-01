@@ -135,7 +135,8 @@
       let image = { (row: OfflineCatalogRow) in
         Self.imageWeight * Double((search.scores[row.id] ?? -9) - bestScore)
       }
-      let footer = OfflineFooter(text.full + text.footer, validSets: validSets, normalizer: normalizer)
+      let footer = OfflineFooter(
+        text.full + text.footer, halves: text.halves ?? [], validSets: validSets, normalizer: normalizer)
       let titleScores = titleScores(text, top: search.top)
       let isTitleClear = titleScores.values.contains { $0 >= Self.clearTitle }
       let rulesScores = isTitleClear ? [:] : try rules()

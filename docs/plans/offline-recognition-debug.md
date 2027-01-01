@@ -189,6 +189,9 @@ with the reference image of its pick (pick visible, so not blind).
   A match from 0.45 to 0.5 picks the promo but leaves it unsure, since the others reached 0.444. In the
   second set that turned 56 of 858 sure promos unsure. Loose crops are a limit: with 4% extra border on
   each side no promo is found, and the usual matching applies.
+- **Foil-only printings** are saved as foil even when the printing is unsure.
+  The card remembers when no mark on it showed the foil (`isFoilAssumed`). Correcting such a card to another
+  printing starts with non-foil, in Verify and in the editor.
 - **Saved like other cards:** `details.sqlite` in the bundle holds what the API would add (set name,
   rarity, type, rules text, color identity, Card Kingdom links) for 108,367 printings; 6,304 of them
   have no rules text. At launch, `OfflineCardDetails.completeSavedCards` fills in cards that earlier

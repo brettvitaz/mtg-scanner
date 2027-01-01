@@ -22,23 +22,19 @@ struct PrintingRow: View {
     }
 }
 
-struct ConfidenceTag: View {
-    let value: Double
+struct UncertaintyTag: View {
+    let title: String
 
     var body: some View {
-        Text("\(Int(value * 100))%")
-            .font(.caption.bold().monospacedDigit())
-            .foregroundStyle(.white)
-            .padding(.horizontal, 6)
-            .padding(.vertical, 2)
-            .background(color, in: Capsule())
-            .accessibilityLabel("Recognition confidence")
-            .accessibilityValue("\(Int(value * 100)) percent")
-    }
-
-    private var color: Color {
-        guard RecognizedCard.isLowConfidence(value) else { return .green }
-        return value >= 0.6 ? .orange : .red
+        Label(title, systemImage: "exclamationmark.triangle.fill")
+            .font(.caption.bold())
+            .foregroundStyle(.orange)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(.orange.opacity(0.15), in: Capsule())
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(title)
+            .accessibilityIdentifier("card-uncertainty")
     }
 }
 

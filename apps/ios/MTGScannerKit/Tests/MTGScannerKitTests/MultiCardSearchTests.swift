@@ -84,6 +84,16 @@ final class MultiCardSearchTests: XCTestCase {
         XCTAssertFalse(MultiCardSearch.confirms([Candidate(rect: shifted, confidence: 0.9)], box: box, confidence: 0.6))
     }
 
+    func testConfirmsPartlyCoveredCardOnlyWhenTheCloseUpIsSure() {
+        let box = CGRect(x: 100, y: 100, width: 250, height: 350)
+        // The close-up shows only the part that no other card covers.
+        let visible = CGRect(x: 100, y: 100, width: 200, height: 350)
+
+        XCTAssertTrue(MultiCardSearch.confirms([Candidate(rect: visible, confidence: 0.85)], box: box, confidence: 0.6))
+        XCTAssertFalse(MultiCardSearch.confirms([Candidate(rect: visible, confidence: 0.7)], box: box, confidence: 0.6))
+        XCTAssertFalse(MultiCardSearch.confirms([Candidate(rect: visible, confidence: 0.9)], box: box, confidence: 0.8))
+    }
+
     func testDroppingOddSizesNeedsThreeCards() {
         let card = CGRect(x: 0, y: 0, width: 250, height: 350)
         let sticker = CGRect(x: 600, y: 0, width: 100, height: 140)
@@ -99,6 +109,24 @@ final class MultiCardSearchTests: XCTestCase {
 
         XCTAssertEqual(MultiCardSearch.droppingOddSizes([card, card, closer]) { _ in true }, [card, card, closer])
         XCTAssertEqual(MultiCardSearch.droppingOddSizes([card, card, sticker]) { _ in true }, [card, card])
+    }
+
+    func testLargerMeansMoreThanTwiceTheTypicalCard() {
+        XCTAssertTrue(MultiCardSearch.isLarger(210, than: [90, 100, 110]))
+        XCTAssertFalse(MultiCardSearch.isLarger(190, than: [90, 100, 110]))
+        XCTAssertFalse(MultiCardSearch.isLarger(190, than: []))
+    }
+
+    func testAsLargeMeansNoHalfOfASplitCard() {
+        XCTAssertTrue(MultiCardSearch.isAsLarge(90, as: [90, 100, 110]))
+        XCTAssertFalse(MultiCardSearch.isAsLarge(80, as: [90, 100, 110]))
+        XCTAssertFalse(MultiCardSearch.isAsLarge(90, as: []))
+    }
+
+    func testLargerThanSameSizeComparesWithTheLargestCard() {
+        XCTAssertTrue(MultiCardSearch.isLargerThanSameSize(140, as: [50, 50, 100]))
+        XCTAssertFalse(MultiCardSearch.isLargerThanSameSize(130, as: [50, 50, 100]))
+        XCTAssertFalse(MultiCardSearch.isLargerThanSameSize(130, as: []))
     }
 
     func testSameSizeAllowsOnlySmallDifferences() {

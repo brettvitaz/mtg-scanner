@@ -181,6 +181,11 @@ final class OfflineRecognitionQueueTests: XCTestCase {
         XCTAssertEqual(items.count, 2)
     }
 
+    func testAVerifiedCardIsNeverReplaced() async throws {
+        let items = try await scanTwice(replacing: true) { item, _ in item.review = .rejected }.items
+        XCTAssertEqual(items.count, 2)
+    }
+
     func testAFiledCardIsNeverReplaced() async throws {
         let items = try await scanTwice(replacing: true) { item, context in
             let collection = CardCollection(name: "Binder")
@@ -203,6 +208,12 @@ final class OfflineRecognitionQueueTests: XCTestCase {
         XCTAssertEqual(items.count, 2)
     }
 
+    func testACopyScannedAfterAZoomChangeReplacesNothing() async throws {
+        let result = try await scanTwice(replacing: true, sameSession: false)
+        XCTAssertEqual(result.items.count, 2, "A new session can frame cards at another size")
+        XCTAssertEqual(result.announced, 2)
+    }
+
     func testASurePrintingSurvivesAnUnsureReplacement() async throws {
         let items = try await scanTwice(replacing: true, sure: (true, false)).items
         let item = try XCTUnwrap(items.first)
@@ -219,7 +230,7 @@ final class OfflineRecognitionQueueTests: XCTestCase {
     }
 
     private func scanTwice(
-        replacing: Bool, sure: (Bool, Bool) = (true, true), gap: TimeInterval = 3,
+        replacing: Bool, sure: (Bool, Bool) = (true, true), gap: TimeInterval = 3, sameSession: Bool = true,
         between: (CollectionItem, ModelContext) throws -> Void = { _, _ in }
     ) async throws -> TwoScans {
         let container = try makeContainer(), context = container.mainContext
@@ -235,12 +246,12 @@ final class OfflineRecognitionQueueTests: XCTestCase {
         })
         var announced = 0
         queue.onCardIdentified = { _ in announced += 1 }
-        let start = Date.now
+        let start = Date.now, sessions = [UUID(), UUID()]
         for scan in 0..<2 {
             queue.enqueue(
                 payload: try makePayload(width: 24 + CGFloat(scan)), isCropped: true, apiBaseURL: "",
                 modelContext: context, offlineStation: true, automatic: true,
-                capturedAt: start.addingTimeInterval(Double(scan) * gap))
+                sessionID: sessions[sameSession ? 0 : scan], capturedAt: start.addingTimeInterval(Double(scan) * gap))
             for _ in 0..<300 where queue.pendingCount > 0 { try await Task.sleep(for: .milliseconds(10)) }
             if scan == 0 {
                 try between(try XCTUnwrap(try context.fetch(FetchDescriptor<CollectionItem>()).first), context)

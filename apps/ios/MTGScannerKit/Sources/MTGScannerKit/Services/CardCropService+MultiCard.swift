@@ -79,17 +79,25 @@ extension CardCropService {
         }
 
         /// True when this view is a quarter turn from `other` and has a card twice as large as `half`. Cards
-        /// that merely lie side by side or overlap are each as large as the rest.
+        /// that merely lie side by side or overlap are each as large as the rest. Halves of a split card much
+        /// closer to the camera are larger.
         func showsWholeCard(forHalf half: CGRect, in other: SearchedView) -> Bool {
             guard abs(degrees - other.degrees).truncatingRemainder(dividingBy: 180) == 90 else { return false }
             let halfArea = other.photo.photoArea(half)
             let center = photo.turnedPoint(other.photo.photoPoint(CGPoint(x: half.midX, y: half.midY)))
             let rest = cards.filter { !$0.rect.contains(center) }.map { photo.photoArea($0.rect) }
-            guard rest.isEmpty || MultiCardSearch.isHalfArea(halfArea, among: rest) else { return false }
-            return cards.contains {
-                $0.confidence >= MultiCardSearch.confirmingConfidence
-                    && MultiCardSearch.isHalfArea(halfArea, among: [photo.photoArea($0.rect)])
+            return cards.contains { whole in
+                whole.confidence >= MultiCardSearch.confirmingConfidence
+                    && MultiCardSearch.isHalfArea(halfArea, among: [photo.photoArea(whole.rect)])
+                    && (rest.isEmpty || MultiCardSearch.isHalfArea(halfArea, among: rest)
+                        || MultiCardSearch.isLargerThanSameSize(
+                            halfArea, as: rest + other.areas(outside: photo.photoRect(whole.rect))))
             }
+        }
+
+        private func areas(outside rect: CGRect) -> [CGFloat] {
+            cards.map { photo.photoRect($0.rect) }.filter { !rect.contains(CGPoint(x: $0.midX, y: $0.midY)) }
+                .map { $0.width * $0.height }
         }
 
         /// Cards count by area, so that the two halves of a split card count no more than the whole card.
@@ -153,13 +161,15 @@ extension CardCropService {
     }
 
     /// Drops half a split card when the whole one was found too. Two whole cards that touch look the same, but are as
-    /// large as the other cards.
+    /// large as the other cards. Half of a split card much closer to the camera is larger than those.
     private func droppingHalves(_ cards: [FoundCard]) -> [FoundCard] {
-        cards.filter { card in
-            guard let whole = cards.first(where: { $0.isWhole(ofHalf: card) }) else { return true }
-            let rest = cards.filter { !whole.covers($0.center) }.map(\.area)
-            return MultiCardSearch.isAsLarge(card.area, as: rest)
-        }
+        let wholes = cards.map { card in cards.first { $0.isWhole(ofHalf: card) } }
+        return zip(cards, wholes).filter { card, whole in
+            guard let whole else { return true }
+            // Other halves don't show how large a card is.
+            let rest = zip(cards, wholes).filter { $1 == nil && !whole.covers($0.center) }.map(\.0.area)
+            return MultiCardSearch.isSameSize(card.area, as: rest)
+        }.map(\.0)
     }
 
     /// Each view already did this for its own cards, but a card at another angle may be the only one in its view.

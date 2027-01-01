@@ -66,11 +66,16 @@ enum MultiCardSearch {
     /// Enough for a box as large as the cards around it.
     static let neighborConfidence: CGFloat = 0.45
     private static let confirmingIoU: CGFloat = 0.85
+    /// Enough when a close-up is sure. The box of a partly covered card often takes in the covered part, and the
+    /// close-up shows only the rest.
+    private static let sureIoU: CGFloat = 0.75
 
     /// True when a close-up shows the same card. Wood grain and other false boxes rarely pass this.
     static func confirms(_ closeUp: [Candidate], box: CGRect, confidence: CGFloat) -> Bool {
         closeUp.contains {
-            $0.confidence >= confidence && RectangleFilter.iou($0.rect, box) >= confirmingIoU
+            let isSure = confidence < strictConfidence && $0.confidence >= strictConfidence
+            return $0.confidence >= confidence
+                && RectangleFilter.iou($0.rect, box) >= (isSure ? sureIoU : confirmingIoU)
         }
     }
 
@@ -101,7 +106,16 @@ enum MultiCardSearch {
 
     /// Needs three cards, as two may be the halves of one split card.
     static func isSameSize(_ card: CGRect, as cards: [CGRect]) -> Bool {
-        cards.count >= 3 && sameAreaRatio.contains(area(card) / median(cards.map(area)))
+        cards.count >= 3 && isSameSize(area(card), as: cards.map(area))
+    }
+
+    static func isSameSize(_ cardArea: CGFloat, as areas: [CGFloat]) -> Bool {
+        !areas.isEmpty && sameAreaRatio.contains(cardArea / median(areas))
+    }
+
+    /// Compares with the largest of `areas`, as some may be halves of cards.
+    static func isLargerThanSameSize(_ cardArea: CGFloat, as areas: [CGFloat]) -> Bool {
+        areas.max().map { cardArea / $0 > sameAreaRatio.upperBound } ?? false
     }
 
     private static let halfAreaRatio: ClosedRange<CGFloat> = 0.35...0.7

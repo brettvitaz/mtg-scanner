@@ -3,6 +3,7 @@ import SwiftUI
 struct ListSearchField: View {
     @Binding var text: String
     var prompt: String = "Search by title or set"
+    var focusesOnAppear = true
 
     @FocusState private var focused: Bool
 
@@ -39,6 +40,6 @@ struct ListSearchField: View {
         .overlay(alignment: .bottom) {
             Rectangle().fill(Color.dsBorder).frame(height: 0.5)
         }
-        .onAppear { focused = true }
+        .onAppear { if focusesOnAppear { focused = true } }
     }
 }

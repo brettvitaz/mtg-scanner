@@ -15,7 +15,9 @@ public struct PreviewGalleryRootView: View {
 
     public init(route: String) {
         self.route = route
-        if route.hasPrefix("result-scan-") || route.hasSuffix("scan-excluded") { Self.cacheResultArtwork() }
+        if route.hasPrefix("result-scan-") || route.hasPrefix("verify") || route.hasSuffix("scan-excluded") {
+            Self.cacheResultArtwork()
+        }
         if route.hasPrefix("card-row-") || route.hasPrefix("selection-") { Self.cachePreviewArtwork() }
     }
 
@@ -82,6 +84,11 @@ public struct PreviewGalleryRootView: View {
             if let resource = Bundle.module.url(forResource: "ResultScanSample", withExtension: "jpg"),
                let data = try? Data(contentsOf: resource) {
                 ResultScanFixtureView(route: route, scanData: data)
+            }
+        case "verify", "verify-results", "verify-printings", "verify-summary":
+            if let resource = Bundle.module.url(forResource: "ResultScanSample", withExtension: "jpg"),
+               let data = try? Data(contentsOf: resource) {
+                VerifyFixtureView(route: route, scanData: data)
             }
         case "card-edit", "card-detail":
             CardEditFixtureView(route: route)
@@ -217,6 +224,22 @@ public struct PreviewGalleryRootView: View {
 
 #Preview("confidence-results") {
     PreviewGalleryRootView(route: "confidence-results")
+}
+
+#Preview("verify") {
+    PreviewGalleryRootView(route: "verify")
+}
+
+#Preview("verify-results") {
+    PreviewGalleryRootView(route: "verify-results")
+}
+
+#Preview("verify-printings") {
+    PreviewGalleryRootView(route: "verify-printings")
+}
+
+#Preview("verify-summary") {
+    PreviewGalleryRootView(route: "verify-summary")
 }
 
 #Preview("Price filter invalid") {

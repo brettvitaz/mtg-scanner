@@ -13,6 +13,8 @@ struct MTGScannerApp: App {
     private let modelContainer: ModelContainer
     #if DEBUG
     private let testSession: UITestSession?
+    private let routeRequests = UserDefaults.standard.string(forKey: "UI_TEST_ROUTE_REQUEST")
+        .map { URL(fileURLWithPath: $0) }
     #endif
 
     init() {
@@ -71,6 +73,8 @@ struct MTGScannerApp: App {
                 Text("UI test data removed").accessibilityIdentifier("ui-test-cleanup")
             } else if let testSession {
                 UITestRootView(session: testSession).modelContainer(testSession.container)
+            } else if let requests = routeRequests {
+                SwitchingPreviewView(file: requests)
             } else if let route = UserDefaults.standard.string(forKey: "UI_PREVIEW_ROUTE") {
                 PreviewGalleryRootView(route: route)
             } else {

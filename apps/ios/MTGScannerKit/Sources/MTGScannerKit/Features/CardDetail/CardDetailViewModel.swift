@@ -37,6 +37,10 @@ final class CardDetailViewModel {
 
     var displayImageUrl: URL? { displayPrinting.artworkURL }
 
+    var finishName: String {
+        FoilTreatments.bundled.finishName(scryfallId: displayPrinting.scryfallId, isFoil: editFoil)
+    }
+
     var displayTitle: String {
         editTitle.nonEmpty ?? displayPrinting.name
     }

@@ -56,6 +56,18 @@ final class VerifyModeTests: XCTestCase {
         XCTAssertTrue(name("Counterspell", in: app).exists)
     }
 
+    func testAFoilOnlyPrintingExplainsItsFinish() {
+        let app = XCUIApplication()
+        showFixture("foil-marks", in: app)
+        let marks = app.buttons.matching(identifier: "verify-foil")
+        XCTAssertTrue(marks.element(boundBy: 1).waitForExistence(timeout: 5))
+        attachScreenshot(of: app, named: "foil-marks")
+        marks.element(boundBy: 1).tap()
+        let reason = app.descendants(matching: .any)["verify-finish-reason"].firstMatch
+        XCTAssertTrue(reason.waitForExistence(timeout: 5))
+        attachScreenshot(of: app, named: "foil-only-reason")
+    }
+
     func testUndoKeepsACorrectedFinish() {
         let app = launchResults()
         defer { app.terminate() }

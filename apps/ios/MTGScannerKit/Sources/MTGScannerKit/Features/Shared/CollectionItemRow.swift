@@ -156,7 +156,7 @@ private extension CollectionItemRow {
                 .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                 .truncationMode(.tail)
             if item.foil {
-                FoilMark(isFoil: true, size: 10)
+                FoilMark(isFoil: true, treatment: item.foilTreatment, size: 10)
                     .accessibilityHidden(true)
             }
         }
@@ -246,7 +246,7 @@ extension CollectionItemRow {
         var parts = [item.title, item.edition]
         if let rarity = item.rarity { parts.append("\(rarity) rarity") }
         if let cn = item.collectorNumber { parts.append("collector number \(cn)") }
-        if item.foil { parts.append("foil") }
+        if item.foil { parts.append(item.finishName.lowercased()) }
         if let review = item.review { parts.append(review.title.lowercased()) }
         if let uncertainty = item.uncertainty { parts.append(uncertainty.lowercased()) }
         if item.quantity > 1 { parts.append("quantity \(item.quantity)") }

@@ -46,7 +46,7 @@ import Foundation
       let entries = try JSONDecoder().decode([String: String].self, from: Data(contentsOf: url))
       let required = Set([
         "catalog.json", "index.json", "vectors.f32", "unicode.json", "list-mark.json",
-        OfflineCardDetails.Table.fileName
+        OfflineCardDetails.Table.fileName, FoilTreatments.fileName
       ])
       guard required.isSubset(of: Set(entries.keys)),
         entries.keys.contains(where: { $0.hasPrefix("clip-image-fp32.mlmodelc/") })

@@ -30,7 +30,7 @@ final class CardEdgeHoldTests: XCTestCase {
 
     func testALargerFindThatKeepsComingBackDoesNotHoldTheOutline() {
         let larger = Self.outer.scaled(by: CGFloat(1.25).squareRoot())
-        let finds = [Self.outer, larger, larger] + (1...300).map { $0.isMultiple(of: 25) ? larger : Self.outer }
+        let finds = [Self.outer, larger, larger] + (1...300).map { $0.isMultiple(of: 12) ? larger : Self.outer }
         for (look, outline) in follow(finds).enumerated().dropFirst(30) {
             assertEqual(outline, Self.outer, accuracy: 1, "look \(look)")
         }

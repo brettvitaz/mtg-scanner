@@ -12,6 +12,10 @@
       try recognize(VNImageRequestHandler(data: jpeg, options: [:]), words: words)
     }
 
+    static func lines(on pixels: OfflinePixels, words: [String]) throws -> [OfflineTextLine] {
+      try recognize(VNImageRequestHandler(cgImage: pixels.image(), options: [:]), words: words)
+    }
+
     /// Reads an enlarged region and returns its lines in whole-card coordinates.
     static func lines(
       in region: [Double], of pixels: OfflinePixels, words: [String]
@@ -24,7 +28,8 @@
           text: $0.text, confidence: $0.confidence,
           x: actual[0] + $0.x * (actual[2] - actual[0]),
           y: 1 - actual[3] + $0.y * (actual[3] - actual[1]),
-          width: $0.width * (actual[2] - actual[0]), height: $0.height * (actual[3] - actual[1])
+          width: $0.width * (actual[2] - actual[0]), height: $0.height * (actual[3] - actual[1]),
+          runsDown: $0.runsDown
         )
       }
     }
@@ -53,9 +58,15 @@
         let bounds = $0.boundingBox
         return OfflineTextLine(
           text: candidate.string, confidence: Double(candidate.confidence),
-          x: bounds.minX, y: bounds.minY, width: bounds.width, height: bounds.height
+          x: bounds.minX, y: bounds.minY, width: bounds.width, height: bounds.height, runsDown: runsDown($0)
         )
       }
+    }
+
+    private static func runsDown(_ line: VNRecognizedTextObservation) -> Bool? {
+      let across = line.topRight.x - line.topLeft.x
+      let up = line.topRight.y - line.topLeft.y
+      return abs(up) > abs(across) ? up < 0 : nil
     }
   }
 #endif

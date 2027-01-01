@@ -75,9 +75,9 @@
   }
 
   extension OfflineCatalogRow {
-    /// Later promos carry other pictures, and split cards show the stamp sideways.
+    /// Later promos carry other pictures. Split cards have a letter after the number.
     var hasPromoStamp: Bool {
-      guard let number = Int(collectorNumber) else { return false }
+      guard let number = Int(collectorNumber.prefix(while: \.isNumber)) else { return false }
       switch set {
       case "f03": return (8...12).contains(number)
       case "f04", "f05", "f06", "f07", "f08", "f09", "f10": return true

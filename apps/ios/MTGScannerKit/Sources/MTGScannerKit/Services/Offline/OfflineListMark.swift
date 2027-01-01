@@ -14,6 +14,8 @@
 
     private static let cardHeight = 1020.0
     private static let corner = (width: 0.17, top: 0.84)
+    /// How much of a loose crop is searched, in millimeters from the trimmed corner.
+    private static let looseCorner = 14.0
     private static let scales = [0.75, 0.8, 0.85, 0.9, 0.95, 1, 1.05, 1.1]
     private let templates: [OfflineGrayImage]
 
@@ -36,28 +38,57 @@
       guard card.width <= card.height else { return nil }
       let scale = Self.cardHeight / Double(cardHeight ?? card.height)
       let region = try card.region([0, Self.corner.top, Self.corner.width, 1])
+      return match(region, horizontal: scale, vertical: scale)
+    }
+
+    /// The best match in a crop that can be loose, going by the lines of text in it.
+    func score(_ card: OfflinePixels, around lines: [OfflineTextLine]) throws -> Double? {
+      guard card.width <= card.height, let margin = LooseMargin(card, lines: lines) else { return try score(card) }
+      let bottom = 1 - margin.below
+      let region = try card.region([
+        margin.left, bottom - Self.looseCorner / margin.cropHeight,
+        min(1, margin.left + Self.looseCorner / margin.cropWidth), bottom
+      ])
+      // Uneven margins leave the card stretched in the crop, so each side gets its own scale.
+      let perMillimeter = Self.cardHeight / 88
+      return match(
+        region, horizontal: perMillimeter * margin.cropWidth / Double(card.width),
+        vertical: perMillimeter * margin.cropHeight / Double(card.height))
+    }
+
+    private func match(_ region: OfflinePixels, horizontal: Double, vertical: Double) -> Double? {
       let corner = OfflineGrayImage(
-        region, width: max(1, Int((Double(region.width) * scale).rounded())),
-        height: max(1, Int((Double(region.height) * scale).rounded())))
+        region, width: max(1, Int((Double(region.width) * horizontal).rounded())),
+        height: max(1, Int((Double(region.height) * vertical).rounded())))
       return templates.map { corner.bestMatch($0) }.max()
     }
   }
 
-  extension OfflinePixels {
-    /// A loose crop without most of its margin, which would hide the List mark from the search. The height of the
-    /// small print tells the margin above and below, and the leftmost text tells the one on the left. In
-    /// millimeters, the small print stands 2.3 above the lower edge of a card that is 88 high.
-    func trimmed(around lines: [OfflineTextLine]) throws -> OfflinePixels {
-      guard width <= height, let printHeight = OfflineFooter.printHeight(lines),
-        let textLeft = lines.filter({ $0.text.count >= 4 }).map(\.x).min()
-      else { return self }
+  /// The margin to leave out of a loose crop, which would hide the List mark from the search.
+  private struct LooseMargin {
+    /// The size of the whole crop in millimeters.
+    let cropWidth: Double
+    let cropHeight: Double
+    /// Fractions of the crop.
+    let left: Double
+    let below: Double
+
+    /// Nil if there is nothing to trim. The small print stands 2.3 mm above the lower edge of an 88 mm high card, and
+    /// the text is about 55 mm wide.
+    init?(_ card: OfflinePixels, lines: [OfflineTextLine]) {
+      let text = lines.filter { $0.text.count >= 4 }
+      guard let printHeight = OfflineFooter.printHeight(lines), let textLeft = text.map(\.x).min(),
+        let textRight = text.map({ $0.x + $0.width }).max(), textRight > textLeft
+      else { return nil }
       let margin = max(0, (88 * printHeight - 2.3) / (1 - 2 * printHeight))
-      let cropHeight = 88 + 2 * margin
-      let cropWidth = cropHeight * Double(width) / Double(height)
-      // 3 mm stay above and below, and 10 left of the text, because margins can be uneven and text can be missed.
-      let top = max(0, margin - 3) / cropHeight
-      let left = max(0, textLeft - 10 / cropWidth)
-      return try region([left, top, 1, 1 - top])
+      cropHeight = 88 + 2 * margin
+      // Short lines make the crop look too wide, so its shape limits this.
+      let shapeWidth = cropHeight * Double(card.width) / Double(card.height)
+      cropWidth = min(max(55 / (textRight - textLeft), 63), 1.35 * shapeWidth, 110)
+      // 3 mm stay below, and 10 left of the text, because margins can be uneven and text can be missed.
+      below = max(0, margin - 3) / cropHeight
+      left = max(0, textLeft - 10 / cropWidth)
+      guard left > 0 || below > 0 else { return nil }
     }
   }
 #endif

@@ -93,6 +93,14 @@ import Foundation
       }
     }
 
+    /// Errors in the app's own files, which a second try can't get past.
+    static func isBuildFault(_ error: Error) -> Bool {
+      switch error {
+      case OfflineError.missingAssets, OfflineError.invalidAssets: true
+      default: false
+      }
+    }
+
     var errorDescription: String? {
       switch self {
       case .coveredCard: "The card is lying over another one."

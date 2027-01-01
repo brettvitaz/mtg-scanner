@@ -71,12 +71,53 @@ final class OfflineRecognitionQueueTests: XCTestCase {
     func testOfflineFailurePersistsUnknownWithoutAPI() async throws {
         let jpeg = try makePayload()
         let container = try makeContainer()
-        let queue = makeQueue { _, _ in throw URLError(.cannotDecodeContentData) }
+        let attempts = LandingSequence()
+        let queue = makeQueue { _, _ in
+            _ = await attempts.next()
+            throw URLError(.cannotDecodeContentData)
+        }
         queue.enqueue(payload: jpeg, isCropped: true, apiBaseURL: "", modelContext: container.mainContext,
                       offlineStation: true)
         let item = try await result(queue, container)
         XCTAssertEqual(item.title, "Unknown")
+        XCTAssertEqual(item.uncertainty, "Card uncertain")
         XCTAssertEqual(item.resultScanJPEG, jpeg.uploadData)
+        let next = await attempts.next()
+        XCTAssertEqual(next, 3, "It was tried twice")
+    }
+
+    func testABriefErrorIsTriedAgainWithTheSamePicture() async throws {
+        let jpeg = try makePayload()
+        let container = try makeContainer()
+        let attempts = LandingSequence()
+        let queue = makeQueue { data, automatic in
+            XCTAssertEqual(data, jpeg.uploadData)
+            XCTAssertTrue(automatic)
+            guard await attempts.next() > 1 else { throw URLError(.unknown) }
+            return RecognizedCard(title: "Lightning Bolt", confidence: 0.99)
+        }
+        queue.enqueue(payload: jpeg, isCropped: true, apiBaseURL: "", modelContext: container.mainContext,
+                      offlineStation: true, automatic: true)
+        let item = try await result(queue, container)
+        XCTAssertEqual(item.title, "Lightning Bolt")
+        XCTAssertNil(item.uncertainty)
+        XCTAssertNil(queue.problem)
+    }
+
+    func testAFaultInTheAppsOwnDataIsNotTriedAgain() async throws {
+        for fault in [OfflineError.missingAssets, .invalidAssets] {
+            let container = try makeContainer()
+            let attempts = LandingSequence()
+            let queue = makeQueue { _, _ in
+                _ = await attempts.next()
+                throw fault
+            }
+            queue.enqueue(payload: try makePayload(), isCropped: true, apiBaseURL: "",
+                          modelContext: container.mainContext, offlineStation: true)
+            _ = try await result(queue, container)
+            let next = await attempts.next()
+            XCTAssertEqual(next, 2, "It was tried once")
+        }
     }
 
     func testBadLandingIsDroppedSilentlyAndTheNextPictureIsSaved() async throws {

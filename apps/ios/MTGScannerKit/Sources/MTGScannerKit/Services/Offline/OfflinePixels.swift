@@ -27,8 +27,10 @@ import ImageIO
         width: Int(width), height: Int(height)
       )
       return pixels.oriented(orientation(data))
-      #else
+      #elseif DEBUG
         throw OfflineError.missingAssets
+      #else
+        #error("The JPEG decoder is missing. Run scripts/stage-offline-recognition.py first.")
       #endif
     }
 

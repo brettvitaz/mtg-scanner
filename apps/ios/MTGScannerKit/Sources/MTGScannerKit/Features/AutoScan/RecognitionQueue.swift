@@ -8,7 +8,7 @@ import UIKit
 /// Accepts captured images, recognizes them on the phone up to `maxConcurrent`
 /// at a time, persists each result to SwiftData, and publishes running counts for the UI.
 ///
-/// Retries each job once on failure before marking it failed.
+/// Tries a card once more after an error. If that fails too, the card is saved as Unknown with its picture.
 @MainActor
 @Observable
 final class RecognitionQueue {
@@ -207,7 +207,7 @@ final class RecognitionQueue {
         let scan: OfflineScan
         if job.isCropped {
             do {
-                scan = try await recognizeOffline(job.payload.uploadData, job.automatic)
+                scan = try await recognizeOnPhone(job)
             } catch let error where OfflineError.isDrop(error) {
                 // The station takes another picture when a card lands or is nudged flat, so drop this one quietly.
                 guard !Task.isCancelled else { return }
@@ -228,6 +228,17 @@ final class RecognitionQueue {
         finishOffline(scan, job: job)
     }
 
+    /// A brief error, such as one from reading the text, mustn't cost the card its name.
+    private func recognizeOnPhone(_ job: Job) async throws -> OfflineScan {
+        do {
+            return try await recognizeOffline(job.payload.uploadData, job.automatic)
+        } catch let error where !OfflineError.isDrop(error) && !OfflineError.isBuildFault(error) {
+            offlineLog.warning("Trying again after: \(String(describing: error), privacy: .private)")
+            guard !Task.isCancelled else { throw error }
+            return try await recognizeOffline(job.payload.uploadData, job.automatic)
+        }
+    }
+
     private func finishOffline(_ scan: OfflineScan, job: Job) {
         pendingCount -= 1
         if scan.card.title == nil {
@@ -239,6 +250,7 @@ final class RecognitionQueue {
             let item = CollectionItem(from: scan.card)
             item.attachOfflineResultEvidence(payload: job.payload)
             item.isPrintingUncertain = RecognizedCard.isLowConfidence(scan.card.confidence)
+            if scan.card.title == nil { item.isNameUncertain = true }
             item.addedAt = job.capturedAt
             let earlier = lastOffline?.untouchedItem(
                 replacedBy: scan, capturedAt: job.capturedAt, sessionID: job.sessionID, in: context)

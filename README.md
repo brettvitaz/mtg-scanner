@@ -37,7 +37,7 @@ open apps/ios/MTGScanner.xcworkspace
 ```
 Recognition and card search need the card data, which is not in the repository:
 `scripts/stage-offline-recognition.py` copies it from a local folder. A Debug build without it
-still runs, but recognizes nothing. A Release build without it fails.
+still runs, but recognizes nothing. A Release build fails if it is missing or damaged.
 
 Run the `MTGScanner` scheme in Xcode. The app flow is:
 1. Capture an image with the camera (live detection overlays) or pick from the photo library

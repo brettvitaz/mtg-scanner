@@ -15,6 +15,21 @@ final class RecognitionQueueTests: XCTestCase {
 
     // MARK: - Enqueue
 
+    func testACardThatCannotBePreparedCountsAsFailed() async throws {
+        let queue = RecognitionQueue(
+            recognize: { _, _, _, _ in XCTFail("The photo has cards to send"); return .sample },
+            recognizeBatch: { _, _, _ in .sample })
+        let scan = AutoScanViewModel(
+            recognitionQueue: queue,
+            cropImage: { image, _ in CardCropResult(crops: [UIImage(), image], detectedCount: 2) })
+        await scan.enqueueCapturedImage(makeImage(), cropEnabled: true)
+        for _ in 0..<500 where queue.pendingCount > 0 { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(queue.completedCount, 1, "The other card is still recognized")
+        XCTAssertEqual(queue.failedCount, 1)
+        XCTAssertNotNil(queue.problem)
+        XCTAssertTrue(queue.showsProblem, "The other card in the photo doesn't hide the message")
+    }
+
     func testEnqueueIncrementsPendingCount() {
         let queue = makeFailingQueue()
         queue.enqueue(image: makeImage(), apiBaseURL: "http://localhost", modelContext: nil)

@@ -136,13 +136,25 @@ final class RecognitionQueue {
         drainIfPossible()
     }
 
-    func enqueue(image: UIImage, isCropped: Bool = false, apiBaseURL: String, modelContext: ModelContext?) {
+    /// An image that can't be turned into a JPEG counts as a failed scan, so the card isn't lost without a word.
+    func enqueue(
+        image: UIImage,
+        isCropped: Bool = false,
+        apiBaseURL: String,
+        modelContext: ModelContext?,
+        offlineStation: Bool = false,
+        photoTakenAt: Date = Date()
+    ) {
         guard let payload = RecognitionImagePayload.generatedJPEG(from: image) else {
             failedCount += 1
-            show("The photo couldn’t be prepared for recognition.")
+            problemPhotoTakenAt = photoTakenAt
+            show("The \(isCropped ? "card" : "photo") couldn’t be prepared for recognition.")
             return
         }
-        enqueue(payload: payload, isCropped: isCropped, apiBaseURL: apiBaseURL, modelContext: modelContext)
+        enqueue(
+            payload: payload, isCropped: isCropped, apiBaseURL: apiBaseURL, modelContext: modelContext,
+            offlineStation: offlineStation, photoTakenAt: photoTakenAt
+        )
     }
 
     func cancelAll() {

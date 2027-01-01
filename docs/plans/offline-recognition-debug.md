@@ -227,6 +227,12 @@ with the reference image of its pick (pick visible, so not blind).
   from before 2015). The printing is then unsure. On 440 pictures of 40 List cards, cut by up to 4 mm, the
   original printing was sure on 131 before and on none now. An original with a List copy is also unsure in
   such a tight crop, and often from a 0.5 mm cut, a 1° tilt without a margin or a 3° tilt with one. None of 515 saved phone scans changed, because those crops have a margin.
+- **Loose crops and List marks:** the mark is searched for in the lower left corner of the crop. With a margin of
+  about 10 mm or more it lay outside that corner or was too small, so List cards were saved as the original and sure.
+  Now the margin is trimmed first: above and below by the height of the small print, on the left by where the text
+  starts. Of 840 pictures of 40 List cards with margins of 0 to 20 mm, even and uneven, 352 were wrong and sure
+  before and 8 are now. No original became less certain in 840 such pictures, and none of 515 saved phone scans
+  changed. It reads no extra text, and the search takes as long as before (about 0.02 seconds).
 - **Saved like other cards:** `details.sqlite` in the bundle holds what the API would add (set name,
   rarity, type, rules text, color identity, Card Kingdom links) for 108,367 printings; 6,304 of them
   have no rules text. At launch, `OfflineCardDetails.completeSavedCards` fills in cards that earlier

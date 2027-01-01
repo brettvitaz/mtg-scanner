@@ -44,14 +44,20 @@
   }
 
   extension OfflinePixels {
-    /// A very loose crop without most of its margin. In millimeters, the small print stands 2.3 above the lower edge
-    /// of an 88 by 63 card, so its height in the crop tells the margin. 3 mm stay, because margins can be uneven.
-    func trimmed(printHeight: Double?) throws -> OfflinePixels {
-      guard let printHeight, printHeight >= 0.07, width <= height else { return self }
-      let margin = (88 * printHeight - 2.3) / (1 - 2 * printHeight)
-      let left = (margin - 3) / (63 + 2 * margin)
-      let top = (margin - 3) / (88 + 2 * margin)
-      return try region([left, top, 1 - left, 1 - top])
+    /// A loose crop without most of its margin, which would hide the List mark from the search. The height of the
+    /// small print tells the margin above and below, and the leftmost text tells the one on the left. In
+    /// millimeters, the small print stands 2.3 above the lower edge of a card that is 88 high.
+    func trimmed(around lines: [OfflineTextLine]) throws -> OfflinePixels {
+      guard width <= height, let printHeight = OfflineFooter.printHeight(lines),
+        let textLeft = lines.filter({ $0.text.count >= 4 }).map(\.x).min()
+      else { return self }
+      let margin = max(0, (88 * printHeight - 2.3) / (1 - 2 * printHeight))
+      let cropHeight = 88 + 2 * margin
+      let cropWidth = cropHeight * Double(width) / Double(height)
+      // 3 mm stay above and below, and 10 left of the text, because margins can be uneven and text can be missed.
+      let top = max(0, margin - 3) / cropHeight
+      let left = max(0, textLeft - 10 / cropWidth)
+      return try region([left, top, 1, 1 - top])
     }
   }
 #endif

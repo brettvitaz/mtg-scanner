@@ -111,8 +111,7 @@
     }
 
     private func listMark(_ resources: OfflineResources, _ reading: Reading) throws -> Double? {
-      let height = OfflineFooter.printHeight(reading.text.full + reading.text.footer)
-      return try resources.listMark.score(reading.card.trimmed(printHeight: height))
+      try resources.listMark.score(reading.card.trimmed(around: reading.text.full + reading.text.footer))
     }
 
     private struct Reading {

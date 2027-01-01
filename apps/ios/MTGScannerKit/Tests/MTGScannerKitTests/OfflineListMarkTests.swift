@@ -4,26 +4,26 @@
 
   final class OfflineListMarkTests: XCTestCase {
     /// A very loose crop shows the mark too small and too far from the corner.
-    func testTheMarkIsFoundInAVeryLooseCrop() throws {
+    func testTheMarkIsFoundInVeryLooseCropsWithUnevenMargins() throws {
       let mark = template()
       let detector = try OfflineListMark(template: mark)
-      // The small print of a card with a 12 mm margin stands this high.
-      let print = (88 * 0.026 + 12) / (88 + 24)
-      let crop = card(with: mark, margin: 139)
-      XCTAssertLessThan(try XCTUnwrap(detector.score(crop)), OfflineListMark.threshold)
-      XCTAssertGreaterThan(try XCTUnwrap(detector.score(crop.trimmed(printHeight: print))), OfflineListMark.threshold)
+      for margins in [(left: 139, below: 139), (left: 139, below: 20), (left: 0, below: 139)] {
+        let crop = card(with: mark, left: margins.left, below: margins.below)
+        if margins.left > 0 {
+          XCTAssertLessThan(try XCTUnwrap(detector.score(crop.pixels)), OfflineListMark.threshold, "\(margins)")
+        }
+        let trimmed = try crop.pixels.trimmed(around: crop.lines)
+        XCTAssertGreaterThan(try XCTUnwrap(detector.score(trimmed)), OfflineListMark.threshold, "\(margins)")
+      }
     }
 
-    func testOnlyLooseCropsAreTrimmed() throws {
-      let crop = card(with: template(), margin: 139)
-      for height in [nil, 0.01, 0.03, 0.069] {
-        let same = try crop.trimmed(printHeight: height)
-        XCTAssertEqual([same.width, same.height], [crop.width, crop.height], "\(height ?? -1)")
+    func testACropWithoutAMarginOrSmallPrintStaysWhole() throws {
+      let tight = card(with: template(), left: 0, below: 0)
+      let loose = card(with: template(), left: 139, below: 139)
+      for (pixels, lines) in [(tight.pixels, tight.lines), (loose.pixels, [line("Storm Crow", y: 0.8)])] {
+        let same = try pixels.trimmed(around: lines)
+        XCTAssertEqual([same.width, same.height], [pixels.width, pixels.height])
       }
-      // 12 mm of margin is 139 pixels here, and about 3 mm of it stay.
-      let trimmed = try crop.trimmed(printHeight: 0.128)
-      XCTAssertEqual(trimmed.width, 730 + 2 * 35, accuracy: 24)
-      XCTAssertEqual(trimmed.height, 1020 + 2 * 35, accuracy: 24)
     }
 
     func testThePrintHeightIsThatOfTheLowestUprightSmallPrint() {
@@ -41,18 +41,23 @@
       OfflineTextLine(text: text, confidence: 1, x: x, y: y, width: 0.2, height: 0.02)
     }
 
-    /// A 730 by 1020 card with the mark at its printed size, on a gray table.
-    private func card(with mark: OfflineListMark.Template, margin: Int) -> OfflinePixels {
-      let (width, height) = (730 + 2 * margin, 1020 + 2 * margin)
+    /// A 730 by 1020 card with the mark at its printed size and its small print, on a gray table. The margin above
+    /// is as large as the one below.
+    private func card(
+      with mark: OfflineListMark.Template, left: Int, below: Int
+    ) -> (pixels: OfflinePixels, lines: [OfflineTextLine]) {
+      let (width, height) = (730 + left, 1020 + 2 * below)
       var gray = [UInt8](repeating: 90, count: width * height)
-      for y in margin..<(margin + 1020) {
-        for x in margin..<(margin + 730) { gray[y * width + x] = 30 }
+      for y in below..<(below + 1020) {
+        for x in left..<width { gray[y * width + x] = 30 }
       }
       for (index, value) in mark.pixels.enumerated() {
-        let (x, y) = (margin + 24 + index % mark.width, margin + 950 + index / mark.width)
+        let (x, y) = (left + 24 + index % mark.width, below + 950 + index / mark.width)
         gray[y * width + x] = value
       }
-      return OfflinePixels(rgba: gray.flatMap { [$0, $0, $0, 255] }, width: width, height: height)
+      let print = line(
+        "158/280 C", x: Double(left + 42) / Double(width), y: Double(below + 27) / Double(height))
+      return (OfflinePixels(rgba: gray.flatMap { [$0, $0, $0, 255] }, width: width, height: height), [print])
     }
 
     private func template() -> OfflineListMark.Template {

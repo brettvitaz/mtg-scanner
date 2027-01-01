@@ -66,7 +66,7 @@ final class ScanNavigationTests: XCTestCase {
         let view = NavigationHost(state: state, model: model).environment(app).modelContainer(container)
         let window = show(view)
         defer { window.isHidden = true }
-        await waitUntil { model.modelContext != nil }
+        await waitUntil { model.modelContext != nil && model.canCaptureManually }
         model.start()
         model.captureManually()
         await waitUntil { photo.isWaiting }
@@ -136,10 +136,15 @@ private final class NavigationState {
 private struct NavigationHost: View {
     let state: NavigationState
     let model: AutoScanViewModel
+    /// Capture waits for the camera, and the simulator takes about nine seconds to start one it doesn't have.
+    let cameraSession = CameraSessionManager(session: LifecycleCaptureSession())
 
     var body: some View {
         if state.showsScan {
-            ScanView(detectionMode: .constant(.auto), isActive: state.isActive, autoScanViewModel: model)
+            ScanView(
+                detectionMode: .constant(.auto), isActive: state.isActive, autoScanViewModel: model,
+                cameraSession: cameraSession
+            )
         } else {
             Text("Results")
         }

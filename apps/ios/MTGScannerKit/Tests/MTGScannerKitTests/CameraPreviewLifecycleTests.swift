@@ -97,7 +97,7 @@ final class CameraPreviewLifecycleTests: XCTestCase {
     }
 }
 
-private final class LifecycleCaptureSession: AVCaptureSession, @unchecked Sendable {
+final class LifecycleCaptureSession: AVCaptureSession, @unchecked Sendable {
     var starts = 0
     var stops = 0
     private var simulatedRunning = false

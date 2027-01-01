@@ -56,8 +56,8 @@ final class CameraSessionManager: NSObject, CameraFrameSource, @unchecked Sendab
     var activeFrameOwner: UUID?
     var zoomRampGeneration = 0
 
-    /// Set to `true` in tests to skip issuing a real AVCapturePhotoOutput request.
-    /// This allows state-machine tests to run without a configured camera pipeline.
+    /// Set to `true` in tests to run without a camera. It skips the real AVCapturePhotoOutput request, and a
+    /// running session then counts as ready for photos although no camera is configured.
     var suppressCaptureForTesting = false
 
     // MARK: - Private

@@ -63,19 +63,9 @@ final class PhotoCaptureHandler: NSObject, AVCapturePhotoCaptureDelegate, @unche
         didFinishProcessingPhoto photo: AVCapturePhoto,
         error: Error?
     ) {
-        if let error {
-            Self.logger.error("Capture \(self.generation) failed: \(error.localizedDescription, privacy: .public)")
-        }
+        let payload = self.payload(from: photo, error: error)
         // Serialize completion mutation onto sessionQueue so cancel() and this delegate
         // callback cannot race — only one of them will find a non-nil completion.
-        let payload: RecognitionImagePayload?
-        if error == nil,
-           let photoData = photo.fileDataRepresentation(),
-           let image = UIImage(data: photoData) {
-            payload = .cameraCapture(image: image, data: photoData)
-        } else {
-            payload = nil
-        }
         sessionQueue.async { [weak self] in
             guard let self else { return }
             let pending = self.completion
@@ -84,5 +74,22 @@ final class PhotoCaptureHandler: NSObject, AVCapturePhotoCaptureDelegate, @unche
             guard let pending else { return }
             DispatchQueue.main.async { pending(payload.map { .success($0) } ?? .failure(.unavailable)) }
         }
+    }
+
+    /// Nil if the photo can't be used. The log then says why, because the user only sees that the capture failed.
+    private func payload(from photo: AVCapturePhoto, error: Error?) -> RecognitionImagePayload? {
+        if let error = error as NSError? {
+            Self.logger.error("""
+                Capture \(self.generation) failed: \(error.domain, privacy: .public) \(error.code) \
+                \(error.localizedDescription, privacy: .public)
+                """)
+            return nil
+        }
+        let data = photo.fileDataRepresentation()
+        guard let data, let image = UIImage(data: data) else {
+            Self.logger.error("Capture \(self.generation) failed: unreadable photo, \(data?.count ?? 0) bytes")
+            return nil
+        }
+        return .cameraCapture(image: image, data: data)
     }
 }

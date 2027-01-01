@@ -232,8 +232,9 @@ with the reference image of its pick (pick visible, so not blind).
   Now the margin is left out first: below by the height of the small print, on the left by where the text starts.
   Crops are stretched to a card's shape, so uneven margins also squeeze the mark. The width of the text tells how
   much, and the search undoes it. Of 1,560 pictures of 40 List cards with margins of 0 to 20 mm, 794 were wrong and
-  sure before and 6 are now. In as many pictures of originals, a false mark was found and sure in 2, both of one
-  card. None of 515 saved phone scans changed. It reads no extra text. On a Mac, the search takes 0.027 seconds in
+  sure before and 6 are now. In a loose crop, a mark that scores below 0.90 leaves the card unsure, because busy
+  artwork can score that high. That made 19 of 1,473 right and sure List pictures unsure. In as many pictures of
+  originals, no false mark is sure. None of 515 saved phone scans changed. It reads no extra text. On a Mac, the search takes 0.027 seconds in
   a loose crop instead of 0.021.
 - **Saved like other cards:** `details.sqlite` in the bundle holds what the API would add (set name,
   rarity, type, rules text, color identity, Card Kingdom links) for 108,367 printings; 6,304 of them

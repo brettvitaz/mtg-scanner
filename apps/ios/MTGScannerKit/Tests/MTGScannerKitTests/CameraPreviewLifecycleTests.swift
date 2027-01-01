@@ -85,6 +85,35 @@ final class CameraPreviewLifecycleTests: XCTestCase {
         }
     }
 
+    // iOS keeps a start request while it withholds the camera. Leaving must cancel it, or the camera turns on later.
+    func testLeavingWhileTheCameraIsWithheldKeepsItOff() {
+        let session = LifecycleCaptureSession()
+        let manager = makeVisibleManager(session)
+        manager.sessionQueue.sync { session.interrupt() }
+        manager.setCaptureVisible(false)
+        manager.sessionQueue.sync { session.endInterruption() }
+        manager.sessionQueue.sync { XCTAssertFalse(session.isRunning) }
+        manager.setCaptureVisible(true)
+        manager.start(owner: nil, onStarted: {})
+        manager.sessionQueue.sync { XCTAssertTrue(manager.isSessionReady) }
+    }
+
+    func testCameraLostWhileWaitingForFocusFailsThePhoto() async throws {
+        let session = LifecycleCaptureSession()
+        let manager = makeVisibleManager(session)
+        let failed = expectation(description: "The photo failed")
+        manager.captureFocusedPhoto(focusPoint: nil) { result in
+            if case .failure(.unavailable) = result { failed.fulfill() }
+        }
+        try manager.sessionQueue.sync {
+            let handler = try XCTUnwrap(manager.activeHandlerForTesting() as? PhotoCaptureHandler)
+            session.interrupt()
+            manager.issueCapture(handler: handler)
+            XCTAssertFalse(manager.isCaptureInFlightForTesting())
+        }
+        await fulfillment(of: [failed], timeout: 1)
+    }
+
     private func makeVisibleManager(_ session: LifecycleCaptureSession) -> CameraSessionManager {
         let manager = CameraSessionManager(session: session)
         manager.sessionQueue.sync { manager.suppressCaptureForTesting = true }

@@ -11,8 +11,10 @@ IOS_TEST_DESTINATION ?= id=$(IOS_TEST_SIMULATOR_ID)
 # Optional: tests to run, separated by spaces, such as MTGScannerKitTests/SplitCardCropTests, and a build folder.
 IOS_TEST_FILTER ?=
 IOS_TEST_DERIVED_DATA ?=
-ios_test_options = $(addprefix -only-testing:,$(IOS_TEST_FILTER)) \
+ios_test_options = $(patsubst %,-only-testing:'%',$(IOS_TEST_FILTER)) \
 	$(if $(IOS_TEST_DERIVED_DATA),-derivedDataPath '$(IOS_TEST_DERIVED_DATA)')
+# xcodebuild reports success when a filter matches nothing.
+check_ios_test_filter = @python3 scripts/check_ios_test_filter.py $(patsubst %,'%',$(1))
 IOS_TEST_CURRENT_DEVICE ?= iPhone 17
 IOS_TEST_CURRENT_DESTINATION ?= platform=iOS Simulator,OS=26.5,name=$(IOS_TEST_CURRENT_DEVICE)
 IOS_TEST_TABLET_DEVICE ?= iPad Air 11-inch (M4)
@@ -58,16 +60,18 @@ ios-build:
 	  -resultBundlePath $(IOS_SOURCEKIT_RESULT_BUNDLE) build
 
 ios-test:
+	$(call check_ios_test_filter,$(IOS_TEST_FILTER))
 	./scripts/with-card-model.sh xcodebuild test \
 	  -workspace apps/ios/MTGScanner.xcworkspace -scheme $(IOS_TEST_SCHEME) \
 	  -destination '$(IOS_TEST_DESTINATION)' $(ios_test_options) \
 	  ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO
 
 ios-ui-test:
+	$(call check_ios_test_filter,$(IOS_UI_TEST_FILTER))
 	xcodebuild test \
 	  -workspace apps/ios/MTGScanner.xcworkspace -scheme MTGScannerUITests \
 	  -destination '$(IOS_UI_TEST_DESTINATION)' \
-	  -only-testing:'$(IOS_UI_TEST_FILTER)' \
+	  $(patsubst %,-only-testing:'%',$(IOS_UI_TEST_FILTER)) \
 	  -resultBundlePath '$(IOS_UI_TEST_RESULT_BUNDLE)' \
 	  -parallel-testing-enabled NO \
 	  ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO
@@ -76,12 +80,14 @@ ios-test-all:
 	./scripts/with-card-model.sh ./scripts/test-ios-all.sh
 
 ios-test-current:
+	$(call check_ios_test_filter,$(IOS_TEST_FILTER))
 	./scripts/with-card-model.sh xcodebuild test \
 	  -workspace apps/ios/MTGScanner.xcworkspace -scheme $(IOS_TEST_SCHEME) \
 	  -destination '$(IOS_TEST_CURRENT_DESTINATION)' $(ios_test_options) \
 	  ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO
 
 ios-test-tablet:
+	$(call check_ios_test_filter,$(IOS_TEST_FILTER))
 	./scripts/with-card-model.sh xcodebuild test \
 	  -workspace apps/ios/MTGScanner.xcworkspace -scheme $(IOS_TEST_SCHEME) \
 	  -destination '$(IOS_TEST_TABLET_DESTINATION)' $(ios_test_options) \

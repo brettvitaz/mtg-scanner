@@ -8,11 +8,16 @@ import Vision
 /// therefore also gets a closer look at one part of the picture. The parts take turns, which keeps the
 /// preview fast, and each part's cards stay until its next turn.
 struct LiveRectangleSearch {
-    /// Overlapping corners of the picture. They share 0.2 of each side in the middle. With the phone upright, a card of a
-    /// whole page fits completely in at least one of them. With the phone held sideways, such a card is taller than what
-    /// the corners share, so the middle row of a page can fit in none.
+    /// A card outline, and the time of the frame that showed it there.
+    struct Find {
+        let observation: VNRectangleObservation
+        let seenAt: TimeInterval
+    }
+
+    /// Overlapping parts of the picture. A straight card fits completely in at least one of them, also in the middle,
+    /// if it covers up to 0.4 of the picture's shorter side and 0.2 of its longer side.
     static let parts = [0, 0.4].flatMap { x in
-        [0, 0.4].map { y in CGRect(x: x, y: y, width: 0.6, height: 0.6) }
+        [0, 0.2, 0.4].map { y in CGRect(x: x, y: y, width: 0.6, height: 0.6) }
     }
 
     /// The shortest card side to look for, as a share of the searched area's shorter side.
@@ -22,10 +27,13 @@ struct LiveRectangleSearch {
     private static let minimumConfidenceInPart: Float = 0.7
     private static let maximumObservations = 10
 
-    private var latest: [[VNRectangleObservation]] = Array(repeating: [], count: parts.count)
+    private var latest: [[Find]] = Array(repeating: [], count: parts.count)
     private var nextPart = 0
 
-    mutating func observations(in pixelBuffer: CVPixelBuffer) -> [VNRectangleObservation] {
+    /// Everything this frame shows, and what other parts showed when it was their turn.
+    mutating func finds(
+        in pixelBuffer: CVPixelBuffer, at timestamp: TimeInterval, isLandscape: Bool
+    ) -> [Find] {
         let picture = Self.request(
             minimumSize: Self.minimumSizeInPicture, minimumConfidence: RectangleFilter.minConfidence)
         let part = Self.request(
@@ -40,9 +48,33 @@ struct LiveRectangleSearch {
         let handler = VNImageRequestHandler(cvPixelBuffer: pixelBuffer, options: [:])
         try? handler.perform([picture, part])
 
-        latest[nextPart] = part.results ?? []
+        let inPart = part.results ?? []
+        let current = (picture.results ?? []) + inPart
+        latest[nextPart] = []
+        let earlier = updateEarlierFinds(
+            with: RectangleFilter().filter(current, isLandscape: isLandscape), at: timestamp)
+        latest[nextPart] = inPart.map { Find(observation: $0, seenAt: timestamp) }
         nextPart = (nextPart + 1) % Self.parts.count
-        return (picture.results ?? []) + latest.flatMap { $0 }
+        return current.map { Find(observation: $0, seenAt: timestamp) } + earlier
+    }
+
+    /// Moves remembered cards to where this frame shows them, so that their old places never come back.
+    /// Returns the ones that this frame doesn't show.
+    private mutating func updateEarlierFinds(
+        with cards: [VNRectangleObservation], at timestamp: TimeInterval
+    ) -> [Find] {
+        var earlier: [Find] = []
+        for part in latest.indices {
+            latest[part] = latest[part].map { old in
+                let newer = cards.first {
+                    RectangleFilter.iou($0.boundingBox, old.observation.boundingBox) > RectangleFilter.iouThreshold
+                }
+                if let newer { return Find(observation: newer, seenAt: timestamp) }
+                earlier.append(old)
+                return old
+            }
+        }
+        return earlier
     }
 
     private static func request(minimumSize: Float, minimumConfidence: Float) -> VNDetectRectanglesRequest {

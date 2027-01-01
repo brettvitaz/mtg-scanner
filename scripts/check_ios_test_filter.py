@@ -3,6 +3,8 @@
 Usage: check_ios_test_filter.py [<target>[/<class>[/<test>]] ...]
 """
 
+from __future__ import annotations  # macOS includes Python 3.9
+
 import re
 import sys
 from pathlib import Path
@@ -13,8 +15,8 @@ TARGETS = {
     "MTGScannerTests": IOS / "MTGScannerTests",
     "MTGScannerUITests": IOS / "MTGScannerUITests",
 }
-TYPE = re.compile(r"^(?:(?:@\w+|public|open|final|private|fileprivate)\s+)*(class|extension)\s+(\w+)(?:\s*:\s*(\w+))?")
-TEST = re.compile(r"^\s+(?:(?:@\w+|public|override|final)\s+)*func\s+(test\w*)\s*\(")
+TYPE = re.compile(r"^(\s*)(?:(?:@\w+|public|open|final|private|fileprivate)\s+)*(class|extension)\s+(\w+)(?:\s*:\s*(\w+))?")
+TEST = re.compile(r"^(\s+)(?:(?:@\w+|public|override|final)\s+)*func\s+(test\w*)\s*\(")
 
 
 def read_tests(folder: Path) -> dict[str, set[str]]:
@@ -22,14 +24,22 @@ def read_tests(folder: Path) -> dict[str, set[str]]:
     parents: dict[str, str] = {}
     tests: dict[str, set[str]] = {}
     for file in folder.rglob("*.swift"):
-        current = ""
+        # The types around the current line, outermost first. Indentation shows where a type ends.
+        around: list[tuple[int, str]] = []
         for line in file.read_text(encoding="utf-8").splitlines():
-            if found := TYPE.match(line):
-                kind, current, parent = found.groups()
-                if kind == "class":
-                    parents[current] = parent or ""
-            elif found := TEST.match(line):
-                tests.setdefault(current, set()).add(found[1])
+            found = TYPE.match(line) or TEST.match(line)
+            if not found:
+                continue
+            indent = len(found[1])
+            around = [outer for outer in around if outer[0] < indent]
+            if found.re is TEST:
+                if around:
+                    tests.setdefault(around[-1][1], set()).add(found[2])
+                continue
+            _, kind, name, parent = found.groups()
+            around.append((indent, name))
+            if kind == "class":
+                parents[name] = parent or ""
 
     def with_parents(name: str) -> set[str]:
         return tests.get(name, set()) | (with_parents(parents[name]) if name in parents else set())

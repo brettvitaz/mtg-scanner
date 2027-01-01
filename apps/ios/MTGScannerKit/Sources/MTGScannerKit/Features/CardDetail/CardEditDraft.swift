@@ -22,12 +22,22 @@ final class CardEditDraft {
     /// The finish to start with when another card is chosen.
     var foilToKeep: Bool { isFoil && !isFoilAssumed }
 
+    /// Changes only the printing. Foil goes along if it is known, not if it came from the old printing.
+    func correct(to printing: CardPrinting) {
+        if printing.scryfallId != nil && printing.scryfallId == self.printing.scryfallId {
+            show(printing, foil: isFoil)
+        } else {
+            select(printing, foil: foilToKeep)
+        }
+    }
+
     func select(_ printing: CardPrinting, foil: Bool) {
-        isFoilAssumed = false
         show(printing, foil: foil)
+        if !printing.isFoilOnly { isFoilAssumed = false }
     }
 
     private func show(_ printing: CardPrinting, foil: Bool) {
+        if printing.isFoilOnly { isFoilAssumed = !foilToKeep }
         self.printing = printing
         isFoil = printing.isFoilOnly || (!printing.isNonFoilOnly && foil)
     }
@@ -62,6 +72,7 @@ final class CardEditDraft {
             try context.save()
             let previous = FeedbackIdentification(item)
             item.apply(printing: printing, foil: isFoil)
+            item.isFoilAssumed = isFoil && isFoilAssumed
             if item.isInResults { item.review = .accepted }
             for match in matches {
                 item.quantity += match.quantity

@@ -207,11 +207,6 @@ public final class CollectionItem {
         clearPrices()
     }
 
-    /// The finish to keep when the card is corrected to `printing`.
-    func foilToKeep(for printing: CardPrinting) -> Bool {
-        foil && (!isFoilAssumed || printing.scryfallId == scryfallId)
-    }
-
     /// Adds copies of the same card to this row. One confirmed copy confirms the row.
     func addCopies(_ count: Int, of other: CollectionItem) {
         quantity += count

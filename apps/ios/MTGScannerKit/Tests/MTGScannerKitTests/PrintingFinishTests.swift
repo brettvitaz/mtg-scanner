@@ -31,7 +31,7 @@ final class PrintingFinishTests: XCTestCase {
             let (item, context) = try savedGuess(isFoilAssumed: isAssumed)
             let ordinary = printing("ordinary", finishes: "nonfoil,foil")
             let draft = CardEditDraft(card: item.toRecognizedCard())
-            draft.select(ordinary, foil: item.foilToKeep(for: ordinary))
+            draft.correct(to: ordinary)
             XCTAssertTrue(draft.save(item: item, context: context, merge: false))
             XCTAssertEqual(item.scryfallId, "ordinary")
             XCTAssertEqual(item.foil, expected, "assumed: \(isAssumed)")
@@ -39,9 +39,38 @@ final class PrintingFinishTests: XCTestCase {
         }
     }
 
-    func testChoosingTheSamePrintingAgainKeepsItsFoil() throws {
-        let item = try savedGuess(isFoilAssumed: true).item
-        XCTAssertTrue(item.foilToKeep(for: printing("promo", finishes: nil)))
+    func testFoilFromAFoilOnlyCorrectionIsNotCarriedOnEither() throws {
+        // The same promo without finishes, with them, and another promo.
+        for first in [printing("promo", finishes: nil), printing("promo", finishes: "foil"),
+                      printing("other", finishes: "foil")] {
+            let (item, context) = try savedGuess(isFoilAssumed: true)
+            try correct(item, in: context) { $0.correct(to: first) }
+            XCTAssertTrue(item.foil)
+            try correct(item, in: context) { $0.correct(to: self.printing("ordinary", finishes: "nonfoil,foil")) }
+            XCTAssertFalse(item.foil, "\(first.scryfallId ?? "") \(first.finishes ?? "unknown")")
+        }
+    }
+
+    func testFoilThatTheCardSearchForcesIsNotCarriedOn() throws {
+        let (item, context) = try savedGuess(isFoilAssumed: true)
+        try correct(item, in: context) { $0.select(self.printing("other", finishes: "foil"), foil: true) }
+        try correct(item, in: context) { $0.correct(to: self.printing("ordinary", finishes: "nonfoil,foil")) }
+        XCTAssertFalse(item.foil)
+    }
+
+    func testKnownFoilSurvivesAFoilOnlyCorrection() throws {
+        let (item, context) = try savedGuess(isFoilAssumed: false)
+        try correct(item, in: context) { $0.correct(to: self.printing("other", finishes: "foil")) }
+        try correct(item, in: context) { $0.correct(to: self.printing("ordinary", finishes: "nonfoil,foil")) }
+        XCTAssertTrue(item.foil)
+    }
+
+    private func correct(
+        _ item: CollectionItem, in context: ModelContext, _ change: (CardEditDraft) -> Void
+    ) throws {
+        let draft = CardEditDraft(card: item.toRecognizedCard())
+        change(draft)
+        XCTAssertTrue(draft.save(item: item, context: context, merge: false))
     }
 
     func testTheEditorDoesNotCarryAssumedFoilToAnotherPrinting() async throws {

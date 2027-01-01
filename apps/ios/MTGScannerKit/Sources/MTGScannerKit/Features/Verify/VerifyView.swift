@@ -69,10 +69,10 @@ struct VerifyView: View {
         }
         .id(card.id)
         .navigationDestination(isPresented: $showPrintings) {
-            PrintingPicker(card: card) { apply($0, foil: card.foil, to: card) }
+            PrintingPicker(card: card) { apply($0, to: card) }
         }
         .sheet(isPresented: $showCardSearch) {
-            AddCardView(confirmTitle: "Use Card", initialFoil: card.foil,
+            AddCardView(confirmTitle: "Use Card", initialFoil: card.foil && !card.isFoilAssumed,
                         onPick: { apply($0, foil: $1, to: card) }, onAdd: { _ in })
         }
     }
@@ -188,9 +188,9 @@ struct VerifyView: View {
         }
     }
 
-    private func apply(_ printing: CardPrinting, foil: Bool, to card: CollectionItem) {
+    private func apply(_ printing: CardPrinting, foil: Bool? = nil, to card: CollectionItem) {
         let draft = CardEditDraft(card: card.toRecognizedCard())
-        draft.select(printing, foil: foil)
+        if let foil { draft.select(printing, foil: foil) } else { draft.correct(to: printing) }
         guard draft.save(item: card, context: modelContext, merge: false,
                          feedbackBaseURL: appModel.apiBaseURL) else {
             session.errorMessage = draft.errorMessage

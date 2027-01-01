@@ -89,7 +89,7 @@
       let image = try XCTUnwrap(flat.cgImage)
       let turned = quarterTurns == 0
         ? image : try XCTUnwrap(TurnedPhoto(image, degrees: CGFloat(90 * quarterTurns))).image
-      return try OfflinePixels.decode(XCTUnwrap(UIImage(cgImage: turned).jpegData(compressionQuality: 0.95)))
+      return try pixels(of: turned)
     }
 
     /// A 630 by 880 crop whose lower half is darker. A marked corner shows which way it was turned.
@@ -110,6 +110,16 @@
       let wide = OfflineTextLine(text: "Destroy target", confidence: 1, x: 0.1, y: 0.5, width: 0.4, height: 0.03)
       let short = OfflineTextLine(text: "1B", confidence: 1, x: 0.1, y: 0.5, width: 0.05, height: 0.02)
       return Array(repeating: tall, count: sideways) + Array(repeating: wide, count: upright) + [short, short, short]
+    }
+
+    /// Draws the image directly, because a clean checkout has no JPEG decoder.
+    private func pixels(of image: CGImage) throws -> OfflinePixels {
+      var rgba = [UInt8](repeating: 0, count: image.width * image.height * 4)
+      let context = CGContext(
+        data: &rgba, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: image.width * 4,
+        space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+      try XCTUnwrap(context).draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+      return OfflinePixels(rgba: rgba, width: image.width, height: image.height)
     }
 
     // MARK: - Marks

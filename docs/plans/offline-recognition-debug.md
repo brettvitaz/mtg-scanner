@@ -177,6 +177,18 @@ with the reference image of its pick (pick visible, so not blind).
     The same pictures are the references, so real scans will do worse.
   - *Older scans:* on 1,800 with a known printing and 342 more from a phone, no right printing was lost, 12
     more are sure and 1 is no longer.
+- **Friday Night Magic stamp:** promos from late 2003 to early 2011 are foils of ordinary cards with a
+  boxed "FNM" behind the rules text. `OfflinePromoStamp` looks for it when a printing of the card has
+  one. It is not read when the set code or number of an ordinary best printing was read, or a copyright
+  year after the promos. A missing stamp means nothing, because blur and glare hide it.
+  On published pictures it found all 90 promos and none of 1,067 other printings of the same cards. The
+  first limit, 0.38, was too low: of 12,804 altered pictures of the others, 40 passed and most of those
+  became a sure, wrong promo. With 0.45, none passed in that set or in a second one that was altered
+  more. Of 1,080 altered promos, 915 are now sure and right (560 without the stamp). In three photos of
+  one binder page, exact printings went from 3 to 22 of 27.
+  A match from 0.45 to 0.5 picks the promo but leaves it unsure, since the others reached 0.444. In the
+  second set that turned 56 of 858 sure promos unsure. Loose crops are a limit: with 4% extra border on
+  each side no promo is found, and the usual matching applies.
 - **Saved like other cards:** `details.sqlite` in the bundle holds what the API would add (set name,
   rarity, type, rules text, color identity, Card Kingdom links) for 108,367 printings; 6,304 of them
   have no rules text. At launch, `OfflineCardDetails.completeSavedCards` fills in cards that earlier

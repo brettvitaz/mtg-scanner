@@ -1,5 +1,4 @@
 #if DEBUG
-  import Accelerate
   import Foundation
 
   /// Finds the shooting star at the lower left of the text box on most old-frame foils from 1999 to 2003.
@@ -27,27 +26,10 @@
       let width = Int(((right - left) * cardSize.width).rounded())
       let height = Int(((bottom - top) * cardSize.height).rounded())
       let gray = OfflineGrayImage(region, width: width, height: height)
-      return removingShading(gray).bestMatch(star)
+      return gray.removingShading(radius: blurRadius).bestMatch(star)
     }
 
     private static let star = OfflineGrayImage(values: template.map(Float.init), width: side, height: side)
-
-    /// Subtracts the local average, so only fine lines such as the star's rays are left.
-    private static func removingShading(_ gray: OfflineGrayImage) -> OfflineGrayImage {
-      let span = 2 * blurRadius + 1
-      let average = vDSP.convolve(
-        gray.values, rowCount: gray.height, columnCount: gray.width,
-        withKernel: [Float](repeating: 1 / Float(span * span), count: span * span),
-        kernelRowCount: span, kernelColumnCount: span)
-      let detail = (blurRadius..<gray.height - blurRadius).flatMap { row in
-        (blurRadius..<gray.width - blurRadius).map { column -> Float in
-          let index = row * gray.width + column
-          return gray.values[index] - average[index]
-        }
-      }
-      return OfflineGrayImage(
-        values: detail, width: gray.width - 2 * blurRadius, height: gray.height - 2 * blurRadius)
-    }
 
     /// The average of real stars after the same shading removal, as 54 by 54 gray values.
     static let template = [UInt8](Data(base64Encoded: encodedTemplate) ?? Data())

@@ -102,6 +102,24 @@ final class CardRowContextMenuTests: XCTestCase {
                        "Island, Foundations, Non-Foil")
     }
 
+    // On a folded iPhone Duo, a row swiped under the tab bar kept changing size and froze the app.
+    func testRowKeepsItsSizeUnderASafeArea() throws {
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 400))
+        window.rootViewController = UIHostingController(rootView: makeRow(actions: CardRowMenuActions(delete: {})))
+        window.isHidden = false
+        window.layoutIfNeeded()
+        let row = try XCTUnwrap(rowController(in: window.rootViewController))
+        let size = row.sizeThatFits(in: window.bounds.size)
+        row.additionalSafeAreaInsets = UIEdgeInsets(top: 0, left: 0, bottom: 30, right: 80)
+        row.view.layoutIfNeeded()
+        XCTAssertEqual(row.sizeThatFits(in: window.bounds.size), size)
+    }
+
+    private func rowController(in controller: UIViewController?) -> UIHostingController<Text>? {
+        if let row = controller as? UIHostingController<Text> { return row }
+        return controller?.children.lazy.compactMap { self.rowController(in: $0) }.first
+    }
+
     private func makeRow(
         actions: CardRowMenuActions
     ) -> CardRowContextMenu<Text> {

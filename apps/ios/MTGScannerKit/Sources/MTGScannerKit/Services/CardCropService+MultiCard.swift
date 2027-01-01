@@ -27,10 +27,14 @@ extension CardCropService {
 
     /// How closely corners found by Vision must match the card model's box.
     private static let minimumCornerMatch: CGFloat = 0.80
+    /// The same for cutting the crop out. In real photos, outlines that matched less cut off the card's bottom line.
+    private static let minimumCropMatch: CGFloat = 0.87
     private static let cornerSearchMargin: CGFloat = 0.08
     /// How much further out the repeated outline searches look, as a share of the area's size. An edge can come out
     /// far inside the card for one area and right for the next.
     private static let outlineSearchSteps: [CGFloat] = [-0.02, 0.02, 0.04, 0.06]
+    /// How much more uneven than the best outline another one may be. Good outlines of one card differ by less.
+    private static let unevennessTolerance: CGFloat = 0.08
     /// Relative tolerance on a card's shape, measured in pixels.
     private static let shapeTolerance: CGFloat = 0.15
     /// Two cards that overlap by a fifth have an outline 8% too short for a split card. One seen at a slant can be
@@ -407,7 +411,8 @@ extension CardCropService {
     }
 
     /// Searches slightly different areas and returns the outline that the others agree with most. When most areas
-    /// show none, the outline in `region` itself has to do.
+    /// show none, the outline in `region` itself has to do. An outline with one corner inside the card has uneven
+    /// sides, and several areas can share that mistake. A tilted card has them too, but then in every area.
     private func steadyOutline(
         in region: CGRect, of cgImage: CGImage, pick: ([VNRectangleObservation]) -> VNRectangleObservation?
     ) -> VNRectangleObservation? {
@@ -417,10 +422,27 @@ extension CardCropService {
         }
         let outlines = [first].compactMap { $0 } + others
         guard outlines.count > (Self.outlineSearchSteps.count + 1) / 2 else { return first }
+        let photo = CGSize(width: cgImage.width, height: cgImage.height)
+        let mostEven = outlines.map { unevenness(of: $0, photo: photo) }.min() ?? 0
+        let even = outlines.filter { unevenness(of: $0, photo: photo) <= mostEven + Self.unevennessTolerance }
         func agreement(_ outline: VNRectangleObservation) -> CGFloat {
-            outlines.map { RectangleFilter.iou($0.boundingBox, outline.boundingBox) }.reduce(0, +)
+            even.map { RectangleFilter.iou($0.boundingBox, outline.boundingBox) }.reduce(0, +)
         }
-        return outlines.max { agreement($0) < agreement($1) }
+        return even.max { agreement($0) < agreement($1) }
+    }
+
+    /// By how much the lengths of opposite sides differ, from 0 to 1.
+    private func unevenness(of outline: VNRectangleObservation, photo: CGSize) -> CGFloat {
+        func difference(_ one: (CGPoint, CGPoint), _ other: (CGPoint, CGPoint)) -> CGFloat {
+            let lengths = [one, other].map { from, end in
+                hypot((from.x - end.x) * photo.width, (from.y - end.y) * photo.height)
+            }
+            return abs(lengths[0] - lengths[1]) / max(lengths[0], lengths[1], 1)
+        }
+        return max(
+            difference((outline.topLeft, outline.topRight), (outline.bottomLeft, outline.bottomRight)),
+            difference((outline.topLeft, outline.bottomLeft), (outline.topRight, outline.bottomRight))
+        )
     }
 
     private func outline(
@@ -483,7 +505,9 @@ extension CardCropService {
 
     /// The card's real corners, so that tilted cards are straightened.
     private func steadyCorners(near box: CGRect, in cgImage: CGImage, photo: CGSize) -> VNRectangleObservation? {
-        steadyOutline(in: cornerRegion(around: box), of: cgImage) { bestCorners(among: $0, near: box, photo: photo) }
+        steadyOutline(in: cornerRegion(around: box), of: cgImage) {
+            bestCorners(among: $0, near: box, photo: photo, minimumMatch: Self.minimumCropMatch)
+        }
     }
 
     /// One quick search, for judging a box.
@@ -496,11 +520,12 @@ extension CardCropService {
     }
 
     private func bestCorners(
-        among quads: [VNRectangleObservation], near box: CGRect, photo: CGSize
+        among quads: [VNRectangleObservation], near box: CGRect, photo: CGSize,
+        minimumMatch: CGFloat = minimumCornerMatch
     ) -> VNRectangleObservation? {
         quads.filter { isCardShaped($0, photo: photo) }
             .map { (observation: $0, match: RectangleFilter.iou($0.boundingBox, box)) }
-            .filter { $0.match >= Self.minimumCornerMatch }
+            .filter { $0.match >= minimumMatch }
             .max { $0.match < $1.match }?
             .observation
     }

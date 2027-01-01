@@ -43,17 +43,13 @@ These were established through debugging. Do not deviate:
 
 ## Testing
 
-Do not use `swift test` for this iOS package. Use `make ios-test` or run `xcodebuild test` directly against the workspace and the appropriate scheme.
+Do not use `swift test` for this iOS package. Use `make`, not plain `xcodebuild test`, which makes the photo tests several times slower:
 
 ```bash
-xcodebuild test \
-  -workspace apps/ios/MTGScanner.xcworkspace \
-  -scheme MTGScanner \
-  -destination 'platform=iOS Simulator,name=iPhone 16,OS=18.6' \
-  2>&1 | xcpretty
+make ios-test                                                      # all unit tests, two to three minutes
+make ios-test IOS_TEST_FILTER='MTGScannerKitTests/SplitCardCropTests MTGScannerKitTests/TablePhotoCropTests'
+make ios-test IOS_TEST_DESTINATION='id=<simulator>' IOS_TEST_DERIVED_DATA=<folder>   # beside another task
 ```
-
-Or via Makefile: `make ios-test`
 
 - Logic tests in `MTGScannerKit/Tests/MTGScannerKitTests/`; UI workflows in `MTGScannerUITests/`.
 - For interactive changes, run the relevant UI workflow with `make ios-ui-test` alongside logic tests and screenshot inspection. If existing coverage cannot exercise the changed interaction, add a workflow using the production controls, stable accessibility identifiers, and bounded condition waits. Report commands, results, artifacts, and coverage gaps.
@@ -67,7 +63,6 @@ Or via Makefile: `make ios-test`
 - Use `XCTUnwrap` for required optional values in tests; SwiftLint also checks test files.
 - Use `XCTAssertEqual(_:_:accuracy:)` for CGFloat/Double comparisons.
 - Test models and pure logic, including filters, tracking, YOLO validation, and decoding.
-- If you need to target the Swift package tests directly, run `xcodebuild test` with the `MTGScannerKitTests` scheme rather than `swift test`.
 - Pin simulator OS in scripted commands. `name=iPhone 16` alone resolves to `OS:latest`, which can fail when latest runtimes only have newer device families.
 
 ### UI workflow command and artifacts

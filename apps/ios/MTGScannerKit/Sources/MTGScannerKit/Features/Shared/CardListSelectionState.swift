@@ -1,6 +1,8 @@
 import Foundation
 import Observation
 
+/// Cards picked in a list. A picked card that a search or filter hides stays picked and counts again once
+/// it is shown, but while hidden it is left out of the count and of every action.
 @MainActor
 @Observable
 final class CardListSelectionState {
@@ -9,8 +11,44 @@ final class CardListSelectionState {
     var transferRequest: CardTransferRequest?
     var sendRequest: CardKingdomSendRequest?
 
-    func sendSelected(from items: [CollectionItem]) {
-        let selected = items.filter { selectedItems.contains($0.id) }
-        sendRequest = CardKingdomSendRequest(list: CardKingdomCardList(items: selected))
+    func start() {
+        selectedItems = []
+        isSelecting = true
+    }
+
+    func finish() {
+        isSelecting = false
+        selectedItems = []
+    }
+
+    /// The picked cards among those shown, in the order shown.
+    func selected(in shown: @autoclosure () -> [CollectionItem]) -> [CollectionItem] {
+        guard isSelecting, !selectedItems.isEmpty else { return [] }
+        return shown().filter { selectedItems.contains($0.id) }
+    }
+
+    func hasSelectedAll(of shown: [CollectionItem]) -> Bool {
+        !shown.isEmpty && shown.allSatisfy { selectedItems.contains($0.id) }
+    }
+
+    /// Selecting replaces the selection with the cards shown. Deselecting clears hidden cards too, so none
+    /// comes back later.
+    func toggleAll(of shown: [CollectionItem]) {
+        selectedItems = hasSelectedAll(of: shown) ? [] : Set(shown.map(\.id))
+    }
+
+    /// Empty outside select mode, where the lists show their own large title.
+    func navigationTitle(for shown: @autoclosure () -> [CollectionItem]) -> String {
+        guard isSelecting else { return "" }
+        let count = selected(in: shown()).count
+        return count == 0 ? "Select Cards" : "\(count) Selected"
+    }
+
+    func transferSelected(from shown: [CollectionItem], operation: CardTransferOperation) {
+        transferRequest = CardTransferRequest(items: selected(in: shown), operation: operation, isBulk: true)
+    }
+
+    func sendSelected(from shown: [CollectionItem]) {
+        sendRequest = CardKingdomSendRequest(list: CardKingdomCardList(items: selected(in: shown)))
     }
 }

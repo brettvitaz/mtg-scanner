@@ -6,7 +6,6 @@ struct CardListOverflowMenu: View {
     let items: [CollectionItem]
     let name: String
     @Binding var exportFile: ExportActivityItem?
-    let onSelect: () -> Void
     var onVerify: (() -> Void)?
     var onClearMarks: (() -> Void)?
     var onAdd: (() -> Void)?
@@ -26,11 +25,6 @@ struct CardListOverflowMenu: View {
                     Label("Clear Verification Marks", systemImage: "eraser")
                 }
                 .accessibilityIdentifier("results-clear-marks")
-            }
-            Button {
-                onSelect()
-            } label: {
-                Label("Select", systemImage: "checkmark.circle")
             }
             if let onAdd {
                 Button(action: onAdd) {

@@ -28,8 +28,8 @@ struct DeckDetailView: View {
     private var isDeleted: Bool { deck.isDeleted || deck.modelContext == nil }
 
     private var undoIsBlocked: Bool {
-        selection.transferRequest != nil || selection.sendRequest != nil || showDeleteConfirmation
-        || contextDeleteItem != nil || exportFile != nil || showFilterSheet
+        selection.isSelecting || selection.transferRequest != nil || selection.sendRequest != nil
+        || showDeleteConfirmation || contextDeleteItem != nil || exportFile != nil || showFilterSheet
         || showAddCard || showCSVImport || showListOperation || selectedCard != nil || isDeleted
     }
 
@@ -37,9 +37,15 @@ struct DeckDetailView: View {
         filterState.apply(to: deck.items)
     }
 
+    private var selectedItems: [CollectionItem] {
+        selection.selected(in: displayedItems)
+    }
+
     var body: some View {
         VStack(spacing: 0) {
-            CardListTitleHeader(title: isDeleted ? "Deck Removed" : deck.name)
+            if !selection.isSelecting || isDeleted {
+                CardListTitleHeader(title: isDeleted ? "Deck Removed" : deck.name)
+            }
             Group {
                 if isDeleted {
                     ContentUnavailableView(
@@ -54,9 +60,7 @@ struct DeckDetailView: View {
             }
         }
         .cardDeleteUndo(scope: .deck(deck.id), name: deck.name, blocked: undoIsBlocked)
-        .navigationTitle("")
-        .navigationBarTitleDisplayMode(.inline)
-        .navigationBarBackButtonHidden(selection.isSelecting)
+        .cardSelectionBars(selection, shown: displayedItems)
         .toolbarBackground(Color.dsBackground, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
         .navigationDestination(item: $selectedCard) { card in
@@ -65,10 +69,10 @@ struct DeckDetailView: View {
         .toolbar { if !isDeleted { topToolbar } }
         .sheet(item: $selection.transferRequest) { request in
             CardTransferSheet(items: request.items, operation: request.operation) { _ in
-                if request.isBulk { exitSelecting() }
+                if request.isBulk { selection.finish() }
             }
         }
-        .alert("Delete \(selection.selectedItems.count) card(s)?", isPresented: $showDeleteConfirmation) {
+        .alert("Delete \(selectedItems.count) card(s)?", isPresented: $showDeleteConfirmation) {
             Button("Delete", role: .destructive) { deleteSelectedItems() }
             Button("Cancel", role: .cancel) {}
         } message: {
@@ -123,24 +127,8 @@ struct DeckDetailView: View {
 
     @ToolbarContentBuilder
     private var topToolbar: some ToolbarContent {
-        ToolbarItem(placement: .topBarLeading) {
-            if selection.isSelecting {
-                Button("Select All") { selectAll() }
-            }
-        }
         ToolbarItemGroup(placement: .topBarTrailing) {
-            if selection.isSelecting {
-                Menu {
-                    ExportMenuContent(items: deck.items, name: deck.name, exportFile: $exportFile)
-                } label: {
-                    Image(systemName: "square.and.arrow.up")
-                }
-                .accessibilityLabel("Export deck")
-                Button { exitSelecting() } label: {
-                    Image(systemName: "xmark")
-                }
-                .accessibilityLabel("Exit selection mode")
-            } else if !deck.items.isEmpty {
+            if !selection.isSelecting, !deck.items.isEmpty {
                 Button { toggleSearch() } label: {
                     Image(systemName: showSearch ? "xmark" : "magnifyingglass")
                 }
@@ -149,13 +137,16 @@ struct DeckDetailView: View {
                     items: deck.items,
                     name: deck.name,
                     exportFile: $exportFile,
-                    onSelect: enterSelecting,
                     onAdd: { showAddCard = true },
                     onImport: { showCSVImport = true },
                     onListOperation: { showListOperation = true }
                 )
             }
         }
+        CardSelectionToolbar(
+            selection: selection, shown: { displayedItems }, canSelect: !deck.items.isEmpty,
+            actions: { bottomActionBar }
+        )
     }
 
 }
@@ -204,19 +195,15 @@ private extension DeckDetailView {
         .background(Color.dsBackground)
         .environment(\.editMode, selection.isSelecting ? .constant(.active) : .constant(.inactive))
         .safeAreaInset(edge: .top, spacing: 0) { cardListHeader }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if selection.isSelecting { bottomActionBar }
-        }
     }
 
-    @ViewBuilder
     var cardListHeader: some View {
-        if !selection.isSelecting {
-            VStack(spacing: 0) {
-                if showSearch {
-                    ListSearchField(text: $filterState.searchText)
-                        .transition(.move(edge: .top).combined(with: .opacity))
-                }
+        VStack(spacing: 0) {
+            if showSearch {
+                ListSearchField(text: $filterState.searchText)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
+            if !selection.isSelecting {
                 SortFilterChipRow(
                     filterState: filterState,
                     showFilterSheet: $showFilterSheet,
@@ -224,8 +211,8 @@ private extension DeckDetailView {
                     totalQuantity: deck.items.totalQuantity
                 )
             }
-            .background(Color.dsBackground)
         }
+        .background(Color.dsBackground)
     }
 
     @ViewBuilder
@@ -257,15 +244,9 @@ private extension DeckDetailView {
 // MARK: - Bottom Action Bar
 
 extension DeckDetailView {
-    var bottomActionBar: some View {
+    var bottomActionBar: CardSelectionActionBar {
         CardSelectionActionBar(
-            isEmpty: selection.selectedItems.isEmpty,
-            onTransfer: {
-                selection.transferRequest = CardTransferRequest(
-                    items: deck.items.filter { selection.selectedItems.contains($0.id) }, operation: $0, isBulk: true
-                )
-            },
-            onSend: { selection.sendSelected(from: deck.items) },
+            selection: selection, shown: displayedItems, exportName: deck.name, exportFile: $exportFile,
             onDelete: { showDeleteConfirmation = true }
         )
     }
@@ -274,30 +255,14 @@ extension DeckDetailView {
 // MARK: - Actions
 
 extension DeckDetailView {
-    func enterSelecting() {
-        showSearch = false
-        filterState.searchText = ""
-        selection.selectedItems = []
-        selection.isSelecting = true
-    }
-
-    func exitSelecting() {
-        selection.isSelecting = false
-        selection.selectedItems = []
-    }
-
-    func selectAll() {
-        selection.selectedItems = Set(displayedItems.map(\.id))
-    }
-
     func deleteSelectedItems() {
-        let items = deck.items.filter { selection.selectedItems.contains($0.id) }
+        let items = selectedItems
         registerUndo(for: items)
         for item in items {
             modelContext.delete(item)
         }
         deck.updatedAt = Date()
-        exitSelecting()
+        selection.finish()
     }
 
     func deleteItem(_ item: CollectionItem) {

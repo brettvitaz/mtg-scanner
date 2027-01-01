@@ -27,8 +27,7 @@ final class ResultsFeedbackIntegrationTests: FeedbackIntegrationTestCase {
             closeScanCountWindow(window)
             selectionBar = nil
         }
-        try await waitForFeedback { selectionBar != nil }
-        XCTAssertFalse(try XCTUnwrap(selectionBar).isEmpty)
+        try await waitForFeedback { selectionBar?.shown.count == 2 }
         try XCTUnwrap(XCTUnwrap(selectionBar).onToggleFoil)()
         try await waitForFeedback { recorder.attempts.count == 2 }
         try await waitForFeedback { (try? context.fetchCount(FetchDescriptor<RecognitionFeedbackEvent>())) == 0 }

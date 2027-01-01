@@ -239,6 +239,22 @@ with the reference image of its pick (pick visible, so not blind).
 
 Open: printings in other languages, and border color as evidence.
 
+### Speed goal, and timing work for later
+
+Recognition must always keep up with scanning. In Station that means being a little faster than cards can be tossed
+into the tray. The target is 3 cards per second, so about 0.33 seconds per card on the phone.
+
+The timing work waits until the recognition steps are settled. Until then, each new check notes the time it adds.
+
+- **Today, on an iPhone Duo:** a Station card took 0.34 seconds (median of 154, before the List, foil star, stamp and
+  border checks were complete). Reading text took about 0.26 of that. Each picture waits in line without a limit, and
+  one is recognized at a time. In 198 Station scans none had to wait.
+- **The camera is slower than recognition.** The fastest stretches were about 1.7 seconds per card. That includes the
+  capture delay (0.5 seconds at least), focusing, the photo and the crop. Station ignores new cards until the photo is
+  cropped, so a card that is covered before then is never photographed.
+- **To do then:** time each step from one card to the next, then shorten the slowest. Reading the title, the small
+  print and the whole card at the same time didn't help on a Mac. Reading fewer or smaller parts might.
+
 ### Verification
 
 With main merged (including the Station inactivity fix), on December 29, 2026:

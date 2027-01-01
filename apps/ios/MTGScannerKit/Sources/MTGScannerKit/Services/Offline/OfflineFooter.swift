@@ -13,9 +13,11 @@
     /// False when the crop cuts off the area beside the collector line, where the List mark prints.
     private(set) var showsCorner = false
 
-    /// The lowest small print and the leftmost text of a card whose corner is whole, as fractions of the crop.
+    /// How low and how far left the small print stands when the corner is whole, and the leftmost other text, as
+    /// fractions of the crop.
     private static let printBottom = 0.012
     private static let oldPrintBottom = 0.023
+    private static let printLeft = 0.05
     private static let textLeft = 0.07
 
     private static let setCode = pattern(#"^\W*([a-z0-9](?:\s?[a-z0-9]){2,4})\s*(\W{0,3}?)\s*en\b"#)
@@ -54,8 +56,9 @@
         line.y - (line.text.lowercased().contains(/wi[sz]/) ? oldPrintBottom : printBottom)
       }
       guard let least = collector.map(room).min(), least >= 0 else { return false }
-      // The mark stands left of all other text, so the crop cuts it off first.
-      return body.filter { $0.text.count >= 4 }.allSatisfy { $0.x >= textLeft }
+      // The mark stands left of all text, so the crop cuts it off first.
+      return collector.allSatisfy { $0.x >= printLeft }
+        && body.filter { $0.text.count >= 4 }.allSatisfy { $0.x >= textLeft }
     }
 
     private mutating func read(_ line: OfflineTextLine, validSets: Set<String>) {

@@ -215,7 +215,7 @@
 
     /// The mark stands left of the small print, so a crop cuts it off first.
     func testTheListCornerIsMissingWhenTheCropCutsOffTheLeftEdge() {
-      let number = line("158/280 C", x: 0.02, y: 0.04)
+      let number = line("158/280 C", x: 0.06, y: 0.04)
       XCTAssertTrue(footer([number, line("Storm Crow", x: 0.075, y: 0.9)]).showsCorner)
       XCTAssertFalse(footer([number, line("Storm Crow", x: 0.05, y: 0.9)]).showsCorner)
       XCTAssertFalse(footer([number, line("Storm Crow", x: 0.08, y: 0.9), line("Flying", x: 0.05, y: 0.3)]).showsCorner)
@@ -224,6 +224,14 @@
       XCTAssertFalse(footer([number, name]).showsCorner)
       // Very short text is often a misread part of the border.
       XCTAssertTrue(footer([number, line("Storm Crow", x: 0.08, y: 0.9), line("1", x: 0.01, y: 0.5)]).showsCorner)
+    }
+
+    /// Glare can hide everything but the small print.
+    func testTheListCornerIsMissingWhenTheSmallPrintItselfIsCutOff() {
+      XCTAssertTrue(footer([line("158/280 C", x: 0.06, y: 0.04)]).showsCorner)
+      let cut = [line("020/280 C", x: 0.01, y: 0.05), line("M19 • EN", x: 0.01, y: 0.03)]
+      XCTAssertFalse(footer(cut).showsCorner)
+      XCTAssertFalse(footer(cut + [line("Opt", x: 0.02, y: 0.9)]).showsCorner)
     }
 
     /// Before 2015 the small print stood higher than the mark's lower edge.

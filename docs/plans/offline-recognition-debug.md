@@ -223,10 +223,10 @@ with the reference image of its pick (pick visible, so not blind).
   from The List, lying the other way, none are wrong and sure (59 before).
 - **Cut-off List marks:** a missing mark only means the original printing if the crop shows its corner. The mark
   stands left of all text and lower than old small print, so the corner counts as cut off when any text starts
-  within 7% of the left edge, or when the small print stands within 1.2% of the lower edge (2.3% for print
+  within 7% of the left edge (5% for the small print), or when the small print stands within 1.2% of the lower edge (2.3% for print
   from before 2015). The printing is then unsure. On 440 pictures of 40 List cards, cut by up to 4 mm, the
   original printing was sure on 131 before and on none now. An original with a List copy is also unsure in
-  such a tight crop. None of 515 saved phone scans changed, because those crops have a margin.
+  such a tight crop, and often from a 0.5 mm cut, a 1° tilt without a margin or a 3° tilt with one. None of 515 saved phone scans changed, because those crops have a margin.
 - **Saved like other cards:** `details.sqlite` in the bundle holds what the API would add (set name,
   rarity, type, rules text, color identity, Card Kingdom links) for 108,367 printings; 6,304 of them
   have no rules text. At launch, `OfflineCardDetails.completeSavedCards` fills in cards that earlier

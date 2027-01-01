@@ -103,7 +103,10 @@ public final class CardDetectionEngine: @unchecked Sendable {
     /// Its outline has to outlast two missed looks. Station looks at the whole picture in every frame.
     private static func tracker(for mode: DetectionMode) -> CardTracker {
         let tracker = CardTracker()
-        if mode == .scan { tracker.gracePeriod = LiveRectangleSearch.parts.count * 2 }
+        if mode == .scan {
+            tracker.gracePeriod = LiveRectangleSearch.parts.count * 2
+            tracker.dropFrames = tracker.gracePeriod
+        }
         return tracker
     }
 
@@ -153,7 +156,8 @@ public final class CardDetectionEngine: @unchecked Sendable {
         #if DEBUG
         let start = ContinuousClock.now
         #endif
-        let observations = rectangleSearch.observations(in: pixelBuffer, at: timestamp)
+        let finds = rectangleSearch.finds(in: pixelBuffer, at: timestamp, isLandscape: isLandscape)
+        let observations = finds.map(\.observation)
         #if DEBUG
         timings.record(.search, since: start)
         #endif
@@ -173,8 +177,10 @@ public final class CardDetectionEngine: @unchecked Sendable {
         )
         #endif
 
-        return validationResult.observations.map {
-            DetectedCard(from: $0, timestamp: rectangleSearch.timestamp(of: $0) ?? timestamp)
+        return validationResult.observations.compactMap { observation in
+            finds.first { $0.observation === observation }.map {
+                DetectedCard(from: observation, timestamp: $0.seenAt)
+            }
         }
     }
 

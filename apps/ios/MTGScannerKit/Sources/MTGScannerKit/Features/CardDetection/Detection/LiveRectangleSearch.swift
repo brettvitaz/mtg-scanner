@@ -8,8 +8,14 @@ import Vision
 /// therefore also gets a closer look at one part of the picture. The parts take turns, which keeps the
 /// preview fast, and each part's cards stay until its next turn.
 struct LiveRectangleSearch {
-    /// Overlapping parts of the picture. Any card up to 0.4 of its shorter side and 0.2 of its longer side fits
-    /// completely in at least one of them, also in the middle.
+    /// A card outline, and the time of the frame that showed it there.
+    struct Find {
+        let observation: VNRectangleObservation
+        let seenAt: TimeInterval
+    }
+
+    /// Overlapping parts of the picture. A straight card fits completely in at least one of them, also in the middle,
+    /// if it covers up to 0.4 of the picture's shorter side and 0.2 of its longer side.
     static let parts = [0, 0.4].flatMap { x in
         [0, 0.2, 0.4].map { y in CGRect(x: x, y: y, width: 0.6, height: 0.6) }
     }
@@ -21,11 +27,13 @@ struct LiveRectangleSearch {
     private static let minimumConfidenceInPart: Float = 0.7
     private static let maximumObservations = 10
 
-    private var latest: [[VNRectangleObservation]] = Array(repeating: [], count: parts.count)
+    private var latest: [[Find]] = Array(repeating: [], count: parts.count)
     private var nextPart = 0
-    private var seenAt: [ObjectIdentifier: TimeInterval] = [:]
 
-    mutating func observations(in pixelBuffer: CVPixelBuffer, at timestamp: TimeInterval) -> [VNRectangleObservation] {
+    /// Everything this frame shows, and what other parts showed when it was their turn.
+    mutating func finds(
+        in pixelBuffer: CVPixelBuffer, at timestamp: TimeInterval, isLandscape: Bool
+    ) -> [Find] {
         let picture = Self.request(
             minimumSize: Self.minimumSizeInPicture, minimumConfidence: RectangleFilter.minConfidence)
         let part = Self.request(
@@ -40,29 +48,33 @@ struct LiveRectangleSearch {
         let handler = VNImageRequestHandler(cvPixelBuffer: pixelBuffer, options: [:])
         try? handler.perform([picture, part])
 
-        return combine(picture: picture.results ?? [], part: part.results ?? [], at: timestamp)
+        let inPart = part.results ?? []
+        let current = (picture.results ?? []) + inPart
+        latest[nextPart] = []
+        let earlier = updateEarlierFinds(
+            with: RectangleFilter().filter(current, isLandscape: isLandscape), at: timestamp)
+        latest[nextPart] = inPart.map { Find(observation: $0, seenAt: timestamp) }
+        nextPart = (nextPart + 1) % Self.parts.count
+        return current.map { Find(observation: $0, seenAt: timestamp) } + earlier
     }
 
-    /// When a card from the last search was really seen. Cards of other parts come from earlier frames.
-    func timestamp(of observation: VNRectangleObservation) -> TimeInterval? { seenAt[ObjectIdentifier(observation)] }
-
-    private mutating func combine(
-        picture: [VNRectangleObservation], part: [VNRectangleObservation], at timestamp: TimeInterval
-    ) -> [VNRectangleObservation] {
-        latest[nextPart] = []
-        let current = picture + part
-        // A card seen in this frame replaces what an earlier frame showed of it.
-        let earlier = latest.flatMap { $0 }.filter { old in
-            !current.contains {
-                RectangleFilter.iou($0.boundingBox, old.boundingBox) > RectangleFilter.iouThreshold
+    /// Moves remembered cards to where this frame shows them, so that their old places never come back.
+    /// Returns the ones that this frame doesn't show.
+    private mutating func updateEarlierFinds(
+        with cards: [VNRectangleObservation], at timestamp: TimeInterval
+    ) -> [Find] {
+        var earlier: [Find] = []
+        for part in latest.indices {
+            latest[part] = latest[part].map { old in
+                let newer = cards.first {
+                    RectangleFilter.iou($0.boundingBox, old.observation.boundingBox) > RectangleFilter.iouThreshold
+                }
+                if let newer { return Find(observation: newer, seenAt: timestamp) }
+                earlier.append(old)
+                return old
             }
         }
-        let earlierIDs = Set(earlier.map(ObjectIdentifier.init))
-        seenAt = seenAt.filter { earlierIDs.contains($0.key) }
-        for observation in current { seenAt[ObjectIdentifier(observation)] = timestamp }
-        latest[nextPart] = part
-        nextPart = (nextPart + 1) % Self.parts.count
-        return current + earlier
+        return earlier
     }
 
     private static func request(minimumSize: Float, minimumConfidence: Float) -> VNDetectRectanglesRequest {

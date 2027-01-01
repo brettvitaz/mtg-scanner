@@ -7,7 +7,8 @@ import CoreGraphics
 ///
 /// 2. **EMA smoothing** — corner positions and bounding box are blended toward
 ///    new observations with `smoothingAlpha`. Lower alpha = smoother but laggier;
-///    higher alpha = more responsive but jitterier.
+///    higher alpha = more responsive but jitterier. The further the whole card has
+///    moved, the more of the new position counts; from `fullMove` on, all of it.
 ///
 /// 3. **Presence hysteresis** — a card must appear in `confirmFrames` consecutive
 ///    processed frames before its overlay becomes visible. A confirmed track stays
@@ -20,8 +21,8 @@ final class CardTracker {
 
     // MARK: - Configuration
 
-    /// EMA blend factor: fraction of the new observation applied each frame.
-    /// Range 0…1; 0.20 gives smooth motion with ~250ms of lag at 10 fps.
+    /// EMA blend factor: fraction of the new observation applied each frame while a card is nearly still.
+    /// Range 0…1. A card that moves gets more, see `fullMove`.
     var smoothingAlpha: CGFloat = 0.20
 
     /// The move, as a share of the card's size, from which an outline jumps straight to the new position.

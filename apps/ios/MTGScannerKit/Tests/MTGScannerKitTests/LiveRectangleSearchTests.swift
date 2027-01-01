@@ -64,6 +64,51 @@ final class LiveRectangleSearchTests: XCTestCase {
         XCTAssertEqual(counts.last, 0, "Outlines of cards that are gone must go too: \(counts)")
     }
 
+    func testACardThatOnlyOnePartShowsKeepsItsOutlineThroughTwoMissedLooks() throws {
+        let corner = try LiveFrame.make(showing: [CGRect(x: 20, y: 20, width: 168, height: 120)])
+        let empty = try LiveFrame.make(showing: [])
+        let feed = FrameFeed(engine: CardDetectionEngine())
+        let round = LiveRectangleSearch.parts.count
+        for _ in 0..<round * 4 { _ = try feed.outlines(of: corner) }
+
+        let hidden = try (0..<round * 2).map { _ in try feed.outlines(of: empty).count }
+        let back = try (0..<round * 2).map { _ in try feed.outlines(of: corner).count }
+
+        XCTAssertEqual(hidden + back, Array(repeating: 1, count: round * 4))
+    }
+
+    /// The middle row is too tall for the overlap of the outer parts, and too small for the search of the whole
+    /// picture.
+    func testAPageHeldSidewaysShowsEveryCard() throws {
+        let cards = page(cardSize: CGSize(width: 172, height: 240), spacing: 24)
+        let buffer = try LiveFrame.make(showing: cards)
+        var search = LiveRectangleSearch()
+
+        let found = outlines(
+            after: LiveRectangleSearch.parts.count, framesOf: buffer, in: &search, isLandscape: true)
+
+        for card in cards { XCTAssertTrue(found.contains { matches($0, card) }, "missed \(card)") }
+        XCTAssertEqual(found.count, cards.count)
+    }
+
+    func testAnOutlineNeverJumpsBackWhileThePhonePans() throws {
+        // Too small for the search of the whole picture, and only two of the parts show it. So a frame often shows
+        // it nowhere, and what earlier frames showed has to do.
+        let start = CGRect(x: 40, y: 400, width: 240, height: 172)
+        let feed = FrameFeed(engine: CardDetectionEngine())
+        for _ in 0..<20 { _ = try feed.outlines(of: LiveFrame.make(showing: [start])) }
+
+        var last = start.midX - 2
+        for step in 1...45 {
+            let card = start.offsetBy(dx: CGFloat(step) * 10, dy: 0)
+            let outlines = try feed.outlines(of: LiveFrame.make(showing: [card]))
+            XCTAssertEqual(outlines.count, 1, "step \(step)")
+            let middle = try XCTUnwrap(outlines.first).boundingBox.midX * frame.width
+            XCTAssertGreaterThanOrEqual(middle, last - 1, "step \(step)")
+            last = middle
+        }
+    }
+
     func testARealBinderPageKeepsItsOutlinesInAShakyHand() throws {
         let page = try LiveFrame.binderPage()
         let engine = CardDetectionEngine()
@@ -87,12 +132,12 @@ final class LiveRectangleSearchTests: XCTestCase {
         var search = LiveRectangleSearch()
         _ = outlines(after: LiveRectangleSearch.parts.count, framesOf: try LiveFrame.make(showing: [card]), in: &search)
 
-        let observations = search.observations(in: try LiveFrame.make(showing: [moved]), at: 1)
+        let finds = search.finds(in: try LiveFrame.make(showing: [moved]), at: 1, isLandscape: false)
 
-        XCTAssertFalse(observations.isEmpty)
-        for observation in observations {
-            XCTAssertEqual(observation.boundingBox.midX * frame.width, moved.midX, accuracy: 8)
-            XCTAssertEqual(search.timestamp(of: observation), 1)
+        XCTAssertFalse(finds.isEmpty)
+        for find in finds {
+            XCTAssertEqual(find.observation.boundingBox.midX * frame.width, moved.midX, accuracy: 8)
+            XCTAssertEqual(find.seenAt, 1)
         }
     }
 
@@ -111,11 +156,12 @@ final class LiveRectangleSearchTests: XCTestCase {
     // MARK: - Helpers
 
     private func outlines(
-        after frames: Int, framesOf buffer: CVPixelBuffer, in search: inout LiveRectangleSearch
+        after frames: Int, framesOf buffer: CVPixelBuffer, in search: inout LiveRectangleSearch,
+        isLandscape: Bool = false
     ) -> [CGRect] {
-        var observations = search.observations(in: buffer, at: 0)
-        for _ in 1..<frames { observations = search.observations(in: buffer, at: 0) }
-        return RectangleFilter().filter(observations, isLandscape: false).map { observation in
+        var finds: [LiveRectangleSearch.Find] = []
+        for _ in 0..<frames { finds = search.finds(in: buffer, at: 0, isLandscape: isLandscape) }
+        return RectangleFilter().filter(finds.map(\.observation), isLandscape: isLandscape).map { observation in
             let box = observation.boundingBox
             return CGRect(
                 x: box.minX * frame.width, y: (1 - box.maxY) * frame.height,

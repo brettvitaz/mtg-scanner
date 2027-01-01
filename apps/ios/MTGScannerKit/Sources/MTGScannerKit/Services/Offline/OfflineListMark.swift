@@ -42,4 +42,16 @@
       return templates.map { corner.bestMatch($0) }.max()
     }
   }
+
+  extension OfflinePixels {
+    /// A very loose crop without most of its margin. In millimeters, the small print stands 2.3 above the lower edge
+    /// of an 88 by 63 card, so its height in the crop tells the margin. 3 mm stay, because margins can be uneven.
+    func trimmed(printHeight: Double?) throws -> OfflinePixels {
+      guard let printHeight, printHeight >= 0.07, width <= height else { return self }
+      let margin = (88 * printHeight - 2.3) / (1 - 2 * printHeight)
+      let left = (margin - 3) / (63 + 2 * margin)
+      let top = (margin - 3) / (88 + 2 * margin)
+      return try region([left, top, 1 - left, 1 - top])
+    }
+  }
 #endif

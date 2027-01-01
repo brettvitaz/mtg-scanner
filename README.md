@@ -100,10 +100,12 @@ without starting automatic scanning. During the settling delay, the shutter capt
 Capture is disabled while a photo is being captured or prepared for recognition. If on-device
 cropping finds no card, the original photo is uploaded for recognition.
 
-Table and Station share one camera session and one fixed lens policy. Both select an
-autofocus-capable physical ultra-wide camera when it supports the existing 1080p
-video/photo pipeline, with the physical wide camera as the common fallback. The
-lens stays fixed across mode changes. One preview layer moves between the two capture
+Table and Station share one camera session, but not one lens. Table uses the main (wide)
+camera, which keeps the text on whole binder pages readable. Station uses an autofocus-capable
+physical ultra-wide camera when it supports the existing 1080p video/photo pipeline, and the
+main camera otherwise. Zoom counts from each lens's widest view, so 1× in Table shows about
+the same as 2× in Station on phones that have both. See [ADR 0007](docs/decisions/adr-0007-auto-scan-focus-and-close-up-camera.md#one-lens-per-mode-2026-12-31).
+One preview layer moves between the two capture
 tabs, and the session stays running during handoff. Leaving both capture tabs or
 backgrounding stops the camera safely. Each mode restores its own saved zoom on return;
 Station calibration resets and returning to Station requires Start.

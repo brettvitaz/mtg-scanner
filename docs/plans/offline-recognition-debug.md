@@ -302,9 +302,9 @@ configured by this spike.
 In Debug, use **Settings > Diagnostics > On-Device Recognition**. This
 affects new Station and Table captures and imported photos. In a Table or imported photo,
 every card the card model finds is cropped and recognized by itself; if it finds none, no
-card was found. The capture screen says why when a scan fails. The message goes away when a
-later photo succeeds or when it is dismissed; another card in the same photo doesn't clear
-it. Turning it off restores the normal
+card was found. When a scan fails, the capture screen says why in a small message for 4
+seconds, or until a later photo succeeds; another card in the same photo doesn't clear it.
+Turning it off restores the normal
 path for new captures without changing jobs already queued. CoreML, vectors and
 metadata load lazily on first local recognition and stay cached for the queue's
 lifetime. Results retain the cropped JPEG, or the source frame when cropping

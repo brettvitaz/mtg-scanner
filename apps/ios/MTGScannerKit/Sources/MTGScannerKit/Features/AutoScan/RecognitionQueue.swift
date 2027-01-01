@@ -20,6 +20,8 @@ final class RecognitionQueue {
     private(set) var failedCount = 0
     /// Why the latest scan could not be recognized, in words for the person scanning.
     private(set) var problem: String?
+    /// True for a few seconds after a problem. Later, failed scans still explain themselves in the recognition menu.
+    private(set) var showsProblem = false
     /// When the photo behind `problem` was taken.
     private var problemPhotoTakenAt: Date?
 
@@ -27,10 +29,15 @@ final class RecognitionQueue {
 
     /// Called when a card is successfully identified. The callback receives each recognized card.
     var onCardIdentified: ((RecognizedCard) -> Void)?
+    /// Called when a photo without a card is saved as Unknown. `onProblem` tells the person about it.
+    var onPhotoWithoutCard: (() -> Void)?
+    /// Called with the reason each time a problem is shown, also when it is the same one again.
+    var onProblem: ((String) -> Void)?
 
     // MARK: - Configuration
 
     var maxConcurrent: Int = 2
+    var problemDuration: Duration = .seconds(4)
 
     // MARK: - Private
 
@@ -50,6 +57,7 @@ final class RecognitionQueue {
     private var pendingJobs: [Job] = []
     private var failedJobs: [Job] = []
     private var activeTasks: [UUID: Task<Void, Never>] = [:]
+    private var hideProblemTask: Task<Void, Never>?
 
     private struct Job {
         let id: UUID = UUID()
@@ -73,6 +81,8 @@ final class RecognitionQueue {
             data: data, filename: filename, contentType: contentType, baseURL: baseURL
         )
     }
+
+    private static let noCardFound = "No card found"
 
     private static let defaultRecognizeBatch: RecognizeBatchFunction = { crops, contentType, baseURL in
         try await APIClient().recognizeBatch(crops: crops, contentType: contentType, baseURL: baseURL)
@@ -129,7 +139,7 @@ final class RecognitionQueue {
     func enqueue(image: UIImage, isCropped: Bool = false, apiBaseURL: String, modelContext: ModelContext?) {
         guard let payload = RecognitionImagePayload.generatedJPEG(from: image) else {
             failedCount += 1
-            problem = "The photo couldn’t be prepared for recognition."
+            show("The photo couldn’t be prepared for recognition.")
             return
         }
         enqueue(payload: payload, isCropped: isCropped, apiBaseURL: apiBaseURL, modelContext: modelContext)
@@ -183,7 +193,7 @@ final class RecognitionQueue {
             let result = try await callAPI(data: uploadData, contentType: contentType, job: job)
             guard !Task.isCancelled else { return }
             guard !result.cards.isEmpty else {
-                fail(job, saying: "No card was found in the photo.")
+                fail(job, saying: Self.noCardFound)
                 return
             }
             persist(result: result, modelContext: job.modelContext, capturedAt: job.capturedAt)
@@ -216,7 +226,7 @@ final class RecognitionQueue {
             }
         } else {
             scan = OfflineScan(
-                card: RecognizedCard(notes: "No card was found in the photo."))
+                card: RecognizedCard(notes: Self.noCardFound))
         }
         guard !Task.isCancelled else { return }
         finishOffline(scan, job: job)
@@ -225,8 +235,7 @@ final class RecognitionQueue {
     private func finishOffline(_ scan: OfflineScan, job: Job) {
         pendingCount -= 1
         if scan.card.title == nil {
-            let reason = [scan.card.notes, "It’s in Results as Unknown."].compactMap(\.self).joined(separator: " ")
-            report(reason, for: job)
+            report(scan.card.notes ?? "The card couldn’t be recognized.", for: job)
         } else {
             clearSettledProblem(after: job)
         }
@@ -243,15 +252,34 @@ final class RecognitionQueue {
                 id: scan.id, item: saved, capturedAt: job.capturedAt, sessionID: job.sessionID)
             // A replaced card was already counted and announced.
             guard earlier == nil else { return }
-            onCardIdentified?(scan.card)
+            if job.isCropped { onCardIdentified?(scan.card) } else { onPhotoWithoutCard?() }
         }
         completedCount += 1
     }
 #endif
 
     private func report(_ reason: String, for job: Job) {
-        problem = reason
         problemPhotoTakenAt = job.photoTakenAt
+        show(reason)
+    }
+
+    private func show(_ reason: String) {
+        problem = reason
+        showsProblem = true
+        hideProblemTask?.cancel()
+        hideProblemTask = Task { [weak self, problemDuration] in
+            try? await Task.sleep(for: problemDuration)
+            guard !Task.isCancelled else { return }
+            self?.hideProblem()
+        }
+        onProblem?(reason)
+    }
+
+    /// Takes the message off the capture screen. Failed scans keep their reason for the recognition menu.
+    func hideProblem() {
+        hideProblemTask?.cancel()
+        showsProblem = false
+        if failedCount == 0 { problem = nil }
     }
 
     private func fail(_ job: Job, saying reason: String) {
@@ -261,12 +289,11 @@ final class RecognitionQueue {
         report(reason, for: job)
     }
 
-    /// A success in a later photo clears an earlier problem unless failed scans are still waiting.
+    /// A success in a later photo takes an earlier problem off the screen.
     /// Another card in the same photo doesn't, because the failed one would be left unexplained.
     private func clearSettledProblem(after job: Job) {
-        guard failedCount == 0 else { return }
         if let problemPhotoTakenAt, job.photoTakenAt <= problemPhotoTakenAt { return }
-        problem = nil
+        hideProblem()
     }
 
     private func handleFailure(job: Job, error: Error) {
@@ -284,7 +311,7 @@ final class RecognitionQueue {
         let jobs = failedJobs
         failedJobs.removeAll()
         failedCount = 0
-        problem = nil
+        hideProblem()
         for var job in jobs {
             job.retryCount = 0
             pendingJobs.append(job)
@@ -296,7 +323,7 @@ final class RecognitionQueue {
     func clearFailed() {
         failedJobs.removeAll()
         failedCount = 0
-        problem = nil
+        hideProblem()
     }
 
     private func callAPI(data: Data, contentType: String, job: Job) async throws -> RecognitionResult {

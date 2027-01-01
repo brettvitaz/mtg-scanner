@@ -8,6 +8,7 @@ struct ScanView: View {
     @Environment(AppModel.self) private var appModel
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var detectionMode: DetectionMode
     let isActive: Bool
     let cameraSession: CameraSessionManager
@@ -212,6 +213,7 @@ struct ScanView: View {
             }
             bottomBar
         }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: autoScanViewModel.recognitionQueue.showsProblem)
         .frame(maxWidth: 420)
         .padding(.horizontal, 20)
         .padding(.bottom, 24)
@@ -221,9 +223,8 @@ struct ScanView: View {
     @ViewBuilder
     private var recognitionProblem: some View {
         let queue = autoScanViewModel.recognitionQueue
-        if let problem = queue.problem {
-            // Failed scans are dismissed from the recognition menu, where they can also be retried.
-            RecognitionProblemView(message: problem, onDismiss: queue.failedCount > 0 ? nil : { queue.clearFailed() })
+        if queue.showsProblem, let problem = queue.problem {
+            RecognitionProblemView(message: problem, onDismiss: queue.hideProblem).transition(.opacity)
         }
     }
 

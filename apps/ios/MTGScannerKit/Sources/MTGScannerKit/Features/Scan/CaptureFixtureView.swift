@@ -121,6 +121,7 @@ private final class CaptureFixtureState {
         seeded = true
         let model = mode == .auto ? station : table
         model.recognitionQueue.maxConcurrent = 0
+        model.recognitionQueue.problemDuration = .seconds(60)
         model.captureDelay = 60
         model.captureFocusedPhoto = { [card] _ in
             try? await Task.sleep(for: .seconds(60))

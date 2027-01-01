@@ -92,11 +92,36 @@ final class RecognitionQueueTests: XCTestCase {
             let queue = RecognitionQueue(recognize: { _, _, _, _ in empty() }, recognizeBatch: { _, _, _ in empty() })
             queue.enqueue(image: makeImage(), isCropped: isCropped, apiBaseURL: "http://localhost", modelContext: nil)
             for _ in 0..<200 where queue.pendingCount > 0 { try await Task.sleep(for: .milliseconds(10)) }
-            XCTAssertEqual(queue.problem, "No card was found in the photo.")
+            XCTAssertEqual(queue.problem, "No card found")
             XCTAssertEqual(queue.failedCount, 1, "The scan can be retried or dismissed")
             XCTAssertEqual(queue.completedCount, 0)
             XCTAssertEqual(requests, 1, "The server did answer, so it isn't asked again by itself")
         }
+    }
+
+    func testAFailureLeavesTheScreenButStaysInTheMenu() async throws {
+        let queue = makeFailingQueue()
+        queue.problemDuration = .milliseconds(300)
+        queue.enqueue(image: makeImage(), apiBaseURL: "http://localhost", modelContext: nil)
+        for _ in 0..<200 where queue.failedCount == 0 { try await Task.sleep(for: .milliseconds(5)) }
+        XCTAssertTrue(queue.showsProblem)
+        for _ in 0..<300 where queue.showsProblem { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertFalse(queue.showsProblem)
+        XCTAssertNotNil(queue.problem, "The recognition menu still says why")
+        XCTAssertEqual(queue.failedCount, 1)
+    }
+
+    func testASecondFailureIsShownForItsFullTime() async throws {
+        let queue = makeFailingQueue()
+        queue.problemDuration = .milliseconds(500)
+        queue.enqueue(image: makeImage(), apiBaseURL: "http://localhost", modelContext: nil)
+        for _ in 0..<200 where queue.failedCount == 0 { try await Task.sleep(for: .milliseconds(5)) }
+        queue.problemDuration = .seconds(60)
+        queue.enqueue(image: makeImage(), apiBaseURL: "http://localhost", modelContext: nil)
+        for _ in 0..<200 where queue.failedCount == 1 { try await Task.sleep(for: .milliseconds(5)) }
+        // Longer than the first message lasts.
+        try await Task.sleep(for: .milliseconds(700))
+        XCTAssertTrue(queue.showsProblem, "The first message's timer must not hide the second one")
     }
 
     // MARK: - Cropped vs Uncropped Routing

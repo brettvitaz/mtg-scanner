@@ -32,7 +32,7 @@ final class OfflineTableRecognitionTests: XCTestCase {
         await table.scan.enqueueCapturedImage(try makePayload(), cropEnabled: true)
         let titles = try await table.titles()
         XCTAssertEqual(titles, ["Unknown"])
-        XCTAssertTrue(try XCTUnwrap(table.queue.problem).contains("No card was found"))
+        XCTAssertTrue(try XCTUnwrap(table.queue.problem).contains("No card found"))
     }
 
     func testLocalFailureSaysWhy() async throws {
@@ -61,16 +61,17 @@ final class OfflineTableRecognitionTests: XCTestCase {
         XCTAssertNil(table.queue.problem, "A later photo that works clears it")
     }
 
-    func testLocalFailureCanBeDismissed() async throws {
+    func testALocalFailureGoesAwayByItselfAndStaysInResults() async throws {
         let table = try makeTable(crops: 1) { _, _ in throw OfflineError.missingAssets }
+        table.queue.problemDuration = .milliseconds(300)
         await table.scan.enqueueCapturedImage(try makePayload(), cropEnabled: true)
-        _ = try await table.titles()
-        XCTAssertNotNil(table.queue.problem)
-        XCTAssertEqual(table.queue.failedCount, 0, "There is no recognition menu to dismiss it from")
-        table.queue.clearFailed()
-        XCTAssertNil(table.queue.problem)
+        for _ in 0..<300 where table.queue.pendingCount > 0 { try await Task.sleep(for: .milliseconds(5)) }
+        XCTAssertTrue(table.queue.showsProblem)
+        for _ in 0..<300 where table.queue.showsProblem { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertFalse(table.queue.showsProblem)
+        XCTAssertNil(table.queue.problem, "Nothing failed that could be retried")
         let titles = try await table.titles()
-        XCTAssertEqual(titles, ["Unknown"], "The card stays in Results")
+        XCTAssertEqual(titles, ["Unknown"])
     }
 
     private actor Attempts {

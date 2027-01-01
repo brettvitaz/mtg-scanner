@@ -153,7 +153,7 @@ public final class CardDetectionEngine: @unchecked Sendable {
         #if DEBUG
         let start = ContinuousClock.now
         #endif
-        let observations = rectangleSearch.observations(in: pixelBuffer)
+        let observations = rectangleSearch.observations(in: pixelBuffer, at: timestamp)
         #if DEBUG
         timings.record(.search, since: start)
         #endif
@@ -173,7 +173,9 @@ public final class CardDetectionEngine: @unchecked Sendable {
         )
         #endif
 
-        return validationResult.observations.map { DetectedCard(from: $0, timestamp: timestamp) }
+        return validationResult.observations.map {
+            DetectedCard(from: $0, timestamp: rectangleSearch.timestamp(of: $0) ?? timestamp)
+        }
     }
 
     // MARK: - Auto Scan YOLO Detection

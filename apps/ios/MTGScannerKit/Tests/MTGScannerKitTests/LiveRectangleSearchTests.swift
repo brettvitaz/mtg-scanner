@@ -69,13 +69,40 @@ final class LiveRectangleSearchTests: XCTestCase {
         XCTAssertLessThanOrEqual(try XCTUnwrap(settled.max()), 9, "\(counts)")
     }
 
+    func testACardThatMovedIsNotAlsoShownWhereAnEarlierFrameSawIt() throws {
+        let card = CGRect(x: 800, y: 440, width: 240, height: 172)
+        let moved = card.offsetBy(dx: 40, dy: 0)
+        var search = LiveRectangleSearch()
+        _ = outlines(after: LiveRectangleSearch.parts.count, framesOf: try LiveFrame.make(showing: [card]), in: &search)
+
+        let observations = search.observations(in: try LiveFrame.make(showing: [moved]), at: 1)
+
+        XCTAssertFalse(observations.isEmpty)
+        for observation in observations {
+            XCTAssertEqual(observation.boundingBox.midX * frame.width, moved.midX, accuracy: 8)
+            XCTAssertEqual(search.timestamp(of: observation), 1)
+        }
+    }
+
+    func testOutlinesKeepUpWithAMovingPhone() throws {
+        let start = CGRect(x: 500, y: 300, width: 500, height: 358)
+        let feed = FrameFeed(engine: CardDetectionEngine())
+        for _ in 0..<15 { _ = try feed.outlines(of: LiveFrame.make(showing: [start])) }
+
+        for step in 1...20 {
+            let card = start.offsetBy(dx: CGFloat(step) * 8, dy: 0)
+            let outline = try XCTUnwrap(feed.outlines(of: LiveFrame.make(showing: [card])).first)
+            XCTAssertEqual(outline.boundingBox.midX * frame.width, card.midX, accuracy: 16, "step \(step)")
+        }
+    }
+
     // MARK: - Helpers
 
     private func outlines(
         after frames: Int, framesOf buffer: CVPixelBuffer, in search: inout LiveRectangleSearch
     ) -> [CGRect] {
-        var observations = search.observations(in: buffer)
-        for _ in 1..<frames { observations = search.observations(in: buffer) }
+        var observations = search.observations(in: buffer, at: 0)
+        for _ in 1..<frames { observations = search.observations(in: buffer, at: 0) }
         return RectangleFilter().filter(observations, isLandscape: false).map { observation in
             let box = observation.boundingBox
             return CGRect(

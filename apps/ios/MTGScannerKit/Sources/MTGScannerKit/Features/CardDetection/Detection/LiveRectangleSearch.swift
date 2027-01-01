@@ -22,8 +22,9 @@ struct LiveRectangleSearch {
 
     private var latest: [[VNRectangleObservation]] = Array(repeating: [], count: parts.count)
     private var nextPart = 0
+    private var seenAt: [ObjectIdentifier: TimeInterval] = [:]
 
-    mutating func observations(in pixelBuffer: CVPixelBuffer) -> [VNRectangleObservation] {
+    mutating func observations(in pixelBuffer: CVPixelBuffer, at timestamp: TimeInterval) -> [VNRectangleObservation] {
         let picture = Self.request(
             minimumSize: Self.minimumSizeInPicture, minimumConfidence: RectangleFilter.minConfidence)
         let part = Self.request(
@@ -38,9 +39,29 @@ struct LiveRectangleSearch {
         let handler = VNImageRequestHandler(cvPixelBuffer: pixelBuffer, options: [:])
         try? handler.perform([picture, part])
 
-        latest[nextPart] = part.results ?? []
+        return combine(picture: picture.results ?? [], part: part.results ?? [], at: timestamp)
+    }
+
+    /// When a card from the last search was really seen. Cards of other parts come from earlier frames.
+    func timestamp(of observation: VNRectangleObservation) -> TimeInterval? { seenAt[ObjectIdentifier(observation)] }
+
+    private mutating func combine(
+        picture: [VNRectangleObservation], part: [VNRectangleObservation], at timestamp: TimeInterval
+    ) -> [VNRectangleObservation] {
+        latest[nextPart] = []
+        let current = picture + part
+        // A card seen in this frame replaces what an earlier frame showed of it.
+        let earlier = latest.flatMap { $0 }.filter { old in
+            !current.contains {
+                RectangleFilter.iou($0.boundingBox, old.boundingBox) > RectangleFilter.iouThreshold
+            }
+        }
+        let earlierIDs = Set(earlier.map(ObjectIdentifier.init))
+        seenAt = seenAt.filter { earlierIDs.contains($0.key) }
+        for observation in current { seenAt[ObjectIdentifier(observation)] = timestamp }
+        latest[nextPart] = part
         nextPart = (nextPart + 1) % Self.parts.count
-        return (picture.results ?? []) + latest.flatMap { $0 }
+        return current + earlier
     }
 
     private static func request(minimumSize: Float, minimumConfidence: Float) -> VNDetectRectanglesRequest {

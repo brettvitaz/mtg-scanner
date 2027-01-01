@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted. Checked against the code on 2027-01-01: still in use for Station.
 
 ## Date
 

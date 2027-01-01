@@ -14,7 +14,7 @@
 - Overlap suppression must dedupe true duplicates while preserving adjacent binder cards.
 
 ## iOS detection
-- **Scan mode**: `LiveRectangleSearch` → `RectangleFilter`, with throttled YOLO validation. Vision misses small cards in a whole frame, so each frame also searches one of four overlapping parts. Check a change on a binder page at 1x and at 2x. The outlines are only a guide: the photo is searched separately.
+- **Scan mode**: `VNDetectRectanglesRequest` → `RectangleFilter`, with throttled YOLO validation.
 - **Auto Scan mode** (Station): `YOLOCardDetector` detects cards for the scanning-station flow. Flip its top-left-origin boxes into Vision bottom-left-origin coordinates before tracking.
 - Station decides when to capture in `CardPresenceTracker`, through `StationCardSearch`. It searches the frame turned upright first, then as delivered (sideways) whenever no upright box is accepted. The model misses many borderless cards in one direction, so keep both.
 - `StationCardSearch.minimumCardArea(zoom:)` is the smallest box that counts as a card: 6% of the picture from 1.5x zoom, less below that. It keeps the hole in the station's floor from passing for a card. Check a change at 1x and at 1.5x or more.
@@ -32,13 +32,13 @@
 ## Cropping (iOS)
 - `CardCropService` normalizes UIImage orientation upfront before any processing.
 - A photo without a hint goes through `modelCrops`: the card model searches overlapping tiles (`MultiCardSearch`) of the photo at several turns (`TurnedPhoto`). Vision only finds exact corners there. A hinted capture uses Vision rectangles. Do not fall back to them for photos: they add false crops.
-- Check binder pages upright, tilted, sideways, and upside down, plus a split card, an open binder's facing page, and an empty table. `BinderPageCropTests` and `TablePhotoCropTests` cover the photos in `samples/test/`.
-- Package tests have no bundled card model. Inject one with `CardCropService(loadDetector:)`; see `MultiCardCropTestCase`.
+- Check binder pages upright, tilted, sideways, and upside down, plus a split card, an open binder's facing page, and an empty table. `BinderPageCropTests`, `TablePhotoCropTests`, and `SplitCardCropTests` cover the photos in `samples/test/`.
+- Package tests have no bundled card model. Inject one with `CardCropService(loadDetector:)`; see `MultiCardCropTestCase`. New photo test classes go into a group in `scripts/test-ios-all.sh`; one that is left out still runs, but may make the run longer.
 - Uses `CIPerspectiveCorrection` for perspective-corrected crops.
 - Renders at natural output extent — do not force a specific aspect ratio.
 
 ## Uncertain results (iOS)
-- `CollectionItem.isPrintingUncertain` marks a saved card whose match confidence was below 85% (`RecognizedCard.isLowConfidence`), or whose printing on-phone recognition could not settle. It shows as 70% and goes to Card Kingdom by name only.
+- `CollectionItem.isPrintingUncertain` marks a saved card whose match confidence was below 85% (`RecognizedCard.isLowConfidence`), or whose printing on-phone recognition could not settle. It shows how likely the printing is when `printingConfidence` is known, and goes to Card Kingdom by name only.
 - Saving an edit clears the mark. Combining rows keeps it only when every copy has it (`CollectionItem.addCopies`, `CardItemSnapshot.confirm`). Code that combines rows must do the same.
 
 ## On-phone recognition (Debug builds only)

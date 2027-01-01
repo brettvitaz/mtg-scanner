@@ -28,7 +28,11 @@ final class PriceFilterFieldTests: XCTestCase {
         for key in PriceFilterEditor.Field.allCases {
             XCTAssertTrue(editor.move(to: key))
             let field = try await priceField(key, in: window)
-            field.becomeFirstResponder()
+            // This test failed now and then with the first edit missing. The cause isn't proven, but SwiftUI may undo an
+            // edit made before it has shown the focus change, so wait for that.
+            try await wait("focus to reach the field") {
+                field.isFirstResponder && (field.placeholder ?? "").isEmpty
+            }
             try select(1..<2, in: field)
             field.copy(nil)
             XCTAssertEqual(UIPasteboard.general.string, "2")

@@ -73,6 +73,7 @@ Or via Makefile: `make ios-test`
 ### UI workflow command and artifacts
 
 ```bash
+make ios-test-all   # everything, on iOS 18.6 and 26.5; run before a phone build
 make ios-ui-test
 make ios-ui-test IOS_UI_TEST_FILTER=MTGScannerUITests/CardFinishTests/testEditFinishPersistsAfterRelaunch
 make ios-ui-test IOS_UI_TEST_DESTINATION='platform=iOS Simulator,name=iPhone 17,OS=26.5'
@@ -167,6 +168,10 @@ Set `IOS_SNAPSHOT_SIMULATOR_ID=<udid>` to target a specific simulator.
 | `send-card-kingdom` | `CardListPricingFixtureView` | Send to Card Kingdom page; do not tap Open Card Kingdom in automated checks, it opens the live site |
 | `confidence-filter` | `CardListPricingFixtureView` | Filter page with **Show low-confidence matches** on |
 | `confidence-results` | `CardListPricingFixtureView` | Results with two low-confidence cards out of four, unfiltered |
+| `verify` | `VerifyFixtureView` | Verify mode on the first of two undecided cards, with a scan |
+| `verify-results` | `VerifyFixtureView` | Results with accepted and rejected cards; Verify in the "..." menu, Verify from Here on a held row |
+| `verify-printings` | `VerifyFixtureView` | Printing pictures; needs the staged offline card data or the API, and a network connection |
+| `verify-summary` | `VerifyFixtureView` | End of a pass with one rejected card |
 | `pricing-large` | `CardListPricingFixtureView` | Large monetary totals for layout checks |
 | `result-scan-artwork` | `ResultScanFixtureView` | Persisted result, artwork first; cached sample artwork |
 | `result-scan-image` | `ResultScanFixtureView` | Persisted captured scan with full card bounds |

@@ -1,0 +1,48 @@
+import SwiftUI
+import XCTest
+@testable import MTGScannerKit
+
+@MainActor
+final class FoilMarkTests: XCTestCase {
+    func testALockedFoilLooksAsFoilAsAnyOther() throws {
+        let foil = try foilPixels(isFoil: true, onlyFinishIsFoil: nil)
+        XCTAssertGreaterThan(foil, 100)
+        XCTAssertGreaterThanOrEqual(try foilPixels(isFoil: true, onlyFinishIsFoil: true), foil)
+    }
+
+    func testNonFoilIsNotFilled() throws {
+        XCTAssertEqual(try foilPixels(isFoil: false, onlyFinishIsFoil: nil), 0)
+        XCTAssertEqual(try foilPixels(isFoil: false, onlyFinishIsFoil: false), 0)
+    }
+
+    /// Counts the pixels in the foil fill color on the verify page's bar in dark mode.
+    private func foilPixels(isFoil: Bool, onlyFinishIsFoil: Bool?) throws -> Int {
+        let card = CollectionItem(title: "Terminate", edition: "Friday Night Magic 2006", foil: isFoil)
+        let bar = VerifyBar(card: card, onlyFinishIsFoil: onlyFinishIsFoil, onDecide: { _ in },
+                            onToggleFoil: {}, onChangeCard: {}, onChoosePrinting: {})
+        let renderer = ImageRenderer(
+            content: bar.frame(width: 366).background(Color.dsBackground).environment(\.colorScheme, .dark)
+        )
+        let image = try XCTUnwrap(renderer.cgImage)
+        let fill = try color(of: Color.dsFoil)
+        return try pixels(of: image).filter { pixel in
+            zip(pixel, fill).allSatisfy { abs(Int($0) - Int($1)) <= 6 }
+        }.count
+    }
+
+    private func color(of color: Color) throws -> [UInt8] {
+        let swatch = ImageRenderer(content: color.frame(width: 2, height: 2).environment(\.colorScheme, .dark))
+        return try XCTUnwrap(try pixels(of: XCTUnwrap(swatch.cgImage)).first)
+    }
+
+    private func pixels(of image: CGImage) throws -> [[UInt8]] {
+        var data = [UInt8](repeating: 0, count: image.width * image.height * 4)
+        let context = CGContext(
+            data: &data, width: image.width, height: image.height, bitsPerComponent: 8,
+            bytesPerRow: image.width * 4, space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        )
+        try XCTUnwrap(context).draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        return stride(from: 0, to: data.count, by: 4).map { Array(data[$0..<$0 + 3]) }
+    }
+}

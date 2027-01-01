@@ -185,6 +185,25 @@ final class CardTransferTests: XCTestCase {
         XCTAssertTrue(target.items.contains { $0.foil })
     }
 
+    func testAFailedMoveKeepsTheDecisionAndTheScan() throws {
+        let context = try makeContext()
+        let card = CollectionItem(title: "A", edition: "Set")
+        context.insert(card)
+        card.review = .rejected
+        card.resultScanJPEG = Data([1])
+        let binder = CardCollection(name: "Binder")
+        context.insert(binder)
+        try context.save()
+        XCTAssertThrowsError(try CardTransfer.perform(
+            rows: [CardTransferRow(item: card)], operation: .move, destination: .collection(binder), context: context
+        ) { throw CocoaError(.fileWriteUnknown) })
+        XCTAssertEqual(card.review, .rejected)
+        XCTAssertEqual(card.resultScanJPEG, Data([1]))
+        XCTAssertTrue(card.isInResults)
+        try context.save()
+        XCTAssertEqual(try context.fetch(FetchDescriptor<CollectionItem>()).map(\.review), [.rejected])
+    }
+
     func testStaleQuantityRejectsEntireBatchWithoutCreatingDestination() throws {
         let context = try makeContext()
         let first = makeItem()

@@ -147,29 +147,47 @@ final class LibraryDeletionTests: XCTestCase {
         _ expected: [String], absent: [String] = [], in window: UIWindow,
         file: StaticString = #filePath, line: UInt = #line
     ) async throws {
-        try await Task.sleep(for: .milliseconds(600))
-        let view = try XCTUnwrap(window.rootViewController?.view)
-        view.setNeedsLayout()
-        view.layoutIfNeeded()
-        // At iPad's 2x scale, the simulator's Vision reads a correctly drawn "Delta" as "Deltar".
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 3
-        let image = UIGraphicsImageRenderer(bounds: view.bounds, format: format).image { context in
-            view.layer.render(in: context.cgContext)
-        }
+        var labels: [String] = []
+        var image = UIImage()
+        let deadline = ContinuousClock.now + .seconds(5)
+        repeat {
+            try await Task.sleep(for: .milliseconds(50))
+            image = try render(window)
+            labels = try readLabels(in: image)
+        } while !shows(expected, absent: absent, in: labels) && ContinuousClock.now < deadline
         let attachment = XCTAttachment(image: image)
         attachment.name = "Library: \(expected.joined(separator: ", "))"
         attachment.lifetime = .keepAlways
         add(attachment)
-        let request = VNRecognizeTextRequest()
-        request.recognitionLevel = .accurate
-        try VNImageRequestHandler(cgImage: XCTUnwrap(image.cgImage)).perform([request])
-        let labels = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
         for name in expected {
             XCTAssertEqual(labels.filter { $0 == name }.count, 1, "Rendered labels: \(labels)", file: file, line: line)
         }
         for name in absent {
             XCTAssertFalse(labels.contains(name), "Rendered labels: \(labels)", file: file, line: line)
         }
+    }
+
+    private func shows(_ expected: [String], absent: [String], in labels: [String]) -> Bool {
+        expected.allSatisfy { name in labels.filter { $0 == name }.count == 1 }
+            && !absent.contains { labels.contains($0) }
+    }
+
+    private func render(_ window: UIWindow) throws -> UIImage {
+        let view = try XCTUnwrap(window.rootViewController?.view)
+        view.setNeedsLayout()
+        view.layoutIfNeeded()
+        // At iPad's 2x scale, the simulator's Vision reads a correctly drawn "Delta" as "Deltar".
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 3
+        return UIGraphicsImageRenderer(bounds: view.bounds, format: format).image { context in
+            view.layer.render(in: context.cgContext)
+        }
+    }
+
+    private func readLabels(in image: UIImage) throws -> [String] {
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        try VNImageRequestHandler(cgImage: XCTUnwrap(image.cgImage)).perform([request])
+        return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
     }
 }

@@ -105,7 +105,7 @@ struct PrintedLayoutMetrics {
             return
         }
 
-        let best = Self.bestHorizontalAngle(edgePoints: edgePoints)
+        let best = Self.bestHorizontalAngle(edgePoints: edgePoints, size: (sample.width, sample.height))
         horizontalAngleDegrees = abs(best.angleDegrees)
         score = best.score
     }
@@ -129,13 +129,15 @@ struct PrintedLayoutMetrics {
         return edgePoints
     }
 
-    private static func bestHorizontalAngle(edgePoints: [WeightedPoint]) -> (angleDegrees: CGFloat, score: CGFloat) {
+    private static func bestHorizontalAngle(
+        edgePoints: [WeightedPoint], size: (width: Int, height: Int)
+    ) -> (angleDegrees: CGFloat, score: CGFloat) {
         var bestAngle: CGFloat = 0
         var bestScore: CGFloat = 0
 
         for step in -100...100 {
             let angleDegrees = CGFloat(step) / 20
-            let score = score(edgePoints: edgePoints, angleDegrees: angleDegrees)
+            let score = score(edgePoints: edgePoints, angleDegrees: angleDegrees, size: size)
             if score > bestScore {
                 bestScore = score
                 bestAngle = angleDegrees
@@ -145,14 +147,19 @@ struct PrintedLayoutMetrics {
         return (bestAngle, bestScore)
     }
 
-    private static func score(edgePoints: [WeightedPoint], angleDegrees: CGFloat) -> CGFloat {
+    private static func score(
+        edgePoints: [WeightedPoint], angleDegrees: CGFloat, size: (width: Int, height: Int)
+    ) -> CGFloat {
         let slope = tan(angleDegrees * .pi / 180)
-        var bins: [Int: CGFloat] = [:]
+        // An array instead of a dictionary, because this runs 201 times for each crop. The slope can move a
+        // point up or down by at most `margin`.
+        let margin = Int((abs(slope) * CGFloat(size.width)).rounded(.up))
+        var bins = [CGFloat](repeating: 0, count: size.height + 2 * margin + 1)
         for point in edgePoints {
-            let intercept = Int(round(CGFloat(point.y) - slope * CGFloat(point.x)))
-            bins[intercept, default: 0] += point.weight
+            let intercept = Int((CGFloat(point.y) - slope * CGFloat(point.x)).rounded())
+            bins[intercept + margin] += point.weight
         }
-        return bins.values.sorted(by: >).prefix(8).reduce(0, +)
+        return bins.sorted(by: >).prefix(8).reduce(0, +)
     }
 
     private struct WeightedPoint {

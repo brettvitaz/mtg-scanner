@@ -13,7 +13,7 @@ IOS_TEST_CURRENT_DESTINATION ?= platform=iOS Simulator,OS=26.5,name=$(IOS_TEST_C
 IOS_TEST_TABLET_DEVICE ?= iPad Air 11-inch (M4)
 IOS_TEST_TABLET_DESTINATION ?= platform=iOS Simulator,OS=26.5,name=$(IOS_TEST_TABLET_DEVICE)
 
-.PHONY: bootstrap api-bootstrap api-setup api-clean api-run api-tmux api-test api-lint api-security api-update-mtgjson api-import-ck-prices api-update-pricing api-eval ios-build ios-test ios-ui-test ios-test-current ios-test-tablet ios-test-matrix ios-lint ios-snapshot ios-snapshot-all lint security tree
+.PHONY: bootstrap api-bootstrap api-setup api-clean api-run api-tmux api-test api-lint api-security api-update-mtgjson api-import-ck-prices api-update-pricing api-eval ios-build ios-test ios-ui-test ios-test-all ios-test-current ios-test-tablet ios-test-matrix ios-lint ios-snapshot ios-snapshot-all lint security tree
 
 bootstrap: api-bootstrap
 
@@ -53,7 +53,7 @@ ios-build:
 	  -resultBundlePath $(IOS_SOURCEKIT_RESULT_BUNDLE) build
 
 ios-test:
-	xcodebuild test \
+	./scripts/with-card-model.sh xcodebuild test \
 	  -workspace apps/ios/MTGScanner.xcworkspace -scheme $(IOS_TEST_SCHEME) \
 	  -destination '$(IOS_TEST_DESTINATION)' \
 	  ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO
@@ -67,14 +67,17 @@ ios-ui-test:
 	  -parallel-testing-enabled NO \
 	  ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO
 
+ios-test-all:
+	./scripts/with-card-model.sh ./scripts/test-ios-all.sh
+
 ios-test-current:
-	xcodebuild test \
+	./scripts/with-card-model.sh xcodebuild test \
 	  -workspace apps/ios/MTGScanner.xcworkspace -scheme $(IOS_TEST_SCHEME) \
 	  -destination '$(IOS_TEST_CURRENT_DESTINATION)' \
 	  ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO
 
 ios-test-tablet:
-	xcodebuild test \
+	./scripts/with-card-model.sh xcodebuild test \
 	  -workspace apps/ios/MTGScanner.xcworkspace -scheme $(IOS_TEST_SCHEME) \
 	  -destination '$(IOS_TEST_TABLET_DESTINATION)' \
 	  ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO
@@ -87,7 +90,7 @@ ios-lint:
 IOS_SNAPSHOT_ROUTES ?= settings scan results csv-import collection-empty deck-empty card-detail card-edit \
 	pricing-results pricing-collection pricing-deck pricing-large pricing-filter copy-move card-row-preview card-row-list \
 	copy-cards move-cards transfer-destinations transfer-destinations-empty transfer-quantities transfer-error \
-	pricing-filter-editing pricing-filter-invalid send-card-kingdom confidence-filter confidence-results \
+	pricing-filter-editing pricing-filter-invalid send-card-kingdom confidence-filter confidence-results verify verify-results verify-printings verify-summary \
 	selection-results selection-collection selection-deck \
 	undo-results undo-collection undo-deck undo-empty undo-bulk undo-navigation \
 	list-operation list-subtract list-add-delete list-operation-complete csv-subtract \

@@ -2,7 +2,7 @@ import CoreGraphics
 import XCTest
 @testable import MTGScannerKit
 
-/// The finds come from a screen recording of a still card under a still phone, in pixels of a 1004 x 1428 picture.
+/// The finds come from two screen recordings of a still card under a still phone, in pixels of a 1004 x 1428 picture.
 final class CardEdgeHoldTests: XCTestCase {
     private static let outer = CGRect(x: 251, y: 178, width: 548, height: 624.5)
     private static let border = CGRect(x: 258, y: 188, width: 532, height: 607)
@@ -11,6 +11,50 @@ final class CardEdgeHoldTests: XCTestCase {
 
     /// What Vision found in each look: o = outer, b = border, f = frame, i = inner frame.
     private static let recording = "ooooofooooofooobofoooiofooooofbbibofobbbbfbbbo"
+
+    /// The second recording. e = card's edge, t = the same a little taller, g = a little beside the card,
+    /// p and q = inner frames that stick out a little.
+    private static let secondFinds: [Character: CGRect] = [
+        "e": CGRect(x: 217.5, y: 347.5, width: 581, height: 752.5),
+        "t": CGRect(x: 217.5, y: 340, width: 577.5, height: 759.5),
+        "g": CGRect(x: 208.5, y: 330, width: 598.5, height: 779.5),
+        "p": CGRect(x: 284, y: 342, width: 500, height: 743.5),
+        "q": CGRect(x: 262.5, y: 343.5, width: 526, height: 746.5)
+    ]
+    private static let secondRecording =
+        "eeepeeeeepeeeeepeeeeepeeeeepeeeeepeeeeepeeeeepeeeeepeeeggqqggggqqqttggggggggg"
+        + "ggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg"
+        + "gggggggggggggggggggggggggggggggggggggggggggggggqqtttttetetttetttttttttttetttg"
+        + "gggggggggtteqeeeeeqqgtttttttttttttttttggggggggggggggggggggggggggggggggggggggg"
+        + "gggggggggggggggggggggggggggggggggggggggggggggetetqeeeeeqeeegggggggggggggggggg"
+
+    /// Vision finds a slightly larger outline for seconds at a time. The outline may go there once, but not back and
+    /// forth. It moved in 102 of these looks before.
+    func testTheOutlineSettlesWhenFindsAlternateForLong() throws {
+        let finds = try Self.secondRecording.map { try XCTUnwrap(Self.secondFinds[$0]) }
+        let outlines = follow(finds)
+        XCTAssertEqual(outlines.count, finds.count)
+        let moves = zip(outlines, outlines.dropFirst()).filter { largestDifference($0, $1) > 0.5 }
+        XCTAssertLessThanOrEqual(moves.count, 12)
+    }
+
+    func testASlightlySmallerCardInTheSamePlaceShowsAfterAWhile() throws {
+        let card = Self.outer.scaled(by: CGFloat(0.95).squareRoot())
+        let finds = Array(repeating: Self.outer, count: 30) + Array(repeating: card, count: 120)
+        assertEqual(try XCTUnwrap(follow(finds).last), card, accuracy: 1)
+    }
+
+    func testAMovingCardIsFollowedAlsoWhenSomeFindsAreInnerFrames() {
+        for step in [1, 3, 8] as [CGFloat] {
+            let places = (0..<60).map { Self.outer.offsetBy(dx: step * CGFloat($0), dy: 0) }
+            let finds = places.enumerated().map { look, place in
+                look % 3 == 2 ? Self.frame.offsetBy(dx: step * CGFloat(look), dy: 0) : place
+            }
+            for (look, outline) in follow(finds).enumerated() {
+                assertEqual(outline, places[look], accuracy: 25, "look \(look) at \(step)")
+            }
+        }
+    }
 
     func testTheOutlineOfAStillCardStaysStill() throws {
         let finds = try Self.recording.map { try find($0) }
@@ -101,6 +145,11 @@ final class CardEdgeHoldTests: XCTestCase {
         return looks.compactMap { time, box in
             tracker.update(detections: [detection(box, at: time)]).first?.boundingBox
         }
+    }
+
+    private func largestDifference(_ one: CGRect, _ other: CGRect) -> CGFloat {
+        [one.minX - other.minX, one.maxX - other.maxX, one.minY - other.minY, one.maxY - other.maxY]
+            .map(abs).max() ?? 0
     }
 
     private func detection(_ box: CGRect, at timestamp: TimeInterval) -> DetectedCard {

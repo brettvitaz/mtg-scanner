@@ -17,7 +17,7 @@ import Foundation
 ///    Vision detection gaps), and is removed after `dropFrames` total missed frames.
 ///    A card that isn't visible yet starts over after `newCardGracePeriod` missed frames.
 ///
-/// 4. **Outer edge** — finds of a frame inside the card's border don't move the outline, see `CardEdgeHold`.
+/// 4. **Outer edge** — while a card is still, finds of a slightly different outline don't move it, see `CardEdgeHold`.
 ///
 /// Must be called from a single serial queue (visionQueue in CardDetectionEngine).
 final class CardTracker {
@@ -134,7 +134,9 @@ private final class Track {
         // An earlier look only says that the card is still there, not where it is now.
         guard detection.timestamp > smoothed.timestamp else { return }
         let edge = edgeHold.outerEdge(for: detection)
-        let rate = min(1, max(alpha, movedShare(to: edge) / CardTracker.fullMove))
+        let move = CardEdgeHold.sharedMove(from: smoothed.boundingBox, to: edge.boundingBox)
+        let share = CardEdgeHold.share(of: move, in: smoothed.boundingBox)
+        let rate = min(1, max(alpha, share / CardTracker.fullMove))
         smoothed = blend(from: smoothed, to: edge, alpha: rate, timestamp: detection.timestamp)
     }
 
@@ -143,19 +145,6 @@ private final class Track {
         if missedFrames > dropFrames {
             confirmedFrames = 0 // forces shouldRemove on next prune
         }
-    }
-
-    /// How far the whole card moved, as a share of its size. Vision sometimes finds a card's inner frame instead
-    /// of its border. That moves single edges, so only what opposite edges have in common counts.
-    private func movedShare(to detection: DetectedCard) -> CGFloat {
-        let old = smoothed.boundingBox, new = detection.boundingBox
-        guard old.width > 0, old.height > 0 else { return 0 }
-        return max(Self.sharedMove(new.minX - old.minX, new.maxX - old.maxX) / old.width,
-                   Self.sharedMove(new.minY - old.minY, new.maxY - old.maxY) / old.height)
-    }
-
-    private static func sharedMove(_ first: CGFloat, _ second: CGFloat) -> CGFloat {
-        first * second > 0 ? min(abs(first), abs(second)) : 0
     }
 
     // MARK: EMA Blend

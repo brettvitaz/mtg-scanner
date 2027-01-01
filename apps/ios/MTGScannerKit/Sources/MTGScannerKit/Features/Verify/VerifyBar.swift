@@ -102,6 +102,8 @@ struct VerifyBar: View {
         .lineLimit(nil)
         .minimumScaleFactor(1)
         .fixedSize(horizontal: false, vertical: true)
+        // The popover measures its height at this width. Without it, large text that has to wrap is cut off.
+        .frame(idealWidth: 250, maxWidth: .infinity, alignment: .leading)
         .padding(Spacing.lg)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("verify-finish-reason")

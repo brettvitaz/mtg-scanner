@@ -17,10 +17,12 @@ final class RecognitionQueue {
 
     private(set) var pendingCount = 0
     private(set) var completedCount = 0
+    /// Cards that couldn't even be prepared for recognition, so Results doesn't show them.
     private(set) var failedCount = 0
     /// Why the latest scan could not be recognized, in words for the person scanning.
     private(set) var problem: String?
-    /// True for a few seconds after a problem. Later, failed scans still explain themselves in the recognition menu.
+    /// True for a few seconds after a problem. Cards that couldn't be prepared still explain themselves in the
+    /// recognition menu later.
     private(set) var showsProblem = false
     /// When the photo behind `problem` was taken.
     private var problemPhotoTakenAt: Date?
@@ -41,59 +43,35 @@ final class RecognitionQueue {
 
     // MARK: - Private
 
-    typealias RecognizeFunction = @Sendable (Data, String, String, String) async throws -> RecognitionResult
-    typealias CroppedBatch = [(data: Data, filename: String)]
-    typealias RecognizeBatchFunction = @Sendable (CroppedBatch, String, String) async throws -> RecognitionResult
+    typealias RecognizeFunction = @Sendable (Data, Bool) async throws -> OfflineScan
 
+    /// Takes a JPEG of one card, and whether the station took the picture by itself.
     private let recognize: RecognizeFunction
-    private let recognizeOffline: @Sendable (Data, Bool) async throws -> OfflineScan
-    private var lastOffline: OfflineSavedScan?
-    private let offlineLog = Logger(subsystem: "MTGScanner", category: "OfflineRecognition")
-    private let recognizeBatch: RecognizeBatchFunction
+    private var lastScan: OfflineSavedScan?
+    private let log = Logger(subsystem: "MTGScanner", category: "OfflineRecognition")
     private var activeCount = 0
     private var pendingJobs: [Job] = []
-    private var failedJobs: [Job] = []
     private var activeTasks: [UUID: Task<Void, Never>] = [:]
     private var hideProblemTask: Task<Void, Never>?
 
     private struct Job {
         let id: UUID = UUID()
         let payload: RecognitionImagePayload
-        let filename: String
-        let apiBaseURL: String
         let modelContext: ModelContext?
         let isCropped: Bool
         let capturedAt: Date
         let photoTakenAt: Date
-        let offlineStation: Bool
         let automatic: Bool
         let sessionID: UUID?
-        var retryCount: Int = 0
     }
 
     // MARK: - Init
 
-    private static let defaultRecognize: RecognizeFunction = { data, filename, contentType, baseURL in
-        try await APIClient().recognizeImage(
-            data: data, filename: filename, contentType: contentType, baseURL: baseURL
-        )
-    }
-
     private static let noCardFound = "No card found"
 
-    private static let defaultRecognizeBatch: RecognizeBatchFunction = { crops, contentType, baseURL in
-        try await APIClient().recognizeBatch(crops: crops, contentType: contentType, baseURL: baseURL)
-    }
-
-    init(
-        recognize: @escaping RecognizeFunction = RecognitionQueue.defaultRecognize,
-        recognizeBatch: @escaping RecognizeBatchFunction = RecognitionQueue.defaultRecognizeBatch,
-        recognizeOffline: (@Sendable (Data, Bool) async throws -> OfflineScan)? = nil
-    ) {
-        self.recognize = recognize
-        self.recognizeBatch = recognizeBatch
+    init(recognize: RecognizeFunction? = nil) {
         let engine = DebugOfflineEngine()
-        self.recognizeOffline = recognizeOffline ?? { try await engine.recognize($0, automatic: $1) }
+        self.recognize = recognize ?? { try await engine.recognize($0, automatic: $1) }
     }
 
     // MARK: - Public API
@@ -103,20 +81,15 @@ final class RecognitionQueue {
     func enqueue(
         payload: RecognitionImagePayload,
         isCropped: Bool = false,
-        apiBaseURL: String,
         modelContext: ModelContext?,
-        offlineStation: Bool = false,
         automatic: Bool = false,
         sessionID: UUID? = nil,
         capturedAt: Date = Date(),
         photoTakenAt: Date? = nil
     ) {
-        let filename = "scan-\(UUID().uuidString.prefix(8)).\(payload.preferredFilenameExtension)"
         let job = Job(
-            payload: payload, filename: filename, apiBaseURL: apiBaseURL,
-            modelContext: modelContext, isCropped: isCropped, capturedAt: capturedAt,
-            photoTakenAt: photoTakenAt ?? capturedAt, offlineStation: offlineStation, automatic: automatic,
-            sessionID: sessionID
+            payload: payload, modelContext: modelContext, isCropped: isCropped, capturedAt: capturedAt,
+            photoTakenAt: photoTakenAt ?? capturedAt, automatic: automatic, sessionID: sessionID
         )
         pendingJobs.append(job)
         pendingCount += 1
@@ -127,9 +100,7 @@ final class RecognitionQueue {
     func enqueue(
         image: UIImage,
         isCropped: Bool = false,
-        apiBaseURL: String,
         modelContext: ModelContext?,
-        offlineStation: Bool = false,
         photoTakenAt: Date = Date()
     ) {
         guard let payload = RecognitionImagePayload.generatedJPEG(from: image) else {
@@ -138,10 +109,7 @@ final class RecognitionQueue {
             show("The \(isCropped ? "card" : "photo") couldn’t be prepared for recognition.")
             return
         }
-        enqueue(
-            payload: payload, isCropped: isCropped, apiBaseURL: apiBaseURL, modelContext: modelContext,
-            offlineStation: offlineStation, photoTakenAt: photoTakenAt
-        )
+        enqueue(payload: payload, isCropped: isCropped, modelContext: modelContext, photoTakenAt: photoTakenAt)
     }
 
     func cancelAll() {
@@ -174,36 +142,6 @@ final class RecognitionQueue {
 
         guard !Task.isCancelled else { return }
 
-        if job.offlineStation {
-            await processOffline(job: job)
-            return
-        }
-
-        let uploadData = job.payload.uploadData
-        let contentType = job.payload.contentType
-        guard !uploadData.isEmpty else {
-            fail(job, saying: "The photo was empty.")
-            return
-        }
-
-        do {
-            let result = try await callAPI(data: uploadData, contentType: contentType, job: job)
-            guard !Task.isCancelled else { return }
-            guard !result.cards.isEmpty else {
-                fail(job, saying: Self.noCardFound)
-                return
-            }
-            persist(result: result, modelContext: job.modelContext, capturedAt: job.capturedAt)
-            pendingCount -= 1
-            completedCount += 1
-            clearSettledProblem(after: job)
-        } catch {
-            guard !Task.isCancelled else { return }
-            handleFailure(job: job, error: error)
-        }
-    }
-
-    private func processOffline(job: Job) async {
         let scan: OfflineScan
         if job.isCropped {
             do {
@@ -214,10 +152,10 @@ final class RecognitionQueue {
                 pendingCount -= 1
                 return
             } catch {
-                offlineLog.warning("Offline recognition failed: \(String(describing: error), privacy: .private)")
+                log.warning("Recognition failed: \(String(describing: error), privacy: .private)")
                 guard !Task.isCancelled else { return }
                 let card = RecognizedCard(notes: "On-device recognition failed. \(error.localizedDescription)")
-                finishOffline(OfflineScan(card: card), job: job)
+                finish(OfflineScan(card: card), job: job)
                 return
             }
         } else {
@@ -225,21 +163,21 @@ final class RecognitionQueue {
                 card: RecognizedCard(notes: Self.noCardFound))
         }
         guard !Task.isCancelled else { return }
-        finishOffline(scan, job: job)
+        finish(scan, job: job)
     }
 
     /// A brief error, such as one from reading the text, mustn't cost the card its name.
     private func recognizeOnPhone(_ job: Job) async throws -> OfflineScan {
         do {
-            return try await recognizeOffline(job.payload.uploadData, job.automatic)
+            return try await recognize(job.payload.uploadData, job.automatic)
         } catch let error where !OfflineError.isDrop(error) && !OfflineError.isBuildFault(error) {
-            offlineLog.warning("Trying again after: \(String(describing: error), privacy: .private)")
+            log.warning("Trying again after: \(String(describing: error), privacy: .private)")
             guard !Task.isCancelled else { throw error }
-            return try await recognizeOffline(job.payload.uploadData, job.automatic)
+            return try await recognize(job.payload.uploadData, job.automatic)
         }
     }
 
-    private func finishOffline(_ scan: OfflineScan, job: Job) {
+    private func finish(_ scan: OfflineScan, job: Job) {
         pendingCount -= 1
         if scan.card.title == nil {
             report(scan.card.notes ?? "The card couldn’t be recognized.", for: job)
@@ -248,15 +186,15 @@ final class RecognitionQueue {
         }
         if let context = job.modelContext {
             let item = CollectionItem(from: scan.card)
-            item.attachOfflineResultEvidence(payload: job.payload)
+            item.attachResultEvidence(payload: job.payload)
             item.isPrintingUncertain = RecognizedCard.isLowConfidence(scan.card.confidence)
             if scan.card.title == nil { item.isNameUncertain = true }
             item.addedAt = job.capturedAt
-            let earlier = lastOffline?.untouchedItem(
+            let earlier = lastScan?.untouchedItem(
                 replacedBy: scan, capturedAt: job.capturedAt, sessionID: job.sessionID, in: context)
             let saved = earlier.map { $0.replaced(by: item, in: context) } ?? item
             if earlier == nil { context.insert(item) }
-            lastOffline = OfflineSavedScan(
+            lastScan = OfflineSavedScan(
                 id: scan.id, item: saved, capturedAt: job.capturedAt, sessionID: job.sessionID)
             // A replaced card was already counted and announced.
             guard earlier == nil else { return }
@@ -289,13 +227,6 @@ final class RecognitionQueue {
         if failedCount == 0 { problem = nil }
     }
 
-    private func fail(_ job: Job, saying reason: String) {
-        pendingCount -= 1
-        failedJobs.append(job)
-        failedCount += 1
-        report(reason, for: job)
-    }
-
     /// A success in a later photo takes an earlier problem off the screen.
     /// Another card in the same photo doesn't, because the failed one would be left unexplained.
     private func clearSettledProblem(after job: Job) {
@@ -303,56 +234,8 @@ final class RecognitionQueue {
         hideProblem()
     }
 
-    private func handleFailure(job: Job, error: Error) {
-        if job.retryCount < 1 {
-            var retried = job
-            retried.retryCount += 1
-            // Re-insert at front to retry before new work.
-            pendingJobs.insert(retried, at: 0)
-        } else {
-            fail(job, saying: RecognitionProblem.message(for: error))
-        }
-    }
-
-    func retryFailed() {
-        let jobs = failedJobs
-        failedJobs.removeAll()
-        failedCount = 0
-        hideProblem()
-        for var job in jobs {
-            job.retryCount = 0
-            pendingJobs.append(job)
-            pendingCount += 1
-        }
-        drainIfPossible()
-    }
-
     func clearFailed() {
-        failedJobs.removeAll()
         failedCount = 0
         hideProblem()
-    }
-
-    private func callAPI(data: Data, contentType: String, job: Job) async throws -> RecognitionResult {
-        if job.isCropped {
-            return try await recognizeBatch(
-                [(data: data, filename: job.filename)],
-                contentType,
-                job.apiBaseURL
-            )
-        }
-        return try await recognize(data, job.filename, contentType, job.apiBaseURL)
-    }
-
-    private func persist(result: RecognitionResult, modelContext: ModelContext?, capturedAt: Date) {
-        guard let modelContext else { return }
-        for card in result.cards {
-            let item = CollectionItem(from: card, correction: nil)
-            item.attachResultEvidence(from: card)
-            item.isPrintingUncertain = RecognizedCard.isLowConfidence(card.confidence)
-            item.addedAt = capturedAt
-            modelContext.insert(item)
-            onCardIdentified?(card)
-        }
     }
 }

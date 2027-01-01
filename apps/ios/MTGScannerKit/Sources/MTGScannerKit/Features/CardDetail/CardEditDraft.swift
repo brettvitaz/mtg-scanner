@@ -59,7 +59,7 @@ final class CardEditDraft {
     }
 
     func save(item: CollectionItem, context: ModelContext, merge: Bool,
-              feedbackBaseURL: String = AppConfig.defaultAPIBaseURL, commit: (() throws -> Void)? = nil) -> Bool {
+              commit: (() throws -> Void)? = nil) -> Bool {
         let matches = duplicates(for: item)
         guard matches.isEmpty || merge else { return false }
         let snapshot = CardItemSnapshot(item)
@@ -70,7 +70,6 @@ final class CardEditDraft {
         defer { context.autosaveEnabled = autosave }
         do {
             try context.save()
-            let previous = FeedbackIdentification(item)
             item.apply(printing: printing, foil: isFoil)
             item.isFoilAssumed = isFoil && isFoilAssumed
             if item.isInResults { item.review = .accepted }
@@ -78,8 +77,6 @@ final class CardEditDraft {
                 item.quantity += match.quantity
                 context.delete(match)
             }
-            try RecognitionFeedbackEvent.capture(item: item, previous: previous,
-                                                  context: context, baseURL: feedbackBaseURL)
             item.collection?.updatedAt = Date()
             item.deck?.updatedAt = Date()
             try (commit ?? self.commit ?? { try context.save() })()

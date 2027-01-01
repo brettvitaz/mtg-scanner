@@ -9,7 +9,7 @@ final class VerifySessionTests: XCTestCase {
 
     private func makeContext() throws -> ModelContext {
         let container = try ModelContainer(
-            for: CollectionItem.self, CardCollection.self, Deck.self, RecognitionFeedbackEvent.self,
+            for: CollectionItem.self, CardCollection.self, Deck.self,
             configurations: ModelConfiguration(isStoredInMemoryOnly: true)
         )
         self.container = container

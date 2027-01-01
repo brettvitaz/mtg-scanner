@@ -193,7 +193,7 @@ final class CardEditDraftTests: XCTestCase {
     }
 
     func testPrintingLoadFailureLeavesDraftUntouched() async {
-        let appModel = AppModel(feedbackUploader: RecognitionFeedbackUploader(), cardData: OfflinePrintings(root: nil))
+        let appModel = AppModel(priceStore: nil, cardData: OfflinePrintings(root: nil))
         let item = CollectionItem(title: "Original", edition: "Original set")
         let draft = CardEditDraft(card: item.toRecognizedCard())
         let picker = AddCardViewModel()
@@ -206,7 +206,7 @@ final class CardEditDraftTests: XCTestCase {
     }
 
     func testSearchFailureCanBeRetried() async {
-        let appModel = AppModel(feedbackUploader: RecognitionFeedbackUploader(), cardData: OfflinePrintings(root: nil))
+        let appModel = AppModel(priceStore: nil, cardData: OfflinePrintings(root: nil))
         let picker = AddCardViewModel()
         picker.searchText = "Bolt"
         picker.updateSearch(using: appModel)

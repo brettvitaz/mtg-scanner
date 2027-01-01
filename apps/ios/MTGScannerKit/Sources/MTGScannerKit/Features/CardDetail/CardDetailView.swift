@@ -262,8 +262,7 @@ extension CardDetailView {
             draft.errorMessage = "This card is no longer available."
             return false
         }
-        guard draft.save(item: item, context: modelContext, merge: merge,
-                         feedbackBaseURL: appModel.apiBaseURL) else { return false }
+        guard draft.save(item: item, context: modelContext, merge: merge) else { return false }
         viewModel.card = item.toRecognizedCard()
         viewModel.selectedPrinting = draft.printing
         viewModel.editTitle = item.title
@@ -272,7 +271,6 @@ extension CardDetailView {
         viewModel.editFoil = item.foil
         viewModel.cardPrice = nil
         viewModel.saveCorrection(to: appModel)
-        Task { await appModel.retryRecognitionFeedback() }
         Task { await refreshPrice() }
         return true
     }

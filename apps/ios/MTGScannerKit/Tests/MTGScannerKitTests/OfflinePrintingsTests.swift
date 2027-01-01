@@ -62,7 +62,7 @@
     @MainActor
     func testMissingCardDataIsReportedInsteadOfAnEmptyAnswer() async {
       let app = AppModel(
-        feedbackUploader: RecognitionFeedbackUploader(),
+        priceStore: nil,
         cardData: OfflinePrintings(root: root.appending(path: "none")))
       let picker = AddCardViewModel()
       picker.searchText = "Ice"

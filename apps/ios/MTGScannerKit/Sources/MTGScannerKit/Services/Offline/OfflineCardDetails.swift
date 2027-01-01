@@ -1,7 +1,7 @@
 import Foundation
 import SwiftData
 
-  /// What the server adds to a recognized card, kept in the app so that local results are saved the same way.
+  /// What the card data says about a printing beyond what identifies it.
   struct OfflineCardDetails: Sendable {
     let setCode: String?
     let setName: String?

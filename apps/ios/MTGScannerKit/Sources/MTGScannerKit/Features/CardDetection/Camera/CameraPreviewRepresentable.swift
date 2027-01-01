@@ -13,11 +13,13 @@ struct CameraPreviewRepresentable: UIViewControllerRepresentable {
     var onDetectedCardsChanged: (([DetectedCard]) -> Void)?
     var captureCoordinator: CameraCaptureCoordinator?
     var onZoomFactorChanged: ((CGFloat) -> Void)?
+    var onCameraReadyChanged: ((Bool) -> Void)?
     var willChangeZoom: ((CGFloat) -> Bool)?
     var onZoomMotionChanged: ((Bool) -> Void)?
     var onZoomFailure: ((CGFloat) -> Void)?
     var onZoomPresetChanged: ((CGFloat?) -> Void)?
     var shouldChangeZoom: ((CGFloat) -> Bool)?
+    var allowsPinch: (() -> Bool)?
     /// Receives raw `CMSampleBuffer` frames on the session queue when in Auto Scan mode.
     var onAutoScanFrame: (@Sendable (CMSampleBuffer) -> Void)?
     /// Torch brightness: 0 = off, 0.1–1.0 = on at that brightness.
@@ -46,7 +48,9 @@ struct CameraPreviewRepresentable: UIViewControllerRepresentable {
         vc.camera = camera
         vc.onDetectedCardsChanged = onDetectedCardsChanged
         vc.onZoomFactorChanged = onZoomFactorChanged
+        vc.onCameraReadyChanged = onCameraReadyChanged
         vc.shouldChangeZoom = shouldChangeZoom
+        vc.allowsPinch = allowsPinch
         vc.willChangeZoom = willChangeZoom
         vc.onZoomMotionChanged = onZoomMotionChanged
         vc.onZoomFailure = onZoomFailure

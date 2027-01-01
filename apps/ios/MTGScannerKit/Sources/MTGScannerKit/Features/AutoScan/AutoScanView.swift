@@ -53,7 +53,7 @@ struct StationStartStopButton: View {
                 .frame(width: 48, height: 48)
                 .captureControlSurface(in: Circle())
         }
-        .disabled(!viewModel.isActive && viewModel.isZoomMoving)
+        .disabled(!viewModel.isActive && (viewModel.isZoomMoving || viewModel.isCameraStarting))
         .buttonStyle(.plain)
         .accessibilityLabel(viewModel.isActive ? "Stop Station" : "Start Station")
         .accessibilityHint("Controls automatic card capture.")

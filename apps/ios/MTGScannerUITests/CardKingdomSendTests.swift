@@ -16,9 +16,9 @@ final class CardKingdomSendTests: XCTestCase {
         attachScreenshot(of: app, named: "send-review")
         // The choice is remembered between runs, so pick each one.
         choose("Exact printing", in: app)
-        reveal(app.staticTexts["1 Card 1: A long card name for selection layout checks [C17] 1"], in: app)
+        reveal(app.staticTexts[exactLine], in: app)
         choose("Card name", in: app)
-        reveal(app.staticTexts["1 Card 1: A long card name for selection layout checks"], in: app)
+        reveal(app.staticTexts[nameLine], in: app)
 
         app.buttons["Back"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Exit selection mode"].appears(within: 5))
@@ -31,14 +31,71 @@ final class CardKingdomSendTests: XCTestCase {
         let app = openSendPage(exactPrintings: false)
         XCTAssertFalse(app.buttons["Exact printing"].exists)
         attachScreenshot(of: app, named: "send-review-names")
-        reveal(app.staticTexts["1 Card 1: A long card name for selection layout checks"], in: app)
+        reveal(app.staticTexts[nameLine], in: app)
     }
 
-    private func openSendPage(exactPrintings: Bool) -> XCUIApplication {
+    func testCollectionFollowsTheExactPrintingsSetting() {
+        checkSetting(route: "selection-collection", list: "Trade Binder")
+    }
+
+    func testDeckFollowsTheExactPrintingsSetting() {
+        checkSetting(route: "selection-deck", list: "Commander Deck")
+    }
+
+    private let nameLine = "1 Card 1: A long card name for selection layout checks"
+    private var exactLine: String { "\(nameLine) [C17] 1" }
+
+    /// Opens the list once: sends with the setting off, turns it on in Settings, comes back and sends again.
+    private func checkSetting(route: String, list: String) {
+        let app = openSendPage(exactPrintings: false, route: route, list: list)
+        reveal(app.staticTexts[nameLine], in: app)
+        XCTAssertFalse(app.buttons["Exact printing"].exists)
+
+        app.buttons["Back"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Settings"].firstMatch.appears(within: 5))
+        app.buttons["Settings"].firstMatch.tap()
+        turnOnExactPrintings(in: app)
+
+        app.buttons["Library"].firstMatch.tap()
+        // The list is still open with its cards selected.
+        let send = app.buttons["Send to Card Kingdom"]
+        XCTAssertTrue(send.appears(within: 5))
+        send.tap()
+        // Turning the setting on clears any earlier choice, so nothing needs to be chosen here.
+        XCTAssertTrue(app.buttons["Exact printing"].waitUntil("selected == true", timeout: 5))
+        reveal(app.staticTexts[exactLine], in: app)
+    }
+
+    private func turnOnExactPrintings(in app: XCUIApplication) {
+        let toggle = app.switches["send-exact-printings"]
+        XCTAssertTrue(toggle.appears(within: 5))
+        let window = app.windows.firstMatch.frame
+        for _ in 0..<8 where !toggle.isOnScreen || !window.contains(toggle.frame) {
+            app.swipeUp(velocity: .slow)
+        }
+        XCTAssertEqual(toggle.value as? String, "0")
+        // The whole row is the switch element; the part that reacts is at its trailing end.
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5))
+            .withOffset(CGVector(dx: -36, dy: 0)).tap()
+        XCTAssertTrue(toggle.waitUntil("value == '1'", timeout: 5))
+        attachScreenshot(of: app, named: "send-setting-on")
+    }
+
+    private func openSendPage(
+        exactPrintings: Bool, route: String = "selection-results", list: String? = nil
+    ) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
-        showFixture("selection-results", in: app,
+        showFixture(route, in: app,
                     defaults: ["card_kingdom_send_exact_printings": exactPrintings ? "YES" : "NO"])
+        if let list {
+            XCTAssertTrue(app.buttons["Library"].firstMatch.appears(within: 10))
+            app.buttons["Library"].firstMatch.tap()
+            let row = app.staticTexts[list].firstMatch
+            XCTAssertTrue(row.appears(within: 5))
+            row.tap()
+            XCTAssertTrue(app.navigationBars["Library"].disappears(within: 5))
+        }
 
         XCTAssertTrue(app.buttons["More options"].appears(within: 10))
         app.buttons["More options"].tap()

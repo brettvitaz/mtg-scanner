@@ -6,5 +6,13 @@ enum AppTab: Int, CaseIterable {
     case library
     case settings
 
-    var usesCamera: Bool { self == .table || self == .station }
+    var usesCamera: Bool { camera != nil }
+
+    var camera: AutoScanCamera? {
+        switch self {
+        case .table: AutoScanCamera(for: .scan)
+        case .station: AutoScanCamera(for: .auto)
+        case .results, .library, .settings: nil
+        }
+    }
 }

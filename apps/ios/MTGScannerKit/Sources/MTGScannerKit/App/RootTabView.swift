@@ -94,7 +94,8 @@ public struct RootTabView: View {
     }
     private func updateCameraVisibility() {
         captureModel.setSceneActive(scenePhase == .active)
-        cameraSession.setCaptureVisible(appModel.selectedTab.usesCamera && scenePhase == .active)
+        let tab = appModel.selectedTab
+        cameraSession.setCaptureVisible(tab.usesCamera && scenePhase == .active, camera: tab.camera)
     }
 
     @ViewBuilder

@@ -231,7 +231,7 @@ struct ScanView: View {
 
     private var framingControls: some View {
         CaptureFramingControls(currentZoom: captureCoordinator.presetZoom ?? detectionViewModel.zoomFactor,
-                               isEnabled: autoScanViewModel.canChangeZoom,
+                               isEnabled: autoScanViewModel.canUseZoomControls,
                                torchLevel: $detectionViewModel.torchLevel,
                                lastTorchLevel: lastTorchLevelBinding, opensBrightness: opensBrightness,
                                onSelect: captureCoordinator.setZoom)
@@ -244,17 +244,28 @@ struct ScanView: View {
     private var cameraPreview: some View {
         let preview = CameraPreviewRepresentable(
             detectionMode: $detectionMode,
-            camera: .automatic,
+            camera: AutoScanCamera(for: detectionMode),
             sessionManager: cameraSession,
             onDetectedCardsChanged: { cards in
                 detectionViewModel.handleDetectedCards(cards)
             },
             captureCoordinator: captureCoordinator,
             onZoomFactorChanged: { factor in
+                // A lens starts at its widest view. Showing that before the saved zoom would move the buttons twice.
+                if isActive && needsZoomRestore {
+                    // While a photo is processed the zoom stays as it is, so the label must show that one. The photo's
+                    // card size check still needs the zoom it was taken with, so the capture model keeps that.
+                    if !restoreCameraZoom() { detectionViewModel.zoomFactor = factor }
+                    return
+                }
                 detectionViewModel.zoomFactor = factor
                 autoScanViewModel.zoomFactor = factor
-                if isActive && !needsZoomRestore { savedZoom = factor }
-                restoreCameraZoomIfNeeded()
+                if isActive { savedZoom = factor }
+            },
+            onCameraReadyChanged: { isReady in
+                let waitsForPhoto = needsZoomRestore && !autoScanViewModel.canChangeZoom
+                autoScanViewModel.isCameraStarting = !isReady || waitsForPhoto
+                if isReady && isActive && needsZoomRestore { synchronizeCameraZoom() }
             },
             willChangeZoom: { factor in
                 autoScanViewModel.prepareForZoomChange(from: detectionViewModel.zoomFactor, to: factor)
@@ -263,6 +274,7 @@ struct ScanView: View {
             onZoomFailure: captureCoordinator.reportZoomFailure,
             onZoomPresetChanged: { captureCoordinator.presetZoom = $0 },
             shouldChangeZoom: { _ in autoScanViewModel.canChangeZoom },
+            allowsPinch: { autoScanViewModel.canUseZoomControls },
             onAutoScanFrame: isAutoScanMode
                 ? { [weak autoScanViewModel] buffer in
                     Task { @MainActor in
@@ -360,11 +372,13 @@ private extension ScanView {
 
     private func synchronizeCameraZoom() { captureCoordinator.controller?.synchronizeZoom() }
 
-    private func restoreCameraZoomIfNeeded() {
-        guard isActive, needsZoomRestore, autoScanViewModel.canChangeZoom,
-              let controller = captureCoordinator.controller else { return }
+    /// Returns false when it has to wait, such as for a photo that is being processed.
+    private func restoreCameraZoom() -> Bool {
+        guard autoScanViewModel.canChangeZoom, let controller = captureCoordinator.controller else { return false }
         needsZoomRestore = false
         controller.setZoom(savedZoom)
+        controller.reportReadyAfterZoom()
+        return true
     }
 
     private func handleScenePhaseChange(_ phase: ScenePhase) {

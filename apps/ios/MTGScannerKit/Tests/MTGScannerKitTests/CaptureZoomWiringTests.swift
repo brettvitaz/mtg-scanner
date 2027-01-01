@@ -295,7 +295,90 @@ final class CapturePresentationWiringTests: XCTestCase {
         XCTAssertEqual(camera.appliedZoom, 1)
     }
 
-    func testBothCaptureModesWireTheCloseFocusPolicyAndItsWideFallback() async throws {
+    func testAReplacedLensDoesNotShowItsWidestViewBeforeTheSavedZoom() async throws {
+        let app = AppModel()
+        let context = try makeScanCountContext()
+        let model = AutoScanViewModel(detector: nil)
+        let detection = CardDetectionViewModel()
+        let coordinator = CameraCaptureCoordinator()
+        let camera = CameraViewController()
+        camera.zoomDevice = immediateZoomDevice(maximum: 4)
+        let state = CaptureHostState()
+        let view = CaptureZoomHost(state: state, mode: .scan, model: model, detection: detection,
+                                   coordinator: coordinator, camera: camera)
+            .environment(app).modelContainer(context.container)
+        let window = makeScanCountWindow(view: view)
+        defer { closeScanCountWindow(window) }
+        try await waitForScanCount { coordinator.controller != nil && model.appModel != nil }
+        camera.setZoom(2)
+        try await waitForScanCount { detection.zoomFactor == 2 }
+        state.active = false
+        try await Task.sleep(for: .milliseconds(50))
+        var lensZoom: CGFloat = 1
+        var shownWhileRestoring: [CGFloat] = []
+        camera.zoomDevice = CameraZoomDevice(maximum: 4, currentFactor: { lensZoom }, change: { value, allow, done in
+            guard allow() else { return done(false) }
+            shownWhileRestoring.append(detection.zoomFactor)
+            lensZoom = value
+            done(true)
+        })
+
+        state.active = true
+
+        try await waitForScanCount { lensZoom == 2 && camera.appliedZoom == 2 }
+        XCTAssertEqual(shownWhileRestoring, [2])
+        XCTAssertEqual(detection.zoomFactor, 2)
+    }
+
+    // A mode switch while the last photo is still processed: its zoom can only be restored afterwards.
+    func testReturningDuringAPhotoShowsTheRealZoomAndWaitsForTheSavedOne() async throws {
+        let app = AppModel()
+        let context = try makeScanCountContext()
+        let model = AutoScanViewModel(detector: nil)
+        let gate = ZoomPhotoGate()
+        model.captureFocusedPhoto = { _ in await gate.run() }
+        let detection = CardDetectionViewModel()
+        let coordinator = CameraCaptureCoordinator()
+        let camera = CameraViewController(startSession: { $0() })
+        camera.zoomDevice = immediateZoomDevice(maximum: 4)
+        let state = CaptureHostState()
+        let view = CaptureZoomHost(state: state, mode: .scan, model: model, detection: detection,
+                                   coordinator: coordinator, camera: camera)
+            .environment(app).modelContainer(context.container)
+        let window = makeScanCountWindow(view: view)
+        defer { closeScanCountWindow(window) }
+        try await waitForScanCount { coordinator.controller != nil && model.appModel != nil }
+        camera.setZoom(2)
+        try await waitForScanCount { detection.zoomFactor == 2 && model.canCaptureManually }
+        model.captureManually()
+        try await waitForScanCount { gate.waiting }
+        state.active = false
+        try await Task.sleep(for: .milliseconds(50))
+        var lensZoom: CGFloat = 1
+        camera.zoomDevice = CameraZoomDevice(maximum: 4, currentFactor: { lensZoom }, change: { value, allow, done in
+            guard allow() else { return done(false) }
+            lensZoom = value
+            done(true)
+        })
+
+        state.active = true
+        camera.viewDidAppear(false)
+
+        try await waitForScanCount { detection.zoomFactor == 1 }
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertTrue(model.isCameraStarting)
+        XCTAssertFalse(model.canUseZoomControls)
+        XCTAssertEqual(model.zoomFactor, 2, "The photo's card size check needs the zoom it was taken with")
+
+        gate.finish()
+
+        try await waitForScanCount { model.canCaptureManually }
+        XCTAssertEqual(lensZoom, 2)
+        XCTAssertEqual(detection.zoomFactor, 2)
+        XCTAssertEqual(model.zoomFactor, 2)
+    }
+
+    func testTableUsesTheMainLensAndStationTheCloseUpLensOrItsFallback() async throws {
         for mode in DetectionMode.allCases {
             let app = AppModel()
             let context = try makeScanCountContext()
@@ -308,7 +391,10 @@ final class CapturePresentationWiringTests: XCTestCase {
             let window = makeScanCountWindow(view: view)
             defer { closeScanCountWindow(window) }
             try await waitForScanCount { coordinator.controller != nil }
-            XCTAssertEqual(camera.camera.preferredDeviceType(closeUpAvailable: true), .builtInUltraWideCamera)
+            XCTAssertEqual(
+                camera.camera.preferredDeviceType(closeUpAvailable: true),
+                mode == .scan ? .builtInWideAngleCamera : .builtInUltraWideCamera
+            )
             XCTAssertEqual(camera.camera.preferredDeviceType(closeUpAvailable: false), .builtInWideAngleCamera)
         }
     }

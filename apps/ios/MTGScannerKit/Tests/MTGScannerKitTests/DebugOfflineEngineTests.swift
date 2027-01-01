@@ -143,6 +143,27 @@
       XCTAssertEqual(log.unsureScans(), [:])
     }
 
+    func testRunLogKeepsHowAPhotoWasTaken() throws {
+      let photo = NSMutableData()
+      let picture = try XCTUnwrap(
+        UIGraphicsImageRenderer(size: CGSize(width: 8, height: 8)).image { _ in }.cgImage)
+      let file = try XCTUnwrap(CGImageDestinationCreateWithData(photo, "public.jpeg" as CFString, 1, nil))
+      let exif: [CFString: Any] = [
+        kCGImagePropertyExifLensModel: "back camera 2.22mm f/2.2", kCGImagePropertyExifFocalLenIn35mmFilm: 28,
+        kCGImagePropertyExifISOSpeedRatings: [1000], kCGImagePropertyExifExposureTime: 0.025
+      ]
+      CGImageDestinationAddImage(file, picture, [kCGImagePropertyExifDictionary: exif] as CFDictionary)
+      XCTAssertTrue(CGImageDestinationFinalize(file))
+
+      let settings = try XCTUnwrap(PhotoCameraSettings(photo: photo as Data))
+
+      XCTAssertEqual(settings.lens, "back camera 2.22mm f/2.2")
+      XCTAssertEqual(settings.focalLengthIn35mm, 28)
+      XCTAssertEqual(settings.iso, 1000)
+      XCTAssertEqual(try XCTUnwrap(settings.exposureSeconds), 0.025, accuracy: 0.0001)
+      XCTAssertNil(PhotoCameraSettings(photo: Data([1, 2, 3])))
+    }
+
     func testRunLogKeepsTheScanWithItsResult() throws {
       let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
       defer { try? FileManager.default.removeItem(at: directory) }

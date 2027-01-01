@@ -29,6 +29,28 @@ final class LiveRectangleSearchTests: XCTestCase {
         XCTAssertTrue(found.contains { matches($0, card) })
     }
 
+    func testARowOfThreeCardsShowsEveryCard() throws {
+        for isLandscape in [false, true] {
+            for gap: CGFloat in [3, 6, 10, 16, 24] {
+                let cards = (0..<3).map { index in
+                    let along = 200 + CGFloat(index) * (180 + gap)
+                    return isLandscape ? CGRect(x: along, y: 200, width: 180, height: 251)
+                        : CGRect(x: 200, y: along, width: 251, height: 180)
+                }
+                var search = LiveRectangleSearch()
+
+                let found = outlines(
+                    after: LiveRectangleSearch.parts.count, framesOf: try LiveFrame.make(showing: cards), in: &search,
+                    isLandscape: isLandscape)
+
+                for card in cards {
+                    XCTAssertTrue(
+                        found.contains { matches($0, card) }, "missed \(card), gap \(gap), landscape \(isLandscape)")
+                }
+            }
+        }
+    }
+
     func testCardsTakenAwayDisappearOnceEveryPartHadItsTurn() throws {
         let buffer = try LiveFrame.make(showing: page(cardSize: CGSize(width: 168, height: 120), spacing: 24))
         let empty = try LiveFrame.make(showing: [])
@@ -72,11 +94,12 @@ final class LiveRectangleSearchTests: XCTestCase {
     // MARK: - Helpers
 
     private func outlines(
-        after frames: Int, framesOf buffer: CVPixelBuffer, in search: inout LiveRectangleSearch
+        after frames: Int, framesOf buffer: CVPixelBuffer, in search: inout LiveRectangleSearch,
+        isLandscape: Bool = false
     ) -> [CGRect] {
         var observations = search.observations(in: buffer)
         for _ in 1..<frames { observations = search.observations(in: buffer) }
-        return RectangleFilter().filter(observations, isLandscape: false).map { observation in
+        return RectangleFilter().filter(observations, isLandscape: isLandscape).map { observation in
             let box = observation.boundingBox
             return CGRect(
                 x: box.minX * frame.width, y: (1 - box.maxY) * frame.height,

@@ -8,7 +8,9 @@ import Vision
 /// therefore also gets a closer look at one part of the picture. The parts take turns, which keeps the
 /// preview fast, and each part's cards stay until its next turn.
 struct LiveRectangleSearch {
-    /// Overlapping corners of the picture. A card in the middle fits completely in at least one of them.
+    /// Overlapping corners of the picture. They share 0.2 of each side in the middle. With the phone upright, a card of a
+    /// whole page fits completely in at least one of them. With the phone held sideways, such a card is taller than what
+    /// the corners share, so the middle row of a page can fit in none.
     static let parts = [0, 0.4].flatMap { x in
         [0, 0.4].map { y in CGRect(x: x, y: y, width: 0.6, height: 0.6) }
     }

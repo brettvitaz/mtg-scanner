@@ -111,6 +111,24 @@ final class MultiCardSearchTests: XCTestCase {
         XCTAssertEqual(MultiCardSearch.droppingOddSizes([card, card, sticker]) { _ in true }, [card, card])
     }
 
+    func testLargerMeansMoreThanTwiceTheTypicalCard() {
+        XCTAssertTrue(MultiCardSearch.isLarger(210, than: [90, 100, 110]))
+        XCTAssertFalse(MultiCardSearch.isLarger(190, than: [90, 100, 110]))
+        XCTAssertFalse(MultiCardSearch.isLarger(190, than: []))
+    }
+
+    func testAsLargeMeansNoHalfOfASplitCard() {
+        XCTAssertTrue(MultiCardSearch.isAsLarge(90, as: [90, 100, 110]))
+        XCTAssertFalse(MultiCardSearch.isAsLarge(80, as: [90, 100, 110]))
+        XCTAssertFalse(MultiCardSearch.isAsLarge(90, as: []))
+    }
+
+    func testLargerThanSameSizeComparesWithTheLargestCard() {
+        XCTAssertTrue(MultiCardSearch.isLargerThanSameSize(140, as: [50, 50, 100]))
+        XCTAssertFalse(MultiCardSearch.isLargerThanSameSize(130, as: [50, 50, 100]))
+        XCTAssertFalse(MultiCardSearch.isLargerThanSameSize(130, as: []))
+    }
+
     func testSameSizeAllowsOnlySmallDifferences() {
         let card = CGRect(x: 0, y: 0, width: 250, height: 350)
 

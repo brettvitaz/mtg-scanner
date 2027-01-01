@@ -110,8 +110,8 @@
       return result
     }
 
-    private func listMark(_ resources: OfflineResources, _ reading: Reading) throws -> Double? {
-      try resources.listMark.score(reading.card, around: reading.text.full + reading.text.footer)
+    private func listMark(_ resources: OfflineResources, _ reading: Reading) throws -> OfflineListMark.Reading? {
+      try resources.listMark.reading(reading.card, around: reading.text.full + reading.text.footer)
     }
 
     private struct Reading {

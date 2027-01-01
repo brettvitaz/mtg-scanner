@@ -55,9 +55,9 @@
     }
 
     /// The mark is printed as large as on other cards.
-    func listMark(_ mark: OfflineListMark) throws -> Double? {
+    func listMark(_ mark: OfflineListMark) throws -> OfflineListMark.Reading? {
       let old = try halves.first.flatMap { try mark.score($0, cardHeight: card.height) }
-      return [try mark.score(card), old].compactMap { $0 }.max()
+      return [try mark.score(card), old].compactMap { $0 }.max().map { OfflineListMark.Reading(score: $0) }
     }
 
     /// Both halves of a promo carry the stamp.

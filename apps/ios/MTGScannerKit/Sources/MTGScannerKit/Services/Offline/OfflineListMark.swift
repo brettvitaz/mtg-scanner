@@ -9,6 +9,16 @@
       let pixels: [UInt8]
     }
 
+    struct Reading: Equatable {
+      let score: Double
+      /// Whether a margin was left out of the search. Its size is estimated, so a false mark is likelier.
+      var isLoose = false
+
+      var isSeen: Bool { score >= OfflineListMark.threshold }
+      /// Busy artwork can score just above the threshold.
+      var isUnclear: Bool { isLoose && isSeen && score < 0.9 }
+    }
+
     /// Scans of real marks score about 0.95 or more; other corners stay below about 0.8.
     static let threshold = 0.85
 
@@ -42,8 +52,10 @@
     }
 
     /// The best match in a crop that can be loose, going by the lines of text in it.
-    func score(_ card: OfflinePixels, around lines: [OfflineTextLine]) throws -> Double? {
-      guard card.width <= card.height, let margin = LooseMargin(card, lines: lines) else { return try score(card) }
+    func reading(_ card: OfflinePixels, around lines: [OfflineTextLine]) throws -> Reading? {
+      guard card.width <= card.height, let margin = LooseMargin(card, lines: lines) else {
+        return try score(card).map { Reading(score: $0) }
+      }
       let bottom = 1 - margin.below
       let region = try card.region([
         margin.left, bottom - Self.looseCorner / margin.cropHeight,
@@ -53,7 +65,8 @@
       let perMillimeter = Self.cardHeight / 88
       return match(
         region, horizontal: perMillimeter * margin.cropWidth / Double(card.width),
-        vertical: perMillimeter * margin.cropHeight / Double(card.height))
+        vertical: perMillimeter * margin.cropHeight / Double(card.height)
+      ).map { Reading(score: $0, isLoose: true) }
     }
 
     private func match(_ region: OfflinePixels, horizontal: Double, vertical: Double) -> Double? {

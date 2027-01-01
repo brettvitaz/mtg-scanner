@@ -213,6 +213,27 @@
       XCTAssertFalse(try chooseBetweenListTwins(mark: 0.6, numberY: 0.005).confident)
     }
 
+    /// The mark stands left of the small print, so a crop cuts it off first.
+    func testTheListCornerIsMissingWhenTheCropCutsOffTheLeftEdge() {
+      let number = line("158/280 C", x: 0.02, y: 0.04)
+      XCTAssertTrue(footer([number, line("Storm Crow", x: 0.075, y: 0.9)]).showsCorner)
+      XCTAssertFalse(footer([number, line("Storm Crow", x: 0.05, y: 0.9)]).showsCorner)
+      XCTAssertFalse(footer([number, line("Storm Crow", x: 0.08, y: 0.9), line("Flying", x: 0.05, y: 0.3)]).showsCorner)
+      // The name of a split card's first half stands sideways above the small print.
+      let name = OfflineTextLine(text: "Fire", confidence: 1, x: 0.05, y: 0.1, width: 0.05, height: 0.07)
+      XCTAssertFalse(footer([number, name]).showsCorner)
+      // Very short text is often a misread part of the border.
+      XCTAssertTrue(footer([number, line("Storm Crow", x: 0.08, y: 0.9), line("1", x: 0.01, y: 0.5)]).showsCorner)
+    }
+
+    /// Before 2015 the small print stood higher than the mark's lower edge.
+    func testTheListCornerNeedsMoreRoomBelowOldSmallPrint() {
+      let old = "™ & © 1993-2011 Wizards of the Coast LLC 1/155"
+      XCTAssertTrue(footer([line(old, y: 0.03)]).showsCorner)
+      XCTAssertFalse(footer([line(old, y: 0.015)]).showsCorner)
+      XCTAssertTrue(footer([line("078/351 U", y: 0.04), line("DOM • EN", y: 0.015)]).showsCorner)
+    }
+
     func testListMarkIsNotMeasuredWithoutAListTwin() throws {
       let rows = [row("a", set: "dom", number: "10")]
       _ = try choose(rows, scores: [0.9], footer: []) {

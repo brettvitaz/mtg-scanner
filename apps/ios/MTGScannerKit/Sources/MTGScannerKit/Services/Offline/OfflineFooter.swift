@@ -13,6 +13,11 @@
     /// False when the crop cuts off the area beside the collector line, where the List mark prints.
     private(set) var showsCorner = false
 
+    /// The lowest small print and the leftmost text of a card whose corner is whole, as fractions of the crop.
+    private static let printBottom = 0.012
+    private static let oldPrintBottom = 0.023
+    private static let textLeft = 0.07
+
     private static let setCode = pattern(#"^\W*([a-z0-9](?:\s?[a-z0-9]){2,4})\s*(\W{0,3}?)\s*en\b"#)
     private static let numberOfTotal = pattern(#"(?<![\d.])([1-9]\d{0,2}|0\d{1,3})\s?/\s?(\d{2,3})(?!\d)"#)
     /// Promos such as Friday Night Magic cards end with a short number and their own set code: "8/12 F11".
@@ -36,11 +41,21 @@
       // The code stands elsewhere on split cards, which print sideways.
       for line in lines + halves { readPromoCode(line, validSets: validSets) }
       text = (footer + halves).map { normalizer.normalize($0.text) }.joined(separator: " ")
+      let isUpright = { (line: OfflineTextLine) in line.width > line.height }
       // The print of a split card whose text runs down stands here sideways, away from the corner of the mark.
-      let collector = footer.filter {
-        $0.x < 0.45 && $0.width > $0.height && Self.first(Self.collectorLine, $0.text.lowercased()) != nil
+      showsCorner = Self.showsCorner(
+        footer: footer.filter(isUpright), body: lines.filter { $0.y + $0.height > 0.2 || !isUpright($0) })
+    }
+
+    private static func showsCorner(footer: [OfflineTextLine], body: [OfflineTextLine]) -> Bool {
+      let collector = footer.filter { $0.x < 0.45 && first(collectorLine, $0.text.lowercased()) != nil }
+      // Before 2015 the print stood higher above the lower edge of the mark.
+      let room = { (line: OfflineTextLine) in
+        line.y - (line.text.lowercased().contains(/wi[sz]/) ? oldPrintBottom : printBottom)
       }
-      showsCorner = collector.map(\.y).min().map { $0 >= 0.012 } ?? false
+      guard let least = collector.map(room).min(), least >= 0 else { return false }
+      // The mark stands left of all other text, so the crop cuts it off first.
+      return body.filter { $0.text.count >= 4 }.allSatisfy { $0.x >= textLeft }
     }
 
     private mutating func read(_ line: OfflineTextLine, validSets: Set<String>) {

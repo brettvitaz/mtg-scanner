@@ -15,10 +15,14 @@
     let verdict: OfflineVerdict
     /// False when neither the name nor the set and number could be read.
     var isNameSure = true
+    /// True when `foil` comes only from the printing, which has no other finish, and not from a mark on the card.
+    var isFoilAssumed = false
     /// Nil when no printing in question could carry the star.
     var foilStar: Double?
     /// Nil when no printing of this card carries the stamp.
     var promoStamp: Double?
+    /// Nil when no printing of this card has a gold border.
+    var goldBorder: OfflineGoldBorder.Reading?
   }
 
   enum OfflineVerdict: String, Codable, Sendable {
@@ -57,6 +61,14 @@
       var found: StarDecision?
     }
 
+    private struct BorderDecision {
+      let ranked: [Ranked]
+      var reading: OfflineGoldBorder.Reading?
+      var isGold = false
+      /// False when the border is unclear, or when several gold-bordered copies exist.
+      var settled = true
+    }
+
     private struct StarDecision {
       let ranked: [Ranked]
       var score: Double?
@@ -72,6 +84,10 @@
 
     /// Image similarity relative to the best image match, on the same scale as the other evidence.
     private static let imageWeight = 12.0
+    /// Of 527 altered pictures with a visible gold border, 2 leaned this far to the original's picture.
+    private static let clearLean = 0.04 * imageWeight
+    /// A gold border is sure when the picture leans this far to its own copy. In very warm light white looks gold.
+    private static let sureLean = 0.01 * imageWeight
     private static let oddPenalty = 4.0
     /// Unsure results below this match no printing in the data. A real French card matched at 0.787.
     private static let listedSimilarity: Float = 0.75
@@ -105,12 +121,13 @@
     }
 
     /// `rules` scores names by the card's rules text and is read only when no title is clear.
-    /// `listMark` is read only when the best printing has a List twin, and `foilStar` and
-    /// `promoStamp` only when a printing of the card may carry them.
+    /// `listMark` is read only when the best printing has a List twin, `foilStar` and `promoStamp` only when a
+    /// printing of the card may carry them, and `goldBorder` only when a printing of the card has one.
     func choose(
       search: OfflineSearchResult, text: OfflineText, rules: () throws -> [String: Double] = { [:] },
       listMark: () throws -> Double?, foilStar: () throws -> Double? = { nil },
-      promoStamp: () throws -> Double? = { nil }
+      promoStamp: () throws -> Double? = { nil },
+      goldBorder: () -> OfflineGoldBorder.Reading? = { nil }
     ) throws -> OfflineChoice {
       guard let closest = search.top.first, let bestScore = search.scores[closest.id] else {
         throw OfflineError.noCandidates
@@ -125,25 +142,41 @@
       guard let best = bestName(titleScores, rules: rulesScores, top: search.top, footer: footer, image: image) else {
         throw OfflineError.noCandidates
       }
-      let ranked = rank(rowsByName[best.name] ?? [], footer: footer, image: image)
-      let (star, stampScore) = try applyFoilMarks(
-        ranked, footer: footer, image: image, foilStar: foilStar, promoStamp: promoStamp,
+      let border = applyGoldBorder(
+        rank(rowsByName[best.name] ?? [], footer: footer, image: image), footer: footer, image: image,
+        goldBorder: goldBorder)
+      let (star, stampScore) = border.isGold ? (StarDecision(ranked: border.ranked), nil) : try applyFoilMarks(
+        border.ranked, footer: footer, image: image, foilStar: foilStar, promoStamp: promoStamp,
         isTight: { OfflineFraming.isTight(text.full) { (titles.matches($0)[best.name] ?? 0) >= Self.clearTitle } })
       let list = try applyListMark(star.ranked, showsCorner: footer.showsCorner, listMark: listMark)
       guard let first = list.ranked.first else { throw OfflineError.noCandidates }
       let lead = list.ranked.count > 1 ? first.score - list.ranked[1].score : 9
-      let margin = star.settled ? lead : 0
+      let margin = border.settled && star.settled ? lead : 0
       let nameScore = titleScores[best.name] ?? 0
       let identified = matchesCode(first.row, footer) || nameScore >= Self.clearTitle
       let confident = list.settled && margin >= Self.clearMargin && identified
+      let verdict = verdict(
+        text, confident: confident, similarity: bestScore,
+        isNamed: nameScore > 0 || (rulesScores[best.name] ?? 0) >= Self.clearRules)
+      let finish = star.isFoil
+        ? true : finish(of: first.row, confident: confident, verdict: verdict, marked: footer.foil)
       return OfflineChoice(
         row: first.row, confident: confident, nameScore: nameScore, nameMargin: best.margin, printingMargin: margin,
-        listMark: list.mark, foil: star.isFoil ? true : (confident ? first.row.foil : nil) ?? footer.foil,
-        verdict: verdict(
-          text, confident: confident, similarity: bestScore,
-          isNamed: nameScore > 0 || (rulesScores[best.name] ?? 0) >= Self.clearRules),
-        isNameSure: identified, foilStar: star.score, promoStamp: stampScore
+        listMark: list.mark, foil: finish, verdict: verdict, isNameSure: identified,
+        isFoilAssumed: finish == true && !star.isFoil && footer.foil != true, foilStar: star.score,
+        promoStamp: stampScore, goldBorder: border.reading
       )
+    }
+
+    /// `marked` is the finish that a star or dot beside the set code shows.
+    private func finish(
+      of row: OfflineCatalogRow, confident: Bool, verdict: OfflineVerdict, marked: Bool?
+    ) -> Bool? {
+      // The finish of the guess says nothing about a card that is not in the data.
+      guard verdict != .unlisted else { return marked }
+      // A foil-only printing is saved as foil even when unsure, because no other card with that printing exists.
+      if row.foil == true { return true }
+      return confident ? row.foil ?? marked : marked
     }
 
     private func verdict(
@@ -250,11 +283,17 @@
       return footer.sets.contains(code.set) && Self.reads(code.number, in: footer)
     }
 
+    private func readsNumber(of row: OfflineCatalogRow, _ footer: OfflineFooter) -> Bool {
+      Self.reads(Self.printedCode(row, normalizer).number, in: footer)
+    }
+
     private static func reads(_ number: String, in footer: OfflineFooter) -> Bool {
       let digits = number.filter { $0.isASCII && $0.isNumber }
       return footer.numbers.contains(number) || footer.numbers.contains(digits)
     }
+  }
 
+  extension OfflineChooser {
     // MARK: - Promo stamp
 
     /// The stamp belongs to one promo, so the star matters only when no stamp was clearly seen.
@@ -303,6 +342,46 @@
         print("[OfflineChooser] Stamp search failed: \(error.localizedDescription)")
         return nil
       }
+    }
+
+    // MARK: - Gold border
+
+    /// A gold-bordered copy carries the original's small print, so only the border tells them apart. Copies from
+    /// several decks differ only in a signature, which is not read.
+    private func applyGoldBorder(
+      _ ranked: [Ranked], footer: OfflineFooter, image: (OfflineCatalogRow) -> Double,
+      goldBorder: () -> OfflineGoldBorder.Reading?
+    ) -> BorderDecision {
+      let gold = ranked.filter(\.row.hasGoldBorder)
+      let others = ranked.filter { !$0.row.hasGoldBorder }
+      guard !gold.isEmpty else { return BorderDecision(ranked: ranked) }
+      // No copy has a printed set code.
+      if let best = others.first?.row, matchesCode(best, footer) { return BorderDecision(ranked: others) }
+      guard let reading = goldBorder() else { return BorderDecision(ranked: ranked, settled: false) }
+      let lean = others.isEmpty ? 0 : closestPicture(gold, image) - closestPicture(others, image)
+      if reading == .gold, lean >= 0 {
+        // A white border in warm light can look gold, but the number then belongs to another printing.
+        guard footer.numbers.isEmpty || gold.contains(where: { readsNumber(of: $0.row, footer) }) else {
+          return BorderDecision(ranked: ranked, reading: reading, settled: false)
+        }
+        let isClear = others.isEmpty || lean >= Self.sureLean
+        return BorderDecision(ranked: gold, reading: reading, isGold: true, settled: isClear && gold.count == 1)
+      }
+      // A wooden table or warm light can look like a gold border, but the picture is then closer to the original's.
+      let isOrdinary = switch reading {
+      case .gold: lean < -Self.clearLean
+      case .deep: false
+      case .enclosed: lean < -Self.sureLean
+      case .other: true
+      }
+      guard isOrdinary, !others.isEmpty else {
+        return BorderDecision(ranked: ranked, reading: reading, settled: false)
+      }
+      return BorderDecision(ranked: others, reading: reading)
+    }
+
+    private func closestPicture(_ ranked: [Ranked], _ image: (OfflineCatalogRow) -> Double) -> Double {
+      ranked.map { image($0.row) }.max() ?? -.infinity
     }
 
     // MARK: - Old foils

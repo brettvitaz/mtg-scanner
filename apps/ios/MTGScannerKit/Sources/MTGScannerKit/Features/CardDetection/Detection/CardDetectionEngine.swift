@@ -7,11 +7,11 @@ import Vision
 /// Threading model:
 /// - `processFrame(_:)` is called from the camera queue.
 /// - Vision requests execute synchronously on a dedicated serial Vision queue.
-/// - Frame dropping: if a request is already in flight, incoming frames are discarded.
+/// - Frame dropping: while a frame is in progress, incoming frames are discarded instead of queued.
 /// - Results are dispatched to the main queue via `onDetection`.
 ///
 /// Detection paths:
-/// - Scan mode: VNDetectRectanglesRequest filtered by RectangleFilter and validated by YOLO.
+/// - Scan mode: LiveRectangleSearch filtered by RectangleFilter and validated by YOLO.
 /// - Auto mode: YOLO card detection for the scanning-station flow.
 public final class CardDetectionEngine: @unchecked Sendable {
 
@@ -32,15 +32,18 @@ public final class CardDetectionEngine: @unchecked Sendable {
     private let visionQueue = DispatchQueue(label: "com.mtgscanner.vision", qos: .userInitiated)
     private let visionQueueKey = DispatchSpecificKey<Void>()
     private let yoloQueue = DispatchQueue(label: "com.mtgscanner.yolo", qos: .userInitiated)
-    /// Guarded by visionQueue — never read/written from other queues.
-    private var isProcessing = false
+    /// Taken before a frame is queued and given back when it is done.
+    private let frameSlot = DispatchSemaphore(value: 1)
     /// Guarded by visionQueue — stabilizes detections with EMA smoothing + hysteresis.
-    private let tracker = CardTracker()
+    private var tracker = CardDetectionEngine.tracker(for: .scan)
     /// Guarded by visionQueue — caches throttled YOLO validation for scan mode.
     private var scanYOLOValidationState = ScanYOLOValidationState()
+    /// Guarded by visionQueue — remembers the cards found in parts of recent frames.
+    private var rectangleSearch = LiveRectangleSearch()
 
     #if DEBUG
     var debugScanFrameCount = 0
+    private let timings = FrameTimings()
     #endif
 
     public init() {
@@ -52,23 +55,37 @@ public final class CardDetectionEngine: @unchecked Sendable {
     public func processFrame(_ sampleBuffer: CMSampleBuffer) {
         guard let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
 
-        let timestamp = CMSampleBufferGetPresentationTimeStamp(sampleBuffer).seconds
-        let sendablePixelBuffer = SendablePixelBuffer(buffer: pixelBuffer)
+        process(pixelBuffer, timestamp: CMSampleBufferGetPresentationTimeStamp(sampleBuffer).seconds)
+    }
 
-        visionQueue.async { [weak self] in
-            guard let self, !self.isProcessing else { return }
-            self.isProcessing = true
-            let raw = self.detect(
-                in: sendablePixelBuffer.buffer,
-                timestamp: timestamp,
-                mode: self.detectionMode,
-                isLandscape: self.isLandscape
-            )
-            let cards = self.tracker.update(detections: raw)
-            self.isProcessing = false
-            DispatchQueue.main.async {
-                self.onDetection?(cards)
-            }
+    func process(_ pixelBuffer: CVPixelBuffer, timestamp: TimeInterval) {
+        guard frameSlot.wait(timeout: .now()) == .success else {
+            #if DEBUG
+            timings.recordSkippedFrame()
+            #endif
+            return
+        }
+        let sendablePixelBuffer = SendablePixelBuffer(buffer: pixelBuffer)
+        let arrival = ContinuousClock.now
+        visionQueue.async { [weak self, frameSlot] in
+            defer { frameSlot.signal() }
+            self?.processNow(sendablePixelBuffer.buffer, timestamp: timestamp, arrival: arrival)
+        }
+    }
+
+    private func processNow(_ pixelBuffer: CVPixelBuffer, timestamp: TimeInterval, arrival: ContinuousClock.Instant) {
+        #if DEBUG
+        timings.record(.wait, since: arrival)
+        let start = ContinuousClock.now
+        #endif
+        let raw = detect(in: pixelBuffer, timestamp: timestamp, mode: detectionMode, isLandscape: isLandscape)
+        let cards = tracker.update(detections: raw)
+        #if DEBUG
+        timings.record(.frame, since: start)
+        if let summary = timings.nextSummary() { print(summary) }
+        #endif
+        DispatchQueue.main.async { [weak self] in
+            self?.onDetection?(cards)
         }
     }
 
@@ -77,7 +94,20 @@ public final class CardDetectionEngine: @unchecked Sendable {
             guard detectionMode != mode else { return }
             detectionMode = mode
             scanYOLOValidationState.reset()
+            rectangleSearch = LiveRectangleSearch()
+            tracker = Self.tracker(for: mode)
         }
+    }
+
+    /// In Table mode a small card may show in only one part of the picture, which is searched every few frames.
+    /// Its outline has to outlast two missed looks. Station looks at the whole picture in every frame.
+    private static func tracker(for mode: DetectionMode) -> CardTracker {
+        let tracker = CardTracker()
+        if mode == .scan {
+            tracker.gracePeriod = LiveRectangleSearch.parts.count * 2
+            tracker.dropFrames = tracker.gracePeriod
+        }
+        return tracker
     }
 
     func updateIsLandscape(_ isLandscape: Bool) {
@@ -123,12 +153,14 @@ public final class CardDetectionEngine: @unchecked Sendable {
         timestamp: TimeInterval,
         isLandscape: Bool
     ) -> [DetectedCard] {
-        let observations = runRectangleRequest(
-            pixelBuffer: pixelBuffer,
-            maxObservations: 10,
-            minAspectRatio: RectangleFilter.visionMinAspectRatio,
-            maxAspectRatio: RectangleFilter.visionMaxAspectRatio
-        )
+        #if DEBUG
+        let start = ContinuousClock.now
+        #endif
+        let finds = rectangleSearch.finds(in: pixelBuffer, at: timestamp, isLandscape: isLandscape)
+        let observations = finds.map(\.observation)
+        #if DEBUG
+        timings.record(.search, since: start)
+        #endif
         let filterResult = RectangleFilter().filterResult(observations, isLandscape: isLandscape)
         let filtered = filterResult.observations
         let validationResult = validateScanObservations(
@@ -145,7 +177,11 @@ public final class CardDetectionEngine: @unchecked Sendable {
         )
         #endif
 
-        return validationResult.observations.map { DetectedCard(from: $0, timestamp: timestamp) }
+        return validationResult.observations.compactMap { observation in
+            finds.first { $0.observation === observation }.map {
+                DetectedCard(from: observation, timestamp: $0.seenAt)
+            }
+        }
     }
 
     // MARK: - Auto Scan YOLO Detection
@@ -178,36 +214,6 @@ public final class CardDetectionEngine: @unchecked Sendable {
             )
         }
     }
-
-    // MARK: - Rectangle Request
-
-    private func runRectangleRequest(
-        pixelBuffer: CVPixelBuffer,
-        maxObservations: Int,
-        minAspectRatio: Float,
-        maxAspectRatio: Float
-    ) -> [VNRectangleObservation] {
-        var results: [VNRectangleObservation] = []
-
-        let request = VNDetectRectanglesRequest { req, _ in
-            results = (req.results as? [VNRectangleObservation]) ?? []
-        }
-        request.maximumObservations = maxObservations
-        request.minimumConfidence = RectangleFilter.minConfidence
-        request.minimumAspectRatio = minAspectRatio
-        request.maximumAspectRatio = maxAspectRatio
-        request.quadratureTolerance = 15.0
-
-        // No orientation hint — pass native landscape buffer so Vision returns corners
-        // in native sensor coordinates, matching layerPointConverted's expected input space.
-        // Vision detects cards of any aspect ratio within the specified range regardless of
-        // whether the card is portrait or landscape relative to the sensor, so no hint is needed
-        // to support landscape device orientation.
-        let handler = VNImageRequestHandler(cvPixelBuffer: pixelBuffer, options: [:])
-        try? handler.perform([request])
-        return results
-    }
-
 }
 
 // MARK: - YOLO validation helpers
@@ -255,8 +261,14 @@ private extension CardDetectionEngine {
         let sendableDetector = SendableYOLODetector(detector: detector)
         let sendablePixelBuffer = SendablePixelBuffer(buffer: pixelBuffer)
         yoloQueue.async { [weak self] in
+            #if DEBUG
+            let start = ContinuousClock.now
+            #endif
             let boxes = sendableDetector.detector.detect(in: sendablePixelBuffer.buffer)
                 .map { ScanYOLOSupport.visionBox(from: $0.rect) }
+            #if DEBUG
+            self?.timings.record(.model, since: start)
+            #endif
             self?.visionQueue.async { [weak self] in
                 guard let self else { return }
                 self.scanYOLOValidationState.storeRefresh(boxes: boxes, timestamp: timestamp, generation: generation)

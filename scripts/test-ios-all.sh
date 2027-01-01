@@ -72,6 +72,18 @@ trap cleanup EXIT
 trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
+# The first test that changes a simulator's appearance leaves it stuck in light mode until a restart. That only
+# happens if the appearance was never changed before, so change it here, once in the simulator's life.
+prepare_appearance() {
+  local data=$HOME/Library/Developer/CoreSimulator/Devices/$1/data
+  [[ ! -e $data/Library/Preferences/com.apple.uikitservices.userInterfaceStyleMode.plist ]] || return 0
+  echo "Restarting simulator $1 once, so that it can change to dark mode"
+  xcrun simctl bootstatus "$1" -b >/dev/null
+  xcrun simctl ui "$1" appearance dark
+  xcrun simctl ui "$1" appearance light
+  xcrun simctl shutdown "$1"
+  xcrun simctl boot "$1"
+}
 ids=()      # every simulator used
 first=()    # the first and the second one for each version; the second can be empty
 other=()
@@ -87,7 +99,7 @@ for id in "${first[@]}" "${other[@]}"; do
   ids+=("$id")
   # Look first: simctl can report success for a simulator that is already running.
   if grep -q "$id" <<<"$running"; then continue; fi
-  xcrun simctl boot "$id" && booted+=("$id")
+  xcrun simctl boot "$id" && booted+=("$id") && prepare_appearance "$id"
 done
 
 echo "Building..."

@@ -18,11 +18,10 @@ final class FoilMarkTests: XCTestCase {
     }
 
     func testOnlyAFoilOnlyPrintingHasAGoldRing() throws {
-        for (isFoil, onlyFinishIsFoil, hasRing) in [
-            (true, true, true), (true, nil, false), (false, false, false), (false, nil, false)
-        ] as [(Bool, Bool?, Bool)] {
+        XCTAssertGreaterThan(try pixelCount(of: .dsFoilOnly, isFoil: true, onlyFinishIsFoil: true), 20)
+        for (isFoil, onlyFinishIsFoil) in [(true, nil), (false, false), (false, nil)] as [(Bool, Bool?)] {
             let gold = try pixelCount(of: .dsFoilOnly, isFoil: isFoil, onlyFinishIsFoil: onlyFinishIsFoil)
-            XCTAssertEqual(gold > 20, hasRing, "foil: \(isFoil), gold pixels: \(gold)")
+            XCTAssertLessThanOrEqual(gold, 20, "foil: \(isFoil), only finish: \(String(describing: onlyFinishIsFoil))")
         }
     }
 

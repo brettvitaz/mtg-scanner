@@ -1,9 +1,9 @@
-  import CoreGraphics
-  import Foundation
-  import ImageIO
-  #if canImport(SharedJPEG)
-    import SharedJPEG
-  #endif
+import CoreGraphics
+import Foundation
+import ImageIO
+#if canImport(SharedJPEG)
+  import SharedJPEG
+#endif
 
   struct OfflinePixels {
     let rgba: [UInt8]

@@ -1,5 +1,5 @@
-  import CoreML
-  import Foundation
+import CoreML
+import Foundation
 
   actor DebugOfflineEngine {
     private let worker: OfflineWorker

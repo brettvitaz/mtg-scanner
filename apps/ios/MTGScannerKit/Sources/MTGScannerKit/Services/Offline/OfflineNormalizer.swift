@@ -1,4 +1,4 @@
-  import Foundation
+import Foundation
 
   final class OfflineNormalizer {
     private struct Table: Decodable {

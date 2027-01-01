@@ -1,4 +1,4 @@
-  import Foundation
+import Foundation
 
   /// Finds catalog names that resemble a line of recognized text, allowing a few wrong letters.
   final class OfflineTitleIndex {

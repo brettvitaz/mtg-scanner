@@ -1,5 +1,5 @@
-  import Accelerate
-  import Foundation
+import Accelerate
+import Foundation
 
   struct OfflineSearchResult {
     let top: [OfflineCatalogRow]

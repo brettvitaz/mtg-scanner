@@ -1,4 +1,4 @@
-  import Foundation
+import Foundation
 
   struct OfflineCatalogRow: Codable, Sendable {
     let id: String

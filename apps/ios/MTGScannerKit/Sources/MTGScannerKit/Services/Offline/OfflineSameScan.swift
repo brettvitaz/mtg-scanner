@@ -1,4 +1,4 @@
-  import Accelerate
+import Accelerate
 
   /// Tells a second picture of the same, unmoved card from a picture of another copy. The two pictures
   /// are lined up on the card, then compared around its edge. That band holds the card's outline, the

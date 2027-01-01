@@ -1,5 +1,5 @@
-  import Foundation
-  import ImageIO
+import Foundation
+import ImageIO
 
   /// How a photo was taken, as the camera wrote it into the file.
   struct PhotoCameraSettings: Encodable, Equatable {

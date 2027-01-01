@@ -1,5 +1,5 @@
-  import Foundation
-  import SwiftData
+import Foundation
+import SwiftData
 
   /// What the server adds to a recognized card, kept in the app so that local results are saved the same way.
   struct OfflineCardDetails: Sendable {

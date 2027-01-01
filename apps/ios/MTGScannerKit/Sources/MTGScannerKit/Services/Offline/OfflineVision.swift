@@ -1,6 +1,6 @@
-  import CoreML
-  import Foundation
-  import Vision
+import CoreML
+import Foundation
+import Vision
 
   enum OfflineVision {
     static let titleRegion = [0.04, 0.025, 0.78, 0.16]

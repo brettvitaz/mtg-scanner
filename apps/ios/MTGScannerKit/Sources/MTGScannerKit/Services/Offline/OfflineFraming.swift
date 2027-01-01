@@ -1,4 +1,4 @@
-  import Foundation
+import Foundation
 
   /// Tells from the text whether a crop is straight and tight, so that details are where they are expected.
   /// The crop of a tilted card is its whole box when its corners weren't found.

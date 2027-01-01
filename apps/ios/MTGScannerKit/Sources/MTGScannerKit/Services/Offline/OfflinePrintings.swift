@@ -1,4 +1,4 @@
-  import Foundation
+import Foundation
 
   /// Card names and printings from the bundled card data, for adding and correcting cards.
   /// Every answer throws `OfflineError.missingAssets` when the app was built without the data.

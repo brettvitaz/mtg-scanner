@@ -1,4 +1,4 @@
-  import Foundation
+import Foundation
 
   struct OfflineChoice: Sendable {
     let row: OfflineCatalogRow

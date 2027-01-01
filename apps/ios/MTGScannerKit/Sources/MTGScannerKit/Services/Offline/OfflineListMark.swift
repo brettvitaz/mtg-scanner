@@ -1,4 +1,4 @@
-  import Foundation
+import Foundation
 
   /// Finds the small planeswalker mark that List reprints carry in the lower left corner.
   final class OfflineListMark {

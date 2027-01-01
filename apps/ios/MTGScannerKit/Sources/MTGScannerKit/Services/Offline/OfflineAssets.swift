@@ -1,5 +1,5 @@
-  import CryptoKit
-  import Foundation
+import CryptoKit
+import Foundation
 
   /// Which printing each row of the vector matrix belongs to, as positions in the catalog.
   struct OfflineIndex: Decodable {

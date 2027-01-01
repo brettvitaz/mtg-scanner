@@ -1,4 +1,4 @@
-  import Foundation
+import Foundation
 
   /// Finds the boxed "FNM" stamp behind the rules text of Friday Night Magic promos from late 2003 to early 2011.
   /// They are foils of ordinary cards, and otherwise only the tiny copyright line tells them apart.

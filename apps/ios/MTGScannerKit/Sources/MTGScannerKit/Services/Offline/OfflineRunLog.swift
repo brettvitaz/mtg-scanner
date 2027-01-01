@@ -1,5 +1,5 @@
-  import Foundation
-  import OSLog
+import Foundation
+import OSLog
 
   /// Keeps each local scan with its result in the app's Documents folder, so that accuracy and
   /// speed can be checked afterwards. Nothing is uploaded.

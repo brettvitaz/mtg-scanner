@@ -1,4 +1,4 @@
-  import Accelerate
+import Accelerate
 
   /// A gray picture that can be searched for a smaller one.
   struct OfflineGrayImage {

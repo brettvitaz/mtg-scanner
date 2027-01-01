@@ -34,7 +34,7 @@ final class CameraViewController: UIViewController {
 
     /// Takes effect when the preview appears.
     var camera: AutoScanCamera = .standard
-    /// False from when the preview appears until its lens runs with the restored zoom.
+    /// False from when the preview appears until its lens runs. The owner may still have a zoom to restore.
     var onCameraReadyChanged: ((Bool) -> Void)?
     private(set) var previewAngle: CGFloat = 90
     lazy var makePreviewAngleSource: (CALayer) -> PreviewAngleSource? = { [sessionManager] layer in
@@ -64,6 +64,8 @@ final class CameraViewController: UIViewController {
     private var pinchInProgress = false
     private(set) var isZoomMoving = false
     var willChangeZoom: ((CGFloat) -> Bool)?
+    /// A pinch while the lens changes would start from the wrong zoom.
+    var allowsPinch: (() -> Bool)?
     var onZoomMotionChanged: ((Bool) -> Void)?
     var onZoomFailure: ((CGFloat) -> Void)?
     var onZoomPresetChanged: ((CGFloat?) -> Void)?
@@ -141,10 +143,15 @@ final class CameraViewController: UIViewController {
             self.applyTorchLevel(self.desiredTorchLevel)
             self.configureExposure(self.desiredExposureBias)
             self.synchronizeZoom()
-            self.sessionManager.afterPendingChanges { [weak self] in
-                guard let self, self.isCameraReady else { return }
-                self.onCameraReadyChanged?(true)
-            }
+            self.reportReadyAfterZoom()
+        }
+    }
+
+    /// Reports after the zoom that was just set is in place.
+    func reportReadyAfterZoom() {
+        sessionManager.afterPendingChanges { [weak self] in
+            guard let self, self.isCameraReady else { return }
+            self.onCameraReadyChanged?(true)
         }
     }
 
@@ -445,7 +452,11 @@ extension CameraViewController {
 
     @objc private func handlePinch(_ gesture: UIPinchGestureRecognizer) {
         switch gesture.state {
-        case .began: beginPinch()
+        case .began:
+            if allowsPinch?() ?? true { return beginPinch() }
+            // Cancels this pinch, so that it doesn't take over once the lens is ready.
+            gesture.isEnabled = false
+            gesture.isEnabled = true
         case .changed: applyPinch(scale: gesture.scale)
         case .ended, .cancelled, .failed: endPinch()
         default: break

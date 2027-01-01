@@ -77,12 +77,14 @@ final class AutoScanViewModel {
     var isZoomMoving = false {
         didSet { zoomMotionDidChange(from: oldValue) }
     }
-    /// While the lens changes, a photo would show another framing than the mode's saved zoom.
+    /// True until the lens runs with the mode's saved zoom. A photo before that would show another framing.
     var isCameraStarting = false
     private var isZoomSettling = false
     private var zoomSettlementTask: Task<Void, Never>?
     var canChangeZoom: Bool { captureOperationID == nil && isSceneActive }
-    var canCaptureManually: Bool { canChangeZoom && !isZoomMoving && !isCameraStarting }
+    /// False while the saved zoom is still to be restored, which only needs `canChangeZoom`.
+    var canUseZoomControls: Bool { canChangeZoom && !isCameraStarting }
+    var canCaptureManually: Bool { canUseZoomControls && !isZoomMoving }
     private var capturePhoto: (@MainActor () async -> RecognitionImagePayload?)?
     private(set) var captureFocusPoint: CGPoint?
     var captureFocusedPhoto: (@MainActor (CGPoint?) async -> CameraCaptureResult)?

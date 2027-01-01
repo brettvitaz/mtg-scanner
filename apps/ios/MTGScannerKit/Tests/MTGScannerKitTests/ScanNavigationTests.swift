@@ -136,8 +136,12 @@ private final class NavigationState {
 private struct NavigationHost: View {
     let state: NavigationState
     let model: AutoScanViewModel
-    /// Capture waits for the camera, and the simulator takes about nine seconds to start one it doesn't have.
-    let cameraSession = CameraSessionManager(session: LifecycleCaptureSession())
+    /// Capture waits for a camera, which the simulator doesn't have.
+    let cameraSession = {
+        let manager = CameraSessionManager(session: LifecycleCaptureSession())
+        manager.suppressCaptureForTesting = true
+        return manager
+    }()
 
     var body: some View {
         if state.showsScan {

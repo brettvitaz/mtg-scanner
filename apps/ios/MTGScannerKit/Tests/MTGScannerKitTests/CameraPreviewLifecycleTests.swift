@@ -76,6 +76,53 @@ final class CameraPreviewLifecycleTests: XCTestCase {
         }
     }
 
+    // The simulator has no camera, so opening a lens fails here as it rarely does on a phone.
+    func testALensThatCannotBeOpenedIsReportedOnlyOnceALaterTryWorks() {
+        let session = LifecycleCaptureSession()
+        let manager = CameraSessionManager(session: session)
+        let oldOutput = AVCaptureVideoDataOutput()
+        XCTAssertTrue(session.canAddOutput(oldOutput))
+        session.addOutput(oldOutput)
+        manager.setCaptureVisible(true)
+        let table = UUID()
+        manager.configure(camera: .standard)
+        manager.setFrameHandler(owner: table) { _ in }
+        let started = expectation(description: "The lens runs")
+        nonisolated(unsafe) var isReported = false
+        manager.start(owner: table) { isReported = true; started.fulfill() }
+        manager.sessionQueue.sync {
+            XCTAssertTrue(session.outputs.isEmpty, "The other mode's lens must not stay")
+            XCTAssertFalse(manager.isSessionReady)
+        }
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        XCTAssertFalse(isReported)
+
+        manager.setCaptureVisible(false)
+        manager.sessionQueue.sync { manager.suppressCaptureForTesting = true }
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        XCTAssertFalse(isReported)
+        manager.setCaptureVisible(true)
+
+        wait(for: [started], timeout: 2)
+        manager.sessionQueue.sync { XCTAssertTrue(manager.isSessionReady) }
+    }
+
+    // A lens change that waits for the photo takes a moment. The photo must not wait for it in turn.
+    func testAPhotoIsHandedOverBeforeTheWorkThatWaitedForIt() {
+        let handedOver = DispatchSemaphore(value: 0)
+        let finished = expectation(description: "The waiting work ran")
+        let handler = PhotoCaptureHandler(
+            generation: 1, maxPhotoDimensions: CMVideoDimensions(width: 0, height: 0),
+            completion: { _ in handedOver.signal() }, sessionQueue: DispatchQueue(label: "test"),
+            onDone: { _ in
+                XCTAssertEqual(handedOver.wait(timeout: .now() + 2), .success)
+                finished.fulfill()
+            }
+        )
+        DispatchQueue.global().async { handler.cancel() }
+        wait(for: [finished], timeout: 4)
+    }
+
     func testCaptureWaitsUntilTheLensRunsWithItsZoom() async throws {
         let model = AutoScanViewModel(detector: nil)
         var finishStart: (@MainActor @Sendable () -> Void)?

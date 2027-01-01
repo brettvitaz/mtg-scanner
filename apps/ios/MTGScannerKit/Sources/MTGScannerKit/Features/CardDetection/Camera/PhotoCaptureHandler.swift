@@ -54,8 +54,9 @@ final class PhotoCaptureHandler: NSObject, AVCapturePhotoCaptureDelegate, @unche
     func fail(_ failure: CameraCaptureFailure) {
         let pending = completion
         completion = nil
-        onDone(self)
+        // First, because a lens change that waits for the photo runs in `onDone`.
         DispatchQueue.main.async { pending?(.failure(failure)) }
+        onDone(self)
     }
 
     /// Always the last callback. A lens change waits for the photo, so one that never arrived must end here.
@@ -81,9 +82,8 @@ final class PhotoCaptureHandler: NSObject, AVCapturePhotoCaptureDelegate, @unche
             guard let self else { return }
             let pending = self.completion
             self.completion = nil
+            DispatchQueue.main.async { pending?(payload.map { .success($0) } ?? .failure(.unavailable)) }
             self.onDone(self)
-            guard let pending else { return }
-            DispatchQueue.main.async { pending(payload.map { .success($0) } ?? .failure(.unavailable)) }
         }
     }
 

@@ -170,11 +170,16 @@ gave the right printing for only 3 of the 27 cards.
 - `AutoScanCamera(for:)` is the only place that decides which lens a mode uses.
 - `CameraSessionManager.configure(camera:)` replaces the lens in the shared session when the other mode appears.
   It waits for a photo that is being taken, and capture waits until the new lens runs with its zoom.
+  While an earlier photo is still being processed, the new lens shows its real zoom. Capture waits until the
+  saved one is back.
 - A lens that replaces another starts at its widest view. The mode then restores its own saved zoom.
 - Zoom counts from each lens's widest view, so 1× in Table shows about the same as 2× in Station.
   Without a close-up lens, both modes use the main one and switching changes nothing.
 - Photos from the main lens are limited to about 13 MP, because finding the cards in a 48 MP photo takes over
-  1 GB of memory.
+  1 GB of memory. This follows the lens, so Station gets the smaller photos too on phones without a
+  close-up lens.
+- If a lens can't be opened, the app doesn't keep the other mode's lens. Capture stays off, and the app tries
+  again when it returns to the foreground or a capture screen opens.
 - The main lens can't focus as close: 150 mm on the iPhone Duo, against 20 mm for the ultra-wide.
 
 **Station without a close-up lens.** These phones use the main lens in Station. At the reference distances of

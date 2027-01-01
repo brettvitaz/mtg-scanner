@@ -120,9 +120,11 @@ class MultiCardCropTestCase: XCTestCase {
         _ names: [String], in crops: [UIImage], file: StaticString = #filePath, line: UInt = #line
     ) throws {
         for (name, crop) in zip(names, crops) {
-            let image = try XCTUnwrap(crop.cgImage)
-            let title = CGRect(x: 0, y: 0, width: image.width, height: image.height / 5)
-            let text = try readText(in: try XCTUnwrap(image.cropping(to: title)))
+            // Reads the whole card, because iOS 26.5 can miss the name when it only gets the top strip. Vision
+            // counts from the bottom.
+            let lines = try CropOrientation.readLines(in: try XCTUnwrap(crop.cgImage))
+            let text = lines.filter { $0.boundingBox.minY > 0.8 }
+                .compactMap { $0.topCandidates(1).first?.string }.joined(separator: " ")
             XCTAssertTrue(text.contains(name), "\(name) not in \(text)", file: file, line: line)
         }
     }

@@ -106,6 +106,7 @@ final class CardFilterState {
     var foilOnly: Bool = false
     var ckBuyingOnly = false
     var lowConfidenceOnly = false
+    var review: ScanReviewFilter?
     var selectedColors: Set<ColorFilter> = []
     var selectedCardTypes: Set<String> = []
     var priceRetailMin: Double?
@@ -118,7 +119,7 @@ final class CardFilterState {
         !searchText.isEmpty
             || !selectedSets.isEmpty
             || !selectedRarities.isEmpty
-            || foilOnly || ckBuyingOnly || lowConfidenceOnly
+            || foilOnly || ckBuyingOnly || lowConfidenceOnly || review != nil
             || !selectedColors.isEmpty
             || !selectedCardTypes.isEmpty
             || priceRetailMin != nil || priceRetailMax != nil
@@ -136,6 +137,7 @@ final class CardFilterState {
         foilOnly = false
         ckBuyingOnly = false
         lowConfidenceOnly = false
+        review = nil
         selectedColors = []
         selectedCardTypes = []
         priceRetailMin = nil
@@ -168,6 +170,8 @@ final class CardFilterState {
         if lowConfidenceOnly {
             result = result.filter { RecognizedCard.isLowConfidence($0.matchConfidence) }
         }
+
+        if let review { result = result.filter(review.includes) }
 
         result = applyColorFilter(result)
 

@@ -147,10 +147,10 @@ The capture rework checkpoint is recorded in the task worktree's
 `tmp/capture-rework-build/checkpoint-report.md`; its first inspection and correction
 artifacts remain available for manual review.
 
-Run `make ios-build`, `make ios-lint`, `make ios-test`, and
-`make ios-ui-test IOS_UI_TEST_FILTER=MTGScannerUITests/CaptureControlsTests`.
+Run `make ios-build`, `make ios-lint`, `make ios-test`, and `make ios-ui-test` with
+`IOS_UI_TEST_FILTER=MTGScannerUITests/CaptureControlsTests` and then `.../CaptureZoomTests`.
 Pin `IOS_TEST_DESTINATION` / `IOS_UI_TEST_DESTINATION` to an installed OS. For iPad,
-`CaptureControlsTests/testTabletOrientationKeepsControlsOnTheShutterAxis` covers both
+`CaptureZoomTests/testTabletOrientationKeepsControlsOnTheShutterAxis` covers both
 landscape orientations and portrait. Export `XCUIScreen.main.screenshot()` attachments
 for full-display landscape evidence; app-only screenshots can crop the rotated canvas.
 Named SwiftUI action invocation is currently

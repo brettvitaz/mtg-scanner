@@ -43,17 +43,13 @@ These were established through debugging. Do not deviate:
 
 ## Testing
 
-Do not use `swift test` for this iOS package. Use `make ios-test` or run `xcodebuild test` directly against the workspace and the appropriate scheme.
+Do not use `swift test` for this iOS package. Use `make`, not plain `xcodebuild test`, which makes the photo tests several times slower:
 
 ```bash
-xcodebuild test \
-  -workspace apps/ios/MTGScanner.xcworkspace \
-  -scheme MTGScanner \
-  -destination 'platform=iOS Simulator,name=iPhone 16,OS=18.6' \
-  2>&1 | xcpretty
+make ios-test                                                      # all unit tests, two to three minutes
+make ios-test IOS_TEST_FILTER='MTGScannerKitTests/SplitCardCropTests MTGScannerKitTests/TablePhotoCropTests'
+make ios-test IOS_TEST_DESTINATION='id=<simulator>' IOS_TEST_DERIVED_DATA=<folder>   # beside another task
 ```
-
-Or via Makefile: `make ios-test`
 
 - Logic tests in `MTGScannerKit/Tests/MTGScannerKitTests/`; UI workflows in `MTGScannerUITests/`.
 - For interactive changes, run the relevant UI workflow with `make ios-ui-test` alongside logic tests and screenshot inspection. If existing coverage cannot exercise the changed interaction, add a workflow using the production controls, stable accessibility identifiers, and bounded condition waits. Report commands, results, artifacts, and coverage gaps.
@@ -67,12 +63,12 @@ Or via Makefile: `make ios-test`
 - Use `XCTUnwrap` for required optional values in tests; SwiftLint also checks test files.
 - Use `XCTAssertEqual(_:_:accuracy:)` for CGFloat/Double comparisons.
 - Test models and pure logic, including filters, tracking, YOLO validation, and decoding.
-- If you need to target the Swift package tests directly, run `xcodebuild test` with the `MTGScannerKitTests` scheme rather than `swift test`.
 - Pin simulator OS in scripted commands. `name=iPhone 16` alone resolves to `OS:latest`, which can fail when latest runtimes only have newer device families.
 
 ### UI workflow command and artifacts
 
 ```bash
+make ios-test-all   # everything, on iOS 18.6 and 26.5; run before a phone build
 make ios-ui-test
 make ios-ui-test IOS_UI_TEST_FILTER=MTGScannerUITests/CardFinishTests/testEditFinishPersistsAfterRelaunch
 make ios-ui-test IOS_UI_TEST_DESTINATION='platform=iOS Simulator,name=iPhone 17,OS=26.5'
@@ -167,6 +163,10 @@ Set `IOS_SNAPSHOT_SIMULATOR_ID=<udid>` to target a specific simulator.
 | `send-card-kingdom` | `CardListPricingFixtureView` | Send to Card Kingdom page; do not tap Open Card Kingdom in automated checks, it opens the live site |
 | `confidence-filter` | `CardListPricingFixtureView` | Filter page with **Show low-confidence matches** on |
 | `confidence-results` | `CardListPricingFixtureView` | Results with two low-confidence cards out of four, unfiltered |
+| `verify` | `VerifyFixtureView` | Verify mode on the first of two undecided cards, with a scan |
+| `verify-results` | `VerifyFixtureView` | Results with accepted and rejected cards; Verify in the "..." menu, Verify from Here on a held row |
+| `verify-printings` | `VerifyFixtureView` | Printing pictures; needs the staged offline card data or the API, and a network connection |
+| `verify-summary` | `VerifyFixtureView` | End of a pass with one rejected card |
 | `pricing-large` | `CardListPricingFixtureView` | Large monetary totals for layout checks |
 | `result-scan-artwork` | `ResultScanFixtureView` | Persisted result, artwork first; cached sample artwork |
 | `result-scan-image` | `ResultScanFixtureView` | Persisted captured scan with full card bounds |

@@ -38,6 +38,36 @@
 - UI tests use a unique run UUID, isolated disk storage and preferences, and explicit fresh/resume modes. Resume must not reseed. Intercept network requests locally; unexpected requests must fail visibly.
 - Preserve Xcode result bundles and diagnostic screenshots on failure. Inspect the named successful workflow screenshots too. Report commands, exit status, artifact paths, and anything unverified. See `apps/ios/AGENTS.md` for destination/filter overrides and fixture lifecycle.
 
+## Which iOS tests to run
+Run the tests that cover the change, not the full set. The full set runs once before each phone build, on both iOS versions, with `make ios-test-all`. It builds once, runs everything at the same time on up to two existing iPhone simulators for each version, and takes about five minutes on an M5 Mac with two. It never creates or erases simulators. To stop it early, press Ctrl-C or end the `make` process, and it stops its tests and simulators first. Do not run anything else heavy meanwhile: tests time out on an overloaded Mac.
+`make ios-test` (all unit tests) takes two to three minutes, so run it for any Swift change. For some of them, add `IOS_TEST_FILTER='MTGScannerKitTests/<class>'` (several with spaces between, and `/<test>` for one test). A name that does not exist stops the run. Plain `xcodebuild` runs nothing for such a name and still reports success. For the interface tests, choose from this table and pass each one as `make ios-ui-test IOS_UI_TEST_FILTER=MTGScannerUITests/<class>`.
+
+| Changed code | Also run |
+|---|---|
+| `Features/Scan`, `Features/AutoScan`, camera, zoom, tab bar | `CaptureControlsTests` and `CaptureZoomTests` (about a minute each; add `/<test>` for one control), and `MTGScannerTests` (command below) |
+| Price filter page or price fields | `PriceFilterNavigationTests`, and `MTGScannerTests` (command below) |
+| Confidence filter | `ConfidenceFilterTests` |
+| Verify page, card marks in lists | `VerifyModeTests` |
+| Card details, card editor, Settings, saved storage | `CardFinishTests` |
+| Card Kingdom sending, list selection | `CardKingdomSendTests` |
+| On-phone recognition (`Services/Offline`) | `MTGScannerTests`. `OfflineRecognitionBundleTests` in it is skipped unless the recognizer files are staged (`scripts/stage-offline-recognition.py`) |
+| Other services, models, or view models with no screen change | None |
+| Tests, docs, or backend only | The changed tests; no interface tests for docs or backend |
+
+`MTGScannerTests` holds the price-field, zoom-action, and offline recognition bundle tests, which need the app. `make ios-test` does not run them. They take seconds after the build:
+
+```bash
+make ios-test IOS_TEST_SCHEME=MTGScanner IOS_TEST_FILTER=MTGScannerTests \
+  IOS_TEST_DESTINATION='platform=iOS Simulator,name=iPhone 17,OS=26.5'
+```
+
+The simulator can't use the Mac's Neural Engine, so the card model is about nine times slower there. The make targets for unit tests therefore run it on the Mac through `scripts/with-card-model.sh`, and `MacCardModelTests` checks that both see the same cards. If you must call `xcodebuild` yourself, put that script in front, and do not add `-parallel-testing-enabled NO` for unit tests. On an M5 Mac, all unit tests took 18 minutes without the script and one at a time (on a branch with about 45 more tests), 6 minutes with the script but still one at a time, and just over 2 minutes with the make target, which uses the script and runs them in parallel. Without the script, for example in Xcode, the same tests run the model in the simulator.
+
+A reviewer who has the author's results for the same commit need not repeat them. Run a test again only to check a doubt.
+In interface tests, open a preview route with `showFixture` (`XCTestCase+Fixture.swift`). It switches routes inside one running app, because launching the app takes longer than most checks. A test that launches the app itself must terminate it in a teardown block.
+The app is ready sooner than after a launch, so before checking that something is absent, wait for what appears with it, or `settle()`.
+In interface tests, wait with `waitUntil` (`XCUIElement+FastWait.swift`). It looks at once, so call `settle()` first when the screen shows the expected value before the work behind it is done, as after a tap on a zoom button. `XCTNSPredicateExpectation` and `waitForExistence` take at least a second for every check.
+
 ## Regression tests
 - When fixing a bug in detection or cropping, add a regression test with the failing input.
 - Sample images for regression live in `samples/test/`.

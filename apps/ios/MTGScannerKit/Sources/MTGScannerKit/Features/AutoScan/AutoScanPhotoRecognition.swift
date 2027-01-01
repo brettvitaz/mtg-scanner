@@ -16,7 +16,8 @@ extension AutoScanViewModel {
         lastCroppedImage = payload.displayImage
         let crops = offline || cropEnabled ? await cropsOfEveryCard(in: payload, cameraPhoto: cameraPhoto) : []
         guard !crops.isEmpty else {
-            enqueueAfterCapture(payload: payload, cropped: nil, offlineStation: offline, automatic: false)
+            enqueueAfterCapture(
+                payload: payload, cropped: nil, offlineStation: offline, automatic: false, sessionID: nil)
             return
         }
         for crop in crops {
@@ -83,12 +84,13 @@ extension AutoScanViewModel {
     }
 
     func enqueueAfterCapture(
-        payload: RecognitionImagePayload, cropped: UIImage?, offlineStation: Bool, automatic: Bool
+        payload: RecognitionImagePayload, cropped: UIImage?, offlineStation: Bool, automatic: Bool, sessionID: UUID?
     ) {
         let crop = cropped.flatMap(RecognitionImagePayload.generatedJPEG(from:))
         recognitionQueue.enqueue(
             payload: crop ?? payload, isCropped: crop != nil, apiBaseURL: apiBaseURL,
-            modelContext: modelContext, offlineStation: offlineStation, automatic: automatic
+            modelContext: modelContext, offlineStation: offlineStation, automatic: automatic,
+            sessionID: sessionID
         )
     }
 }

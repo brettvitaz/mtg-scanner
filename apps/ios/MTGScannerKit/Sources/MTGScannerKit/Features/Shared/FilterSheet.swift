@@ -59,6 +59,7 @@ struct FilterSheet: View {
             raritySection
             foilSection
             confidenceSection
+            if items.contains(where: \.isInResults) { reviewSection }
             colorSection
             typeSection
             buyingSection
@@ -164,7 +165,17 @@ struct FilterSheet: View {
         } header: {
             Text("Match Confidence")
         } footer: {
-            Text("Shows cards whose detail page has a confidence below 85%. Editing and saving a card confirms it.")
+            Text("Shows cards marked as uncertain. Accepting a card or saving an edit confirms it.")
+        }
+    }
+
+    private var reviewSection: some View {
+        Section("Verified") {
+            Picker("Show", selection: $filterState.review) {
+                Text("All").tag(ScanReviewFilter?.none)
+                ForEach(ScanReviewFilter.allCases) { Text($0.rawValue).tag(Optional($0)) }
+            }
+            .accessibilityIdentifier("filter-review")
         }
     }
 

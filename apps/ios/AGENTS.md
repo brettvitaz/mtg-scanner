@@ -14,10 +14,10 @@ The iOS code is split into two parts:
 
 1. `CameraSessionManager` delivers `CMSampleBuffer` frames on a dedicated serial queue.
 2. `CardDetectionEngine` processes frames on `visionQueue` (one in flight at a time — drops excess frames).
-3. **Scan mode**: `LiveRectangleSearch` (Vision rectangles in the whole frame, plus one of four overlapping parts per frame) → `RectangleFilter`, with throttled YOLO validation through `ScanYOLOValidationState`.
+3. **Scan mode**: `LiveRectangleSearch` (Vision rectangles in the whole frame, plus one of six overlapping parts per frame) → `RectangleFilter`, with throttled YOLO validation through `ScanYOLOValidationState`.
 4. **Photos** (manual capture and import): `CardCropService` finds every complete card with the card model, by searching overlapping tiles of the full photo at several turns. It crops them in reading order, turns upside-down cards over, and leaves out card backs and cards cut off by the photo's edge.
 5. **Auto Scan mode**: `YOLOCardDetector` detects cards for the scanning-station flow. Convert its top-left-origin boxes into Vision bottom-left-origin coordinates before tracking.
-6. `CardTracker` smooths results with EMA on positions + presence hysteresis. Scan mode has a longer grace period, because each part is searched only every fourth frame.
+6. `CardTracker` smooths results with EMA on positions + presence hysteresis, and follows a clear move of the whole card at once. Scan mode has a longer grace period, because each part is searched only every sixth frame.
 7. `DetectionOverlayRenderer` draws `CAShapeLayer` overlays on the preview layer (main thread).
 
 ## Critical coordinate transform rules
@@ -183,7 +183,7 @@ Set `IOS_SNAPSHOT_SIMULATOR_ID=<udid>` to target a specific simulator.
 | `capture-station-stopped` / `capture-station-error` / `capture-station-paused` | `CaptureFixtureView` | Explicit Start, capture retry, temporary zoom suspension with activity still started |
 | `capture-recognition-foil` / `capture-recognition-disabled` | `CaptureFixtureView` | Foil completion notice or notification preference suppression |
 | `capture-recognition-stack` / `capture-recognition-processing` | `CaptureFixtureView` | Three compact completion notices with three queued requests, or queued requests alone; production queue actions |
-| `capture-recognition-problem` | `CaptureFixtureView` | An on-device failure with nothing to retry; its message has a dismiss button |
+| `capture-recognition-problem` | `CaptureFixtureView` | The brief message after an on-device failure, held for 60 seconds instead of 4 |
 | `capture-zoom-open` / `capture-zoom-menu` | `CaptureFixtureView` | Fully exposed inline selector at 1.5×; former menu route is a compatibility alias |
 | `capture-zoom-pinch-low` / `capture-zoom-pinch-high` / `capture-zoom-pinch-edge` / `capture-zoom-pinch-upper` | `CaptureFixtureView` | Station Ready after zoom at applied 1.9× / 2.1× / 1.99× / 3.2× (1.99× displays 1.9×) with the corresponding family centered |
 | `capture-zoom-transition` / `capture-station-zoom-transition` | `CaptureFixtureView` | Fixture driver held at intermediate applied zoom, chosen destination displayed; shutter locked, active Stop available; another target interrupts and resumes detection |

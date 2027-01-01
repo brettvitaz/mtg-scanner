@@ -7,7 +7,8 @@ import CoreGraphics
 ///
 /// 2. **EMA smoothing** — corner positions and bounding box are blended toward
 ///    new observations with `smoothingAlpha`. Lower alpha = smoother but laggier;
-///    higher alpha = more responsive but jitterier.
+///    higher alpha = more responsive but jitterier. The further the whole card has
+///    moved, the more of the new position counts; from `fullMove` on, all of it.
 ///
 /// 3. **Presence hysteresis** — a card must appear in `confirmFrames` consecutive
 ///    processed frames before its overlay becomes visible. A confirmed track stays
@@ -20,9 +21,13 @@ final class CardTracker {
 
     // MARK: - Configuration
 
-    /// EMA blend factor: fraction of the new observation applied each frame.
-    /// Range 0…1; 0.20 gives smooth motion with ~250ms of lag at 10 fps.
+    /// EMA blend factor: fraction of the new observation applied each frame while a card is nearly still.
+    /// Range 0…1. A card that moves gets more, see `fullMove`.
     var smoothingAlpha: CGFloat = 0.20
+
+    /// The move, as a share of the card's size, from which an outline jumps straight to the new position.
+    /// Smaller moves are blended, so a card held still doesn't tremble and a moving one doesn't trail behind.
+    static let fullMove: CGFloat = 0.04
 
     /// Number of consecutive frames a new card must be detected before it is
     /// promoted to the visible set.
@@ -121,7 +126,10 @@ private final class Track {
         if confirmedFrames < confirmThreshold {
             confirmedFrames += 1
         }
-        smoothed = blend(from: smoothed, to: detection, alpha: alpha)
+        // An earlier look only says that the card is still there, not where it is now.
+        guard detection.timestamp > smoothed.timestamp else { return }
+        let rate = min(1, max(alpha, movedShare(to: detection) / CardTracker.fullMove))
+        smoothed = blend(from: smoothed, to: detection, alpha: rate)
     }
 
     func markMissed(dropFrames: Int) {
@@ -129,6 +137,19 @@ private final class Track {
         if missedFrames > dropFrames {
             confirmedFrames = 0 // forces shouldRemove on next prune
         }
+    }
+
+    /// How far the whole card moved, as a share of its size. Vision sometimes finds a card's inner frame instead
+    /// of its border. That moves single edges, so only what opposite edges have in common counts.
+    private func movedShare(to detection: DetectedCard) -> CGFloat {
+        let old = smoothed.boundingBox, new = detection.boundingBox
+        guard old.width > 0, old.height > 0 else { return 0 }
+        return max(Self.sharedMove(new.minX - old.minX, new.maxX - old.maxX) / old.width,
+                   Self.sharedMove(new.minY - old.minY, new.maxY - old.maxY) / old.height)
+    }
+
+    private static func sharedMove(_ first: CGFloat, _ second: CGFloat) -> CGFloat {
+        first * second > 0 ? min(abs(first), abs(second)) : 0
     }
 
     // MARK: EMA Blend

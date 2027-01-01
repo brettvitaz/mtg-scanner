@@ -162,7 +162,8 @@ final class VerifyModeTests: XCTestCase {
         XCUIDevice.shared.appearance = .dark
         // A busy simulator can take seconds to pass the change on to the app.
         XCTAssertTrue(try waitForDark(in: app) { CGPoint(x: $0.frame.midX, y: $0.frame.height * 0.9) },
-                      "The page never turned dark, so this says nothing about the rows")
+                      "The page never turned dark, so this says nothing about the rows. A simulator whose appearance "
+                          + "was never changed before stays light until it restarts. Restart it and try again.")
         let rowsAreDark = try waitForDark(in: app) { app in
             // The empty space between the name and the prices of the second row.
             let row = app.cells.element(boundBy: 1).frame

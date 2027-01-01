@@ -18,6 +18,7 @@
       let listMark: Double?
       let foilStar: Double?
       let promoStamp: Double?
+      let goldBorder: OfflineGoldBorder.Reading?
       let foil: Bool?
       let verdict: OfflineVerdict
       let repeated: Bool
@@ -70,6 +71,7 @@
         confident: choice.confident, nameScore: choice.nameScore, nameMargin: choice.nameMargin,
         printingMargin: choice.printingMargin, printingConfidence: choice.printingConfidence,
         listMark: choice.listMark, foilStar: choice.foilStar, promoStamp: choice.promoStamp,
+        goldBorder: choice.goldBorder,
         foil: choice.foil, verdict: choice.verdict,
         repeated: result.isRepeat, repeatCard: result.repeatMatch?.card, repeatEdge: result.repeatMatch?.edge,
         replaced: result.replacement?.reason,

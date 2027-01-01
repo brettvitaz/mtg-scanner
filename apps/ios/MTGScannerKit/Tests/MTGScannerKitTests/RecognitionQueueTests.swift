@@ -15,6 +15,21 @@ final class RecognitionQueueTests: XCTestCase {
 
     // MARK: - Enqueue
 
+    func testACardThatCannotBePreparedCountsAsFailed() async throws {
+        let queue = RecognitionQueue(
+            recognize: { _, _, _, _ in XCTFail("The photo has cards to send"); return .sample },
+            recognizeBatch: { _, _, _ in .sample })
+        let scan = AutoScanViewModel(
+            recognitionQueue: queue,
+            cropImage: { image, _ in CardCropResult(crops: [UIImage(), image], detectedCount: 2) })
+        await scan.enqueueCapturedImage(makeImage(), cropEnabled: true)
+        for _ in 0..<500 where queue.pendingCount > 0 { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(queue.completedCount, 1, "The other card is still recognized")
+        XCTAssertEqual(queue.failedCount, 1)
+        XCTAssertNotNil(queue.problem)
+        XCTAssertTrue(queue.showsProblem, "The other card in the photo doesn't hide the message")
+    }
+
     func testEnqueueIncrementsPendingCount() {
         let queue = makeFailingQueue()
         queue.enqueue(image: makeImage(), apiBaseURL: "http://localhost", modelContext: nil)
@@ -92,11 +107,71 @@ final class RecognitionQueueTests: XCTestCase {
             let queue = RecognitionQueue(recognize: { _, _, _, _ in empty() }, recognizeBatch: { _, _, _ in empty() })
             queue.enqueue(image: makeImage(), isCropped: isCropped, apiBaseURL: "http://localhost", modelContext: nil)
             for _ in 0..<200 where queue.pendingCount > 0 { try await Task.sleep(for: .milliseconds(10)) }
-            XCTAssertEqual(queue.problem, "No card was found in the photo.")
+            XCTAssertEqual(queue.problem, "No card found")
             XCTAssertEqual(queue.failedCount, 1, "The scan can be retried or dismissed")
             XCTAssertEqual(queue.completedCount, 0)
             XCTAssertEqual(requests, 1, "The server did answer, so it isn't asked again by itself")
         }
+    }
+
+    func testAFailureLeavesTheScreenButStaysInTheMenu() async throws {
+        let queue = makeFailingQueue()
+        queue.problemDuration = .milliseconds(300)
+        var wasShown = false
+        queue.onProblem = { [unowned queue] _ in wasShown = queue.showsProblem }
+        queue.enqueue(image: makeImage(), apiBaseURL: "http://localhost", modelContext: nil)
+        for _ in 0..<500 where !wasShown || queue.showsProblem { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertTrue(wasShown)
+        XCTAssertFalse(queue.showsProblem)
+        XCTAssertNotNil(queue.problem, "The recognition menu still says why")
+        XCTAssertEqual(queue.failedCount, 1)
+    }
+
+    func testALaterSuccessHidesTheNoteWhileAFailedScanWaits() async throws {
+        nonisolated(unsafe) var works = false
+        let queue = RecognitionQueue(recognize: { _, _, _, _ in
+            guard works else { throw URLError(.notConnectedToInternet) }
+            return RecognitionResult.sample
+        })
+        queue.problemDuration = .seconds(60)
+        queue.enqueue(image: makeImage(), apiBaseURL: "http://localhost", modelContext: nil)
+        for _ in 0..<500 where queue.failedCount == 0 { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertTrue(queue.showsProblem)
+        works = true
+        queue.enqueue(image: makeImage(), apiBaseURL: "http://localhost", modelContext: nil)
+        for _ in 0..<500 where queue.completedCount == 0 { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertFalse(queue.showsProblem)
+        XCTAssertEqual(queue.failedCount, 1)
+        XCTAssertNotNil(queue.problem, "The recognition menu still says why")
+    }
+
+    func testEachFailureIsSpokenInTheQueue() async throws {
+        let queue = makeFailingQueue()
+        let scan = AutoScanViewModel(detectorProvider: { nil }, recognitionQueue: queue)
+        var spoken = [String]()
+        scan.feedback.announce = { message, queued in
+            XCTAssertTrue(queued, "It must not interrupt the capture announcement")
+            spoken.append(message)
+        }
+        for _ in 0..<2 {
+            queue.enqueue(image: makeImage(), apiBaseURL: "http://localhost", modelContext: nil)
+        }
+        for _ in 0..<500 where spoken.count < 2 { try await Task.sleep(for: .milliseconds(10)) }
+        let reason = try XCTUnwrap(queue.problem)
+        XCTAssertEqual(spoken, [reason, reason])
+    }
+
+    func testASecondFailureIsShownForItsFullTime() async throws {
+        let queue = makeFailingQueue()
+        queue.problemDuration = .milliseconds(500)
+        queue.enqueue(image: makeImage(), apiBaseURL: "http://localhost", modelContext: nil)
+        for _ in 0..<200 where queue.failedCount == 0 { try await Task.sleep(for: .milliseconds(5)) }
+        queue.problemDuration = .seconds(60)
+        queue.enqueue(image: makeImage(), apiBaseURL: "http://localhost", modelContext: nil)
+        for _ in 0..<200 where queue.failedCount == 1 { try await Task.sleep(for: .milliseconds(5)) }
+        // Longer than the first message lasts.
+        try await Task.sleep(for: .milliseconds(700))
+        XCTAssertTrue(queue.showsProblem, "The first message's timer must not hide the second one")
     }
 
     // MARK: - Cropped vs Uncropped Routing

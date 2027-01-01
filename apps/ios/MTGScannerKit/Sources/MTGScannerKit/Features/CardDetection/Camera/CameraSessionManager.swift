@@ -258,6 +258,19 @@ extension CameraSessionManager {
     }
 }
 
+extension CameraSessionManager {
+    /// iOS can take the camera away while the photo waits for focus.
+    func issueCapture(handler: PhotoCaptureHandler) {
+        guard session.isRunning else {
+            Self.focusLogger.error("Capture \(handler.generation) failed: the camera stopped before the photo")
+            handler.fail(.unavailable)
+            return
+        }
+        guard !suppressCaptureForTesting else { return }
+        handler.issueCapture(to: photoOutput)
+    }
+}
+
 // MARK: - Focus helpers
 
 private extension CameraSessionManager {
@@ -344,10 +357,10 @@ private extension CameraSessionManager {
         switch decision {
         case .settled:
             logFocusCapture(handler: handler, device: device, deadline: deadline, settled: true)
-            handler.issueCapture(to: photoOutput)
+            issueCapture(handler: handler)
         case .captureAtDeadline:
             logFocusCapture(handler: handler, device: device, deadline: deadline, settled: false)
-            handler.issueCapture(to: photoOutput)
+            issueCapture(handler: handler)
         case .waiting:
             sessionQueue.asyncAfter(deadline: .now() + Self.captureSettlePollInterval) { [weak self] in
                 self?.waitForFocus(handler: handler, deadline: deadline)
@@ -538,7 +551,8 @@ extension CameraSessionManager {
         stopAfterCapture = false
         refusePhotos()
         clearFocusWait()
-        if session.isRunning { session.stopRunning() }
+        // Also when it isn't running: iOS keeps a start request while it withholds the camera, and would start it later.
+        session.stopRunning()
     }
 }
 

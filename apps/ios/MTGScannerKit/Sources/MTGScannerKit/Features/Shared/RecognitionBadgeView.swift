@@ -90,31 +90,23 @@ struct RecognitionBadgeView: View {
     }
 }
 
-/// Says why the latest scan failed, next to the capture controls.
+/// A brief note near the capture controls that says why the latest scan failed.
 struct RecognitionProblemView: View {
     let message: String
-    var onDismiss: (() -> Void)?
+    let onDismiss: () -> Void
 
     var body: some View {
-        HStack(spacing: 0) {
-            Label(message, systemImage: "exclamationmark.triangle.fill")
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.leading, 12)
-                .padding(.trailing, onDismiss == nil ? 12 : 0)
-                .padding(.vertical, 8)
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("capture-recognition-problem")
-            if let onDismiss {
-                Button("Dismiss message", systemImage: "xmark", action: onDismiss)
-                    .labelStyle(.iconOnly)
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
-                    .accessibilityIdentifier("capture-recognition-problem-dismiss")
-            }
-        }
-        .font(.caption)
-        .foregroundStyle(.white)
-        .background(.black.opacity(0.65), in: RoundedRectangle(cornerRadius: 16))
-        .captureControlSurface(in: RoundedRectangle(cornerRadius: 16))
+        Text(message)
+            .font(.caption)
+            .foregroundStyle(.white)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background(.black.opacity(0.65), in: RoundedRectangle(cornerRadius: 13))
+            .captureControlSurface(in: RoundedRectangle(cornerRadius: 13))
+            .accessibilityAction(named: "Dismiss message", onDismiss)
+            .accessibilityIdentifier("capture-recognition-problem")
+            .allowsHitTesting(false)
     }
 }

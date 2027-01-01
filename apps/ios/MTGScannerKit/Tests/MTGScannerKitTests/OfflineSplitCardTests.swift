@@ -1,4 +1,5 @@
 #if DEBUG
+  import UIKit
   import XCTest
   @testable import MTGScannerKit
 
@@ -19,6 +20,76 @@
       XCTAssertNil(try OfflineSplitCard(sidewaysCard(), lines: lines(sideways: 3, upright: 3)))
       let landscape = OfflinePixels(rgba: [UInt8](repeating: 0, count: 88 * 63 * 4), width: 88, height: 63)
       XCTAssertNil(try OfflineSplitCard(landscape, lines: lines(sideways: 5, upright: 0)))
+    }
+
+    // MARK: - Lying the other way
+
+    /// Station turns sideways cards clockwise, so the text of a split card that lies readably runs down.
+    func testTextThatRunsDownIsToldFromTextThatRunsUp() throws {
+      for turns in [1, 3] {
+        let card = try drawnSplitCard(quarterTurns: turns)
+        let lines = try OfflineVision.lines(on: card, words: [])
+        XCTAssertNotNil(try OfflineSplitCard(card, lines: lines), "\(turns) turns")
+        XCTAssertEqual(OfflineSplitCard.runsDown(card, lines: lines), turns == 1, "\(turns) turns")
+        let over = card.turnedOver()
+        let overLines = try OfflineVision.lines(on: over, words: [])
+        XCTAssertEqual(OfflineSplitCard.runsDown(over, lines: overLines), turns == 3, "\(turns) turns, turned over")
+      }
+      let upright = try drawnSplitCard(quarterTurns: 0)
+      XCTAssertFalse(OfflineSplitCard.runsDown(upright, lines: try OfflineVision.lines(on: upright, words: [])))
+    }
+
+    func testOnlyACardThatRunsDownAndLooksBetterTurnedOverIsTurned() throws {
+      let down = try drawnSplitCard(quarterTurns: 1)
+      let up = try drawnSplitCard(quarterTurns: 3)
+      let worse = OfflineSearchResult(top: [], scores: ["a": 0.9])
+      let better = OfflineSearchResult(top: [], scores: ["a": 0.95])
+      let downLines = try OfflineVision.lines(on: down, words: [])
+      let upLines = try OfflineVision.lines(on: up, words: [])
+      let turned = try OfflineSplitCard.turnedOver(down, lines: downLines, search: worse) { _ in better }
+      XCTAssertEqual(turned?.card.rgba, down.turnedOver().rgba)
+      XCTAssertEqual(turned?.search.scores, better.scores)
+      // The lower half of an aftermath card runs down although the card stands upright.
+      XCTAssertNil(try OfflineSplitCard.turnedOver(down, lines: downLines, search: better) { _ in worse })
+      XCTAssertNil(
+        try OfflineSplitCard.turnedOver(up, lines: upLines, search: worse) { _ in
+          XCTFail("searched again")
+          return better
+        })
+    }
+
+    /// The small print of both halves is read, and only once they stand upright.
+    func testTheSmallPrintOfBothHalvesIsRead() throws {
+      let card = try drawnSplitCard(quarterTurns: 3)
+      let split = try XCTUnwrap(OfflineSplitCard(card, lines: OfflineVision.lines(on: card, words: [])))
+      let print = try split.footer(words: []).map(\.text).joined(separator: " ")
+      XCTAssertTrue(print.contains("128/143"), print)
+      XCTAssertTrue(print.contains("129/143"), print)
+    }
+
+    /// A split card 880 pixels wide, turned clockwise by quarter turns.
+    private func drawnSplitCard(quarterTurns: Int) throws -> OfflinePixels {
+      let format = UIGraphicsImageRendererFormat()
+      format.scale = 1
+      let size = CGSize(width: 880, height: 630)
+      let flat = UIGraphicsImageRenderer(size: size, format: format).image { context in
+        UIColor.white.setFill()
+        context.fill(CGRect(origin: .zero, size: size))
+        for (x, title, number) in [(CGFloat(30), "Illusion", "128/143"), (470, "Reality", "129/143")] {
+          let draw = { (text: String, y: CGFloat, height: CGFloat) in
+            (text as NSString).draw(
+              at: CGPoint(x: x, y: y), withAttributes: [.font: UIFont.systemFont(ofSize: height)])
+          }
+          draw(title + " of nature", 30, 34)
+          draw("Target creature becomes", 400, 28)
+          draw("the color of your choice", 440, 28)
+          draw("Wizards of the Coast " + number, 580, 20)
+        }
+      }
+      let image = try XCTUnwrap(flat.cgImage)
+      let turned = quarterTurns == 0
+        ? image : try XCTUnwrap(TurnedPhoto(image, degrees: CGFloat(90 * quarterTurns))).image
+      return try OfflinePixels.decode(XCTUnwrap(UIImage(cgImage: turned).jpegData(compressionQuality: 0.95)))
     }
 
     /// A 630 by 880 crop whose lower half is darker. A marked corner shows which way it was turned.
@@ -105,6 +176,17 @@
       XCTAssertTrue(marked.confident)
       let upright = OfflineText(full: [name], footer: [number])
       XCTAssertTrue(try chooser.choose(search: search, text: upright, listMark: { 0.3 }).confident)
+    }
+
+    /// Text of the other half can stand in the footer, still sideways. The mark's corner is elsewhere then.
+    func testSidewaysPrintInTheFooterDoesNotProveThatTheListMarkIsMissing() throws {
+      let rows = [row("apc", number: "129"), row("plst", number: "APC-129")]
+      let chooser = OfflineChooser(catalog: rows, normalizer: try OfflineTestSupport.normalizer())
+      let search = OfflineSearchResult(top: rows, scores: ["apc129": 0.9, "plstAPC-129": 0.9])
+      let name = OfflineTextLine(text: "fire // ice", confidence: 1, x: 0.1, y: 0.92, width: 0.3, height: 0.04)
+      let number = OfflineTextLine(text: "Inc. 129/143", confidence: 1, x: 0.04, y: 0.03, width: 0.03, height: 0.12)
+      let text = OfflineText(full: [name], footer: [number])
+      XCTAssertFalse(try chooser.choose(search: search, text: text, listMark: { 0.28 }).confident)
     }
 
     func testTheSplitPromosCarryTheStamp() {

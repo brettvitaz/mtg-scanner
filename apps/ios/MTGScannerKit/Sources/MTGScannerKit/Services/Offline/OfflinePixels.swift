@@ -45,6 +45,8 @@
     /// An orientation of 6 stands for a picture that must turn a quarter clockwise.
     func turnedClockwise() -> OfflinePixels { oriented(6) }
 
+    func turnedOver() -> OfflinePixels { oriented(3) }
+
     private func oriented(_ orientation: Int) -> OfflinePixels {
       guard orientation != 1 else { return self }
       let outputWidth = orientation >= 5 ? height : width

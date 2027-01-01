@@ -36,8 +36,9 @@
       // The code stands elsewhere on split cards, which print sideways.
       for line in lines + halves { readPromoCode(line, validSets: validSets) }
       text = (footer + halves).map { normalizer.normalize($0.text) }.joined(separator: " ")
+      // The print of a split card whose text runs down stands here sideways, away from the corner of the mark.
       let collector = footer.filter {
-        $0.x < 0.45 && Self.first(Self.collectorLine, $0.text.lowercased()) != nil
+        $0.x < 0.45 && $0.width > $0.height && Self.first(Self.collectorLine, $0.text.lowercased()) != nil
       }
       showsCorner = collector.map(\.y).min().map { $0 >= 0.012 } ?? false
     }

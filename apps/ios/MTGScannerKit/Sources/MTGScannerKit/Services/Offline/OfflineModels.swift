@@ -66,6 +66,8 @@
     let y: Double
     let width: Double
     let height: Double
+    /// For sideways text, whether it runs down the image and not up. Nil for other text.
+    var runsDown: Bool?
   }
 
   /// Text from the whole image and from enlarged title and footer regions.

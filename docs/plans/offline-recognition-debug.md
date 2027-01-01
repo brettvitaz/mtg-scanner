@@ -177,6 +177,14 @@ with the reference image of its pick (pick visible, so not blind).
     The same pictures are the references, so real scans will do worse.
   - *Older scans:* on 1,800 with a known printing and 342 more from a phone, no right printing was lost, 12
     more are sure and 1 is no longer.
+- **Gold borders:** World Championship decks and the Pro Tour Collector Set (1,320 printings of 624 names)
+  copy ordinary cards down to the number. `OfflineGoldBorder` measures how much of the border is gold, only for
+  cards with such a copy. From 0.6 the copy is chosen, and below 0.5 the original; between them the printing is
+  unsure. So is a card that was copied in several decks (211 names), because only a signature tells those apart.
+  Of 400 altered pictures of gold-bordered cards, 236 were sure and wrong before and 4 are now; 101 are right
+  and sure (none before). The results for 800 altered pictures of their originals and for 530 saved scans, gold
+  cards included, did not change. The highest score among the scans was 0.41, a tight crop of a gold Terminate.
+  No real gold-bordered card was scanned yet.
 - **Saved like other cards:** `details.sqlite` in the bundle holds what the API would add (set name,
   rarity, type, rules text, color identity, Card Kingdom links) for 108,367 printings; 6,304 of them
   have no rules text. At launch, `OfflineCardDetails.completeSavedCards` fills in cards that earlier

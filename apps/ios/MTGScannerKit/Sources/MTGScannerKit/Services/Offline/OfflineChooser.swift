@@ -17,6 +17,8 @@
     var isNameSure = true
     /// Nil when no printing in question could carry the star.
     var foilStar: Double?
+    /// Nil when no printing of this card has a gold border.
+    var goldBorder: Double?
   }
 
   enum OfflineVerdict: String, Codable, Sendable {
@@ -46,6 +48,14 @@
       let ranked: [Ranked]
       var mark: Double?
       /// False when a List twin exists but the crop hides the corner that tells them apart.
+      var settled = true
+    }
+
+    private struct BorderDecision {
+      let ranked: [Ranked]
+      var score: Double?
+      var isSeen = false
+      /// False when the border is unclear, or when several gold-bordered copies exist.
       var settled = true
     }
 
@@ -97,10 +107,11 @@
     }
 
     /// `rules` scores names by the card's rules text and is read only when no title is clear.
-    /// `listMark` is read only when the best printing has a List twin, and `foilStar` only when a lookalike may have it.
+    /// `listMark` is read only when the best printing has a List twin, `foilStar` only when a lookalike may have it,
+    /// and `goldBorder` only when a printing of the card has one.
     func choose(
       search: OfflineSearchResult, text: OfflineText, rules: () throws -> [String: Double] = { [:] },
-      listMark: () throws -> Double?, foilStar: () throws -> Double? = { nil }
+      listMark: () throws -> Double?, foilStar: () throws -> Double? = { nil }, goldBorder: () -> Double? = { nil }
     ) throws -> OfflineChoice {
       guard let closest = search.top.first, let bestScore = search.scores[closest.id] else {
         throw OfflineError.noCandidates
@@ -115,14 +126,15 @@
       guard let best = bestName(titleScores, rules: rulesScores, top: search.top, footer: footer, image: image) else {
         throw OfflineError.noCandidates
       }
-      let ranked = rank(rowsByName[best.name] ?? [], footer: footer, image: image)
-      let star = try applyFoilStar(
-        ranked, footer: footer, image: image, foilStar: foilStar,
+      let border = applyGoldBorder(
+        rank(rowsByName[best.name] ?? [], footer: footer, image: image), goldBorder: goldBorder)
+      let star = border.isSeen ? StarDecision(ranked: border.ranked) : try applyFoilStar(
+        border.ranked, footer: footer, image: image, foilStar: foilStar,
         isTight: { OfflineFraming.isTight(text.full) { (titles.matches($0)[best.name] ?? 0) >= Self.clearTitle } })
       let list = try applyListMark(star.ranked, showsCorner: footer.showsCorner, listMark: listMark)
       guard let first = list.ranked.first else { throw OfflineError.noCandidates }
       let lead = list.ranked.count > 1 ? first.score - list.ranked[1].score : 9
-      let margin = star.settled ? lead : 0
+      let margin = border.settled && star.settled ? lead : 0
       let nameScore = titleScores[best.name] ?? 0
       let identified = matchesCode(first.row, footer) || nameScore >= Self.clearTitle
       let confident = list.settled && margin >= Self.clearMargin && identified
@@ -132,7 +144,7 @@
         verdict: verdict(
           text, confident: confident, similarity: bestScore,
           isNamed: nameScore > 0 || (rulesScores[best.name] ?? 0) >= Self.clearRules),
-        isNameSure: identified, foilStar: star.score
+        isNameSure: identified, foilStar: star.score, goldBorder: border.score
       )
     }
 
@@ -243,6 +255,23 @@
     private static func reads(_ number: String, in footer: OfflineFooter) -> Bool {
       let digits = number.filter { $0.isASCII && $0.isNumber }
       return footer.numbers.contains(number) || footer.numbers.contains(digits)
+    }
+
+    // MARK: - Gold border
+
+    /// A gold-bordered copy carries the original's small print, so only the border tells them apart. Copies from
+    /// several decks differ only in a signature, which is not read.
+    private func applyGoldBorder(_ ranked: [Ranked], goldBorder: () -> Double?) -> BorderDecision {
+      let gold = ranked.filter(\.row.hasGoldBorder)
+      guard !gold.isEmpty, let score = goldBorder() else { return BorderDecision(ranked: ranked) }
+      if score >= OfflineGoldBorder.seen {
+        return BorderDecision(ranked: gold, score: score, isSeen: true, settled: gold.count == 1)
+      }
+      let others = ranked.filter { !$0.row.hasGoldBorder }
+      guard score < OfflineGoldBorder.absent, !others.isEmpty else {
+        return BorderDecision(ranked: ranked, score: score, settled: false)
+      }
+      return BorderDecision(ranked: others, score: score)
     }
 
     // MARK: - Old foils

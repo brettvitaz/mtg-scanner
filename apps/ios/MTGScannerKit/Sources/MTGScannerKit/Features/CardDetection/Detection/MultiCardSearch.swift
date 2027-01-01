@@ -63,26 +63,59 @@ enum MultiCardSearch {
     static let confirmingConfidence: CGFloat = 0.6
     /// Asked of boxes that only a turned photo shows, where furniture passes more often.
     static let strictConfidence: CGFloat = 0.8
+    /// Enough for a box as large as the cards around it.
+    static let neighborConfidence: CGFloat = 0.45
     private static let confirmingIoU: CGFloat = 0.85
+    /// Enough when a close-up is sure. The box of a partly covered card often takes in the covered part, and the
+    /// close-up shows only the rest.
+    private static let sureIoU: CGFloat = 0.75
 
     /// True when a close-up shows the same card. Wood grain and other false boxes rarely pass this.
     static func confirms(_ closeUp: [Candidate], box: CGRect, confidence: CGFloat) -> Bool {
         closeUp.contains {
-            $0.confidence >= confidence && RectangleFilter.iou($0.rect, box) >= confirmingIoU
+            let isSure = confidence < strictConfidence && $0.confidence >= strictConfidence
+            return $0.confidence >= confidence
+                && RectangleFilter.iou($0.rect, box) >= (isSure ? sureIoU : confirmingIoU)
         }
     }
 
     /// Wide enough for a page photographed at an angle.
     private static let typicalAreaRatio: ClosedRange<CGFloat> = 0.5...2.0
 
-    /// Cards in one photo are about the same size. With three or more, much larger or smaller boxes go.
-    static func droppingOddSizes(_ rects: [CGRect]) -> [CGRect] {
+    /// Cards in one photo are about the same size. With three or more, much larger or smaller boxes go. A larger
+    /// one stays when `isSurelyCard` holds, as it may lie closer to the camera.
+    static func droppingOddSizes(_ rects: [CGRect], unlessLarger isSurelyCard: (CGRect) -> Bool) -> [CGRect] {
+        guard rects.count >= 3 else { return rects }
         let areas = rects.map(area)
-        return rects.count < 3 ? rects : rects.filter { isTypicalArea(area($0), among: areas) }
+        return rects.filter {
+            isTypicalArea(area($0), among: areas) || (isLarger(area($0), than: areas) && isSurelyCard($0))
+        }
     }
 
     static func isTypicalArea(_ cardArea: CGFloat, among areas: [CGFloat]) -> Bool {
         areas.isEmpty || typicalAreaRatio.contains(cardArea / median(areas))
+    }
+
+    /// True for a card much closer to the camera than the others.
+    static func isLarger(_ cardArea: CGFloat, than areas: [CGFloat]) -> Bool {
+        !areas.isEmpty && cardArea / median(areas) > typicalAreaRatio.upperBound
+    }
+
+    /// Cards on one binder page differ less than cards in one photo.
+    private static let sameAreaRatio: ClosedRange<CGFloat> = 0.75...1.35
+
+    /// Needs three cards, as two may be the halves of one split card.
+    static func isSameSize(_ card: CGRect, as cards: [CGRect]) -> Bool {
+        cards.count >= 3 && isSameSize(area(card), as: cards.map(area))
+    }
+
+    static func isSameSize(_ cardArea: CGFloat, as areas: [CGFloat]) -> Bool {
+        !areas.isEmpty && sameAreaRatio.contains(cardArea / median(areas))
+    }
+
+    /// Compares with the largest of `areas`, as some may be halves of cards.
+    static func isLargerThanSameSize(_ cardArea: CGFloat, as areas: [CGFloat]) -> Bool {
+        areas.max().map { cardArea / $0 > sameAreaRatio.upperBound } ?? false
     }
 
     private static let halfAreaRatio: ClosedRange<CGFloat> = 0.35...0.7
@@ -90,6 +123,14 @@ enum MultiCardSearch {
     /// Each half of a split card has a card's shape at half the size.
     static func isHalfArea(_ cardArea: CGFloat, among areas: [CGFloat]) -> Bool {
         !areas.isEmpty && halfAreaRatio.contains(cardArea / median(areas))
+    }
+
+    /// Half a split card that leans has a box up to about 0.8 times as large as an upright card's.
+    private static let wholeCardArea: CGFloat = 0.85
+
+    /// True for a card as large as the others, which can't be half of a split card.
+    static func isAsLarge(_ cardArea: CGFloat, as areas: [CGFloat]) -> Bool {
+        !areas.isEmpty && cardArea / median(areas) > wholeCardArea
     }
 
     /// Room for the other half on either side of `half`.

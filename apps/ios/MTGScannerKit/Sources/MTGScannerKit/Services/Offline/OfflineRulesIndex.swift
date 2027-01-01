@@ -1,4 +1,3 @@
-#if DEBUG
   import Foundation
 
   /// Finds cards by the words in their text box, for cards whose title can't be read: foils in dim
@@ -107,4 +106,3 @@
       })
     }
   }
-#endif

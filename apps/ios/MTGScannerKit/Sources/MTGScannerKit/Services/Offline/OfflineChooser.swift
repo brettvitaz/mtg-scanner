@@ -1,4 +1,3 @@
-#if DEBUG
   import Foundation
 
   struct OfflineChoice: Sendable {
@@ -458,4 +457,3 @@
       return PrintedCode(set: set, number: OfflineFooter.withoutLeadingZeros(normalizer.fold(number)))
     }
   }
-#endif

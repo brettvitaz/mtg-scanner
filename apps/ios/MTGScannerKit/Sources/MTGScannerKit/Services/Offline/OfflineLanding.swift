@@ -1,4 +1,3 @@
-#if DEBUG
   import Foundation
 
   /// Notices when a card came to rest over another one instead of flat on top of it. The crop then
@@ -24,4 +23,3 @@
       return showsSecondTitle || (isIndented && !confident && similarity < goodSimilarity)
     }
   }
-#endif

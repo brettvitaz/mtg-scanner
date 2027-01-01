@@ -1,4 +1,3 @@
-#if DEBUG
   import CoreML
   import Foundation
   import Vision
@@ -69,4 +68,3 @@
       return abs(up) > abs(across) ? up < 0 : nil
     }
   }
-#endif

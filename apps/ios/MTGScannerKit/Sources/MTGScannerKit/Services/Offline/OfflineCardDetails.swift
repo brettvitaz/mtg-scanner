@@ -1,4 +1,3 @@
-#if DEBUG
   import Foundation
   import SwiftData
 
@@ -59,9 +58,12 @@
         }.first
       }
     }
+  }
 
-    // MARK: - Cards saved by earlier builds
+  // MARK: - Cards saved by earlier builds
 
+#if DEBUG
+  extension OfflineCardDetails {
     @MainActor
     static func completeSavedCards(in context: ModelContext) {
       guard let table = Table.bundled() else { return }

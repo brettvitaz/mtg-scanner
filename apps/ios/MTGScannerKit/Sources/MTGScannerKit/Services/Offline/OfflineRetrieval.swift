@@ -1,4 +1,3 @@
-#if DEBUG
   import Accelerate
   import Foundation
 
@@ -86,4 +85,3 @@
       }
     }
   }
-#endif

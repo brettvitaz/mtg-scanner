@@ -1,4 +1,3 @@
-#if DEBUG
   import CoreGraphics
   import Foundation
   import ImageIO
@@ -153,4 +152,3 @@
       return image
     }
   }
-#endif

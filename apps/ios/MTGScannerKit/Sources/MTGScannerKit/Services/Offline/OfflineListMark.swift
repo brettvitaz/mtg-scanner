@@ -1,4 +1,3 @@
-#if DEBUG
   import Foundation
 
   /// Finds the small planeswalker mark that List reprints carry in the lower left corner.
@@ -42,4 +41,3 @@
       return templates.map { corner.bestMatch($0) }.max()
     }
   }
-#endif

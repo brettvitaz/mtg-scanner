@@ -1,4 +1,3 @@
-#if DEBUG
   import Foundation
 
   final class OfflineNormalizer {
@@ -63,4 +62,3 @@
       return left < ranges.count && ranges[left][0] <= value
     }
   }
-#endif

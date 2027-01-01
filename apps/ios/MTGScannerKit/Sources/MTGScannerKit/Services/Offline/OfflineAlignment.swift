@@ -1,4 +1,3 @@
-#if DEBUG
   import Accelerate
 
   /// Lines up two pictures of the same card with a perspective transform of eight numbers.
@@ -112,4 +111,3 @@
       return output
     }
   }
-#endif

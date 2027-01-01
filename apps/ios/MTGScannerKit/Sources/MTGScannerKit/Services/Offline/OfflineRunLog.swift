@@ -1,4 +1,3 @@
-#if DEBUG
   import Foundation
   import OSLog
 
@@ -39,8 +38,20 @@
       let camera: PhotoCameraSettings?
     }
 
+#if DEBUG
     static let standard = OfflineRunLog(
       directory: URL.documentsDirectory.appendingPathComponent("OfflineRecognitionRuns"))
+#endif
+
+    /// Nil in Release, because the log keeps every picture.
+    static var ofThisBuild: OfflineRunLog? {
+#if DEBUG
+      standard
+#else
+      nil
+#endif
+    }
+
     private static let logger = Logger(subsystem: "MTGScanner", category: "OfflineRecognition")
 
     let directory: URL
@@ -101,4 +112,3 @@
       }
     }
   }
-#endif

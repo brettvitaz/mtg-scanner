@@ -1,4 +1,3 @@
-#if DEBUG
   import Accelerate
 
   /// Tells a second picture of the same, unmoved card from a picture of another copy. The two pictures
@@ -165,4 +164,3 @@
     /// Something else landed on the last kept card, so the next picture shows another one.
     mutating func protect() { frame = nil }
   }
-#endif

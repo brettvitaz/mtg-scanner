@@ -15,23 +15,11 @@ private actor LandingSequence {
 
 @MainActor
 final class OfflineRecognitionQueueTests: XCTestCase {
-    func testPreferenceStartsOffAndPersistsOptIn() throws {
-        let name = "offline-recognition-tests-\(UUID())"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
-        defer { defaults.removePersistentDomain(forName: name) }
-
-        let model = AppModel(preferences: defaults)
-        XCTAssertFalse(model.debugOfflineStationRecognition)
-        model.debugOfflineStationRecognition = true
-        XCTAssertTrue(AppModel(preferences: defaults).debugOfflineStationRecognition)
-    }
-
-    func testStationPipelineUsesOptInAfterExistingCrop() async throws {
+    func testStationRecognizesTheCropOnThePhone() async throws {
         let name = "offline-station-tests-\(UUID())"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
         defer { defaults.removePersistentDomain(forName: name) }
         let model = AppModel(preferences: defaults)
-        model.debugOfflineStationRecognition = true
         let jpeg = try makePayload()
         let container = try makeContainer()
         let queue = makeQueue { _, _ in RecognizedCard(title: "Lightning Bolt") }
@@ -126,7 +114,6 @@ final class OfflineRecognitionQueueTests: XCTestCase {
             cropImage: { image, _ in CardCropResult(crops: [image], detectedCount: 1) }
         )
         let model = AppModel(preferences: try XCTUnwrap(UserDefaults(suiteName: "automatic-\(UUID())")))
-        model.debugOfflineStationRecognition = true
         scan.appModel = model
         scan.modelContext = container.mainContext
         scan.captureDelay = 0

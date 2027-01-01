@@ -1,4 +1,3 @@
-#if DEBUG
   import CryptoKit
   import Foundation
 
@@ -78,4 +77,3 @@
       guard actual == Set(entries.keys) else { throw OfflineError.invalidAssets }
     }
   }
-#endif

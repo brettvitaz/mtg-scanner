@@ -1,4 +1,3 @@
-#if DEBUG
   import Foundation
 
   /// Finds catalog names that resemble a line of recognized text, allowing a few wrong letters.
@@ -96,4 +95,3 @@
       return previous.last.flatMap { $0 <= limit ? $0 : nil }
     }
   }
-#endif

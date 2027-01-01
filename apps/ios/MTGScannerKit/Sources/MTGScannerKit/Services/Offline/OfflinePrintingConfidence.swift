@@ -1,4 +1,3 @@
-#if DEBUG
   /// How often saved scans with evidence like this had the right printing. The scans support a few
   /// steps, not a fine scale; see the plan document for the counts.
   extension OfflineChoice {
@@ -16,4 +15,3 @@
       return printingMargin < 0.5 ? medium : large
     }
   }
-#endif

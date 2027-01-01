@@ -1,4 +1,3 @@
-#if DEBUG
   import Foundation
 
   /// Finds the shooting star at the lower left of the text box on most old-frame foils from 1999 to 2003.
@@ -72,4 +71,3 @@
       965aR1JVWVpaXGNudHFtbW9vcnVtZ2t1ipOEjIqDeXBraGRjZWtwdXhzaVxaXFtbWFBNesb386tbSlRaX2FcW2FtdHRvbnBydHRrY2NmcoGE
       """
   }
-#endif

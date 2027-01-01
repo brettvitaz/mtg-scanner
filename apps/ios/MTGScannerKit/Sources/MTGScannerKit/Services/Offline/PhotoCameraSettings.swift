@@ -1,4 +1,3 @@
-#if DEBUG
   import Foundation
   import ImageIO
 
@@ -23,4 +22,3 @@
       if lens == nil, focalLengthIn35mm == nil, iso == nil, exposureSeconds == nil { return nil }
     }
   }
-#endif

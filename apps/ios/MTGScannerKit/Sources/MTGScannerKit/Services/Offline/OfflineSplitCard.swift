@@ -1,4 +1,3 @@
-#if DEBUG
   import Foundation
 
   /// A split card in an upright crop, with its two halves printed sideways. Old ones have small print and marks
@@ -65,4 +64,3 @@
       try halves.compactMap { try OfflinePromoStamp.score($0) }.max()
     }
   }
-#endif

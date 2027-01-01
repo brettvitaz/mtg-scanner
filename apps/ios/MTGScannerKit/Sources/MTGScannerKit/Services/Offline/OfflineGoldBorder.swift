@@ -1,4 +1,3 @@
-#if DEBUG
   import Foundation
 
   /// World Championship decks and the Pro Tour Collector Set copy ordinary cards down to the set symbol and number.
@@ -116,4 +115,3 @@
       ["ptc", "wc97", "wc98", "wc99", "wc00", "wc01", "wc02", "wc03", "wc04"].contains(set.lowercased())
     }
   }
-#endif

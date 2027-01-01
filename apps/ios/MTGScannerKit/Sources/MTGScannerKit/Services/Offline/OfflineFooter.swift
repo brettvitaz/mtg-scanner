@@ -1,4 +1,3 @@
-#if DEBUG
   import Foundation
 
   /// What the small print at the bottom of the card says. Each part may be missing or misread.
@@ -128,4 +127,3 @@
       }
     }
   }
-#endif

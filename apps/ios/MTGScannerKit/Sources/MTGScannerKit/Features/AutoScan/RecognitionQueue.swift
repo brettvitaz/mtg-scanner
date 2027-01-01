@@ -5,7 +5,7 @@ import UIKit
 
 /// Manages asynchronous card recognition jobs for Auto Scan mode.
 ///
-/// Accepts captured images, dispatches them to the recognition API up to `maxConcurrent`
+/// Accepts captured images, recognizes them on the phone up to `maxConcurrent`
 /// at a time, persists each result to SwiftData, and publishes running counts for the UI.
 ///
 /// Retries each job once on failure before marking it failed.
@@ -46,12 +46,9 @@ final class RecognitionQueue {
     typealias RecognizeBatchFunction = @Sendable (CroppedBatch, String, String) async throws -> RecognitionResult
 
     private let recognize: RecognizeFunction
-#if DEBUG
     private let recognizeOffline: @Sendable (Data, Bool) async throws -> OfflineScan
     private var lastOffline: OfflineSavedScan?
     private let offlineLog = Logger(subsystem: "MTGScanner", category: "OfflineRecognition")
-#endif
-
     private let recognizeBatch: RecognizeBatchFunction
     private var activeCount = 0
     private var pendingJobs: [Job] = []
@@ -88,7 +85,6 @@ final class RecognitionQueue {
         try await APIClient().recognizeBatch(crops: crops, contentType: contentType, baseURL: baseURL)
     }
 
-#if DEBUG
     init(
         recognize: @escaping RecognizeFunction = RecognitionQueue.defaultRecognize,
         recognizeBatch: @escaping RecognizeBatchFunction = RecognitionQueue.defaultRecognizeBatch,
@@ -99,15 +95,6 @@ final class RecognitionQueue {
         let engine = DebugOfflineEngine()
         self.recognizeOffline = recognizeOffline ?? { try await engine.recognize($0, automatic: $1) }
     }
-#else
-    init(
-        recognize: @escaping RecognizeFunction = RecognitionQueue.defaultRecognize,
-        recognizeBatch: @escaping RecognizeBatchFunction = RecognitionQueue.defaultRecognizeBatch
-    ) {
-        self.recognize = recognize
-        self.recognizeBatch = recognizeBatch
-    }
-#endif
 
     // MARK: - Public API
 
@@ -187,12 +174,10 @@ final class RecognitionQueue {
 
         guard !Task.isCancelled else { return }
 
-#if DEBUG
         if job.offlineStation {
             await processOffline(job: job)
             return
         }
-#endif
 
         let uploadData = job.payload.uploadData
         let contentType = job.payload.contentType
@@ -218,7 +203,6 @@ final class RecognitionQueue {
         }
     }
 
-#if DEBUG
     private func processOffline(job: Job) async {
         let scan: OfflineScan
         if job.isCropped {
@@ -268,7 +252,6 @@ final class RecognitionQueue {
         }
         completedCount += 1
     }
-#endif
 
     private func report(_ reason: String, for job: Job) {
         problemPhotoTakenAt = job.photoTakenAt

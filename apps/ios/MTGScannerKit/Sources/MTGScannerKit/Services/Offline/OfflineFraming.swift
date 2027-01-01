@@ -1,4 +1,3 @@
-#if DEBUG
   import Foundation
 
   /// Tells from the text whether a crop is straight and tight, so that details are where they are expected.
@@ -43,4 +42,3 @@
 
     private static func middle(_ line: OfflineTextLine) -> Double { line.y + line.height / 2 }
   }
-#endif

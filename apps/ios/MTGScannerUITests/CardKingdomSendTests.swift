@@ -42,10 +42,31 @@ final class CardKingdomSendTests: XCTestCase {
         checkSetting(route: "selection-deck", list: "Commander Deck")
     }
 
-    func testTurningOnExactPrintingsInSettingsChangesTheSendPage() {
-        let app = show(route: "selection-results", exactPrintings: false)
-        XCTAssertTrue(app.buttons["Settings"].firstMatch.appears(within: 10))
+    private let nameLine = "1 Card 1: A long card name for selection layout checks"
+    private var exactLine: String { "\(nameLine) [C17] 1" }
+
+    /// Opens the list once: sends with the setting off, turns it on in Settings, comes back and sends again.
+    private func checkSetting(route: String, list: String) {
+        let app = openSendPage(exactPrintings: false, route: route, list: list)
+        reveal(app.staticTexts[nameLine], in: app)
+        XCTAssertFalse(app.buttons["Exact printing"].exists)
+
+        app.buttons["Back"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Settings"].firstMatch.appears(within: 5))
         app.buttons["Settings"].firstMatch.tap()
+        turnOnExactPrintings(in: app)
+
+        app.buttons["Library"].firstMatch.tap()
+        // The list is still open with its cards selected.
+        let send = app.buttons["Send to Card Kingdom"]
+        XCTAssertTrue(send.appears(within: 5))
+        send.tap()
+        // Turning the setting on clears any earlier choice, so nothing needs to be chosen here.
+        XCTAssertTrue(app.buttons["Exact printing"].waitUntil("selected == true", timeout: 5))
+        reveal(app.staticTexts[exactLine], in: app)
+    }
+
+    private func turnOnExactPrintings(in app: XCUIApplication) {
         let toggle = app.switches["send-exact-printings"]
         XCTAssertTrue(toggle.appears(within: 5))
         let window = app.windows.firstMatch.frame
@@ -53,35 +74,20 @@ final class CardKingdomSendTests: XCTestCase {
             app.swipeUp(velocity: .slow)
         }
         XCTAssertEqual(toggle.value as? String, "0")
-        // The whole row is the switch element; its center is outside the thumb.
-        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        // The whole row is the switch element; the part that reacts is at its trailing end.
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5))
+            .withOffset(CGVector(dx: -36, dy: 0)).tap()
         XCTAssertTrue(toggle.waitUntil("value == '1'", timeout: 5))
         attachScreenshot(of: app, named: "send-setting-on")
-
-        app.buttons["Results"].firstMatch.tap()
-        sendAll(in: app)
-        // Nothing is chosen here: turning the setting on starts from exact printing.
-        XCTAssertTrue(app.buttons["Exact printing"].isSelected)
-        reveal(app.staticTexts[exactLine], in: app)
-    }
-
-    private let nameLine = "1 Card 1: A long card name for selection layout checks"
-    private var exactLine: String { "\(nameLine) [C17] 1" }
-
-    private func checkSetting(route: String, list: String) {
-        for exactPrintings in [false, true] {
-            let app = openSendPage(exactPrintings: exactPrintings, route: route, list: list)
-            XCTAssertEqual(app.buttons["Exact printing"].exists, exactPrintings)
-            // The choice is remembered between runs, so pick it.
-            if exactPrintings { choose("Exact printing", in: app) }
-            reveal(app.staticTexts[exactPrintings ? exactLine : nameLine], in: app)
-        }
     }
 
     private func openSendPage(
         exactPrintings: Bool, route: String = "selection-results", list: String? = nil
     ) -> XCUIApplication {
-        let app = show(route: route, exactPrintings: exactPrintings)
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        showFixture(route, in: app,
+                    defaults: ["card_kingdom_send_exact_printings": exactPrintings ? "YES" : "NO"])
         if let list {
             XCTAssertTrue(app.buttons["Library"].firstMatch.appears(within: 10))
             app.buttons["Library"].firstMatch.tap()
@@ -90,19 +96,7 @@ final class CardKingdomSendTests: XCTestCase {
             row.tap()
             XCTAssertTrue(app.navigationBars["Library"].disappears(within: 5))
         }
-        sendAll(in: app)
-        return app
-    }
 
-    private func show(route: String, exactPrintings: Bool) -> XCUIApplication {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        showFixture(route, in: app,
-                    defaults: ["card_kingdom_send_exact_printings": exactPrintings ? "YES" : "NO"])
-        return app
-    }
-
-    private func sendAll(in app: XCUIApplication) {
         XCTAssertTrue(app.buttons["More options"].appears(within: 10))
         app.buttons["More options"].tap()
         app.buttons["Select"].tap()
@@ -112,6 +106,7 @@ final class CardKingdomSendTests: XCTestCase {
         attachScreenshot(of: app, named: "send-selection")
         send.tap()
         XCTAssertTrue(app.buttons["Open Card Kingdom"].appears(within: 5))
+        return app
     }
 
     private func choose(_ format: String, in app: XCUIApplication) {

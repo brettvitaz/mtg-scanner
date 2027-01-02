@@ -1,4 +1,8 @@
-# Debug-only offline Station recognition
+# On-phone card recognition
+
+> Since January 1, 2027, this is the app's only recognizer, in Debug and Release. There is no switch, and no
+> request goes to the recognition API. A Release build fails without the staged files; a Debug build only warns.
+> Notes below about the Diagnostics toggle or about keeping it out of Release describe earlier states.
 
 ## Current design (December 29, 2026)
 
@@ -227,6 +231,15 @@ with the reference image of its pick (pick visible, so not blind).
   from before 2015). The printing is then unsure. On 440 pictures of 40 List cards, cut by up to 4 mm, the
   original printing was sure on 131 before and on none now. An original with a List copy is also unsure in
   such a tight crop, and often from a 0.5 mm cut, a 1° tilt without a margin or a 3° tilt with one. None of 515 saved phone scans changed, because those crops have a margin.
+- **Loose crops and List marks:** the mark is searched for in the lower left corner of the crop. With a margin of
+  about 10 mm or more it lay outside that corner or was too small, so List cards were saved as the original and sure.
+  Now the margin is left out first: below by the height of the small print, on the left by where the text starts.
+  Crops are stretched to a card's shape, so uneven margins also squeeze the mark. The width of the text tells how
+  much, and the search undoes it. Of 1,560 pictures of 40 List cards with margins of 0 to 20 mm, 794 were wrong and
+  sure before and 6 are now. In a loose crop, a mark that scores below 0.90 leaves the card unsure, because busy
+  artwork can score that high. That made 19 of 1,473 right and sure List pictures unsure. In as many pictures of
+  originals, no false mark is sure. None of 515 saved phone scans changed. It reads no extra text. On a Mac, the search takes 0.027 seconds in
+  a loose crop instead of 0.021.
 - **Saved like other cards:** `details.sqlite` in the bundle holds what the API would add (set name,
   rarity, type, rules text, color identity, Card Kingdom links) for 108,367 printings; 6,304 of them
   have no rules text. At launch, `OfflineCardDetails.completeSavedCards` fills in cards that earlier
@@ -238,6 +251,22 @@ with the reference image of its pick (pick visible, so not blind).
   from the list loses its saved price, so an old price never sits under a newer date.
 
 Open: printings in other languages, and border color as evidence.
+
+### Speed goal, and timing work for later
+
+Recognition must always keep up with scanning. In Station that means being a little faster than cards can be tossed
+into the tray. The target is 3 cards per second, so about 0.33 seconds per card on the phone.
+
+The timing work waits until the recognition steps are settled. Until then, each new check notes the time it adds.
+
+- **Today, on an iPhone Duo:** a Station card took 0.34 seconds (median of 154, before the List, foil star, stamp and
+  border checks were complete). Reading text took about 0.26 of that. Each picture waits in line without a limit, and
+  one is recognized at a time. In 198 Station scans none had to wait.
+- **The camera is slower than recognition.** The fastest stretches were about 1.7 seconds per card. That includes the
+  capture delay (0.5 seconds at least), focusing, the photo and the crop. Station ignores new cards until the photo is
+  cropped, so a card that is covered before then is never photographed.
+- **To do then:** time each step from one card to the next, then shorten the slowest. Reading the title, the small
+  print and the whole card at the same time didn't help on a Mac. Reading fewer or smaller parts might.
 
 ### Verification
 
@@ -306,22 +335,19 @@ anything. The stage contains about 563 MB of model, vectors and metadata, a 38 M
 card details database, plus the ignored arm64 device/simulator decoder XCFramework. No scan photos or
 derived query fixtures are packaged. Start a fresh Xcode build after staging,
 using Debug and an arm64 simulator or device build destination. A clean checkout
-can still build without staging; opting in there produces an unresolved result
-rather than contacting the server. No signing or device provisioning is
+can still make a Debug build without staging; recognition there produces an unresolved result. No signing or device provisioning is
 configured by this spike.
 
-In Debug, use **Settings > Diagnostics > On-Device Recognition**. This
-affects new Station and Table captures and imported photos. In a Table or imported photo,
+In a Table or imported photo,
 every card the card model finds is cropped and recognized by itself; if it finds none, no
 card was found. When a scan fails, the capture screen says why in a small message for 4
 seconds, or until a later photo succeeds; another card in the same photo doesn't clear it.
-Turning it off restores the normal
-path for new captures without changing jobs already queued. CoreML, vectors and
+CoreML, vectors and
 metadata load lazily on first local recognition and stay cached for the queue's
 lifetime. Results retain the cropped JPEG, or the source frame when cropping
 produced nothing. A local failure becomes an Unknown result, not an upload. The captured image
-remains visible in Results editing. Offline results cannot enqueue correction-feedback uploads,
-and the printings search still uses the API. Results look like any other card.
+remains visible in Results editing. Offline results cannot enqueue correction-feedback uploads.
+Results look like any other card.
 
 ## Boundaries
 

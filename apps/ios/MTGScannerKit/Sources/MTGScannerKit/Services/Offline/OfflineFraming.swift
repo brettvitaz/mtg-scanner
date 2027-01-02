@@ -1,5 +1,4 @@
-#if DEBUG
-  import Foundation
+import Foundation
 
   /// Tells from the text whether a crop is straight and tight, so that details are where they are expected.
   /// The crop of a tilted card is its whole box when its corners weren't found.
@@ -43,4 +42,3 @@
 
     private static func middle(_ line: OfflineTextLine) -> Double { line.y + line.height / 2 }
   }
-#endif

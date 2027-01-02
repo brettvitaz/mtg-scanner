@@ -74,7 +74,7 @@ final class AddCardViewModel {
         } catch {
             guard !Task.isCancelled, query == searchText else { return }
             searchResults = []
-            searchError = "Could not search cards."
+            searchError = error.localizedDescription
         }
         isSearching = false
     }
@@ -93,7 +93,7 @@ final class AddCardViewModel {
                 printings = results
             } catch {
                 guard !Task.isCancelled, selectedName == name else { return }
-                errorMessage = "Failed to load printings."
+                errorMessage = error.localizedDescription
             }
             isLoadingPrintings = false
         }

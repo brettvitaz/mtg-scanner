@@ -1,5 +1,4 @@
-#if DEBUG
-  import Foundation
+import Foundation
 
   struct OfflineCatalogRow: Codable, Sendable {
     let id: String
@@ -94,13 +93,21 @@
       }
     }
 
+    /// Errors in the app's own files, which a second try can't get past.
+    static func isBuildFault(_ error: Error) -> Bool {
+      switch error {
+      case OfflineError.missingAssets, OfflineError.invalidAssets: true
+      default: false
+      }
+    }
+
     var errorDescription: String? {
       switch self {
       case .coveredCard: "The card is lying over another one."
       case .noCard: "The picture shows no readable card."
       case .repeatedScan: "This card was already scanned and has not moved."
-      case .missingAssets: "Offline recognition assets are not installed in this debug build."
-      case .invalidAssets: "Offline recognition assets failed validation."
+      case .missingAssets: "The card data is missing from this copy of the app."
+      case .invalidAssets: "The card data in this copy of the app is damaged."
       case .invalidImage: "The scan could not be decoded for offline recognition."
       case .invalidTensor: "Offline recognition could not process this scan."
       case .noCandidates: "Offline recognition found no candidates."
@@ -108,4 +115,3 @@
       }
     }
   }
-#endif

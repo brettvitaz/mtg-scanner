@@ -28,21 +28,17 @@ final class CardFinishTests: XCTestCase {
         openSavedCard()
         assertFinish("Non-foil")
         capture("initial-detail")
+        discardAFinishChange()
+        app.terminate()
+        launch(mode: "resume")
+        openSavedCard()
+        assertFinish("Non-foil")
 
-        app.buttons["card-detail-edit"].tap()
-        XCTAssertTrue(app.buttons["card-edit-save"].appears(within: 5))
-        // The artwork can leave Options below the screen, and the list only creates the switch once it is near.
-        app.collectionViews.firstMatch.swipeUp()
-        let foil = app.switches["card-edit-foil"]
-        XCTAssertTrue(foil.appears(within: 5))
-        XCTAssertTrue(foil.isHittable)
-        XCTAssertEqual(foil.value as? String, "0")
-        // SwiftUI exposes the whole row as a switch; its center is outside the thumb.
-        foil.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
-        XCTAssertTrue(foil.waitUntil("value == '1'", timeout: 5))
+        openEditor()
+        switchFoil()
         capture("editor")
-        app.buttons["card-edit-save"].tap()
-        XCTAssertTrue(foil.disappears(within: 5), "Save must dismiss the editor")
+        saveButton.tap()
+        XCTAssertTrue(saveButton.disappears(within: 5), "Save must dismiss the editor")
         assertFinish("Foil")
         capture("saved-detail")
 
@@ -104,11 +100,25 @@ final class CardFinishTests: XCTestCase {
     }
 
     private func switchFoil() {
+        // The artwork can leave Options below the screen, and the list only creates the switch once it is near.
         app.collectionViews.firstMatch.swipeUp()
         let foil = app.switches["card-edit-foil"]
         XCTAssertTrue(foil.appears(within: 5))
+        XCTAssertTrue(foil.isHittable)
+        XCTAssertEqual(foil.value as? String, "0")
+        // SwiftUI exposes the whole row as a switch; its center is outside the thumb.
         foil.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
         XCTAssertTrue(foil.waitUntil("value == '1'", timeout: 5))
+    }
+
+    private func discardAFinishChange() {
+        openEditor()
+        switchFoil()
+        closeButton.tap()
+        XCTAssertTrue(app.buttons["Discard Changes"].appears(within: 5))
+        app.buttons["Discard Changes"].tap()
+        XCTAssertTrue(saveButton.disappears(within: 5))
+        assertFinish("Non-foil")
     }
 
     private func swipeEditorDown() {
@@ -126,46 +136,6 @@ final class CardFinishTests: XCTestCase {
         }
         XCTAssertTrue(app.buttons["Discard Changes"].disappears(within: 5))
         XCTAssertTrue(saveButton.exists)
-    }
-
-    func testOfflineStationToggleStartsOffAndPersistsAfterRelaunch() {
-        closeAppAtEnd()
-        addTeardownBlock { @MainActor [app, runID] in
-            app.terminate()
-            app.launchEnvironment["UI_TEST_RUN_ID"] = runID
-            app.launchEnvironment["UI_TEST_MODE"] = "cleanup"
-            app.launch()
-            XCTAssertTrue(app.staticTexts["ui-test-cleanup"].appears(within: 10))
-        }
-        launch(mode: "fresh")
-        let toggle = openOfflineRecognitionToggle()
-        XCTAssertEqual(toggle.value as? String, "0")
-        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
-        XCTAssertTrue(toggle.waitUntil("value == '1'", timeout: 5))
-        capture("offline-station-recognition-opt-in")
-
-        app.terminate()
-        launch(mode: "resume")
-        XCTAssertEqual(openOfflineRecognitionToggle().value as? String, "1")
-        capture("offline-station-recognition-relaunched")
-    }
-
-    private func openOfflineRecognitionToggle() -> XCUIElement {
-        let settings = app.buttons["ui-test-settings"]
-        XCTAssertTrue(settings.appears(within: 10))
-        settings.tap()
-        let toggle = app.switches["debug-offline-station-recognition"]
-        // A switch is hittable with only its top edge on screen, where taps would miss it.
-        let window = app.windows.firstMatch.frame
-        for _ in 0..<8 where !toggle.isOnScreen || !window.contains(toggle.frame) {
-            // Drag in the margin: a slider under the finger would keep the page from scrolling.
-            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.75))
-            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.35))
-            start.press(forDuration: 0.05, thenDragTo: end)
-        }
-        XCTAssertTrue(toggle.isHittable)
-        XCTAssertTrue(window.contains(toggle.frame), "The whole switch must be on screen")
-        return toggle
     }
 
     /// Call before adding other teardown blocks: the first one added runs last, and it runs even when a check in

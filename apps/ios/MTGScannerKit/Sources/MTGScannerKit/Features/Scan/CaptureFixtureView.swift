@@ -42,7 +42,8 @@ private final class CaptureFixtureState {
             recognize: { _, _, _, _ in throw URLError(.notConnectedToInternet) },
             recognizeBatch: { _, _, _ in throw URLError(.notConnectedToInternet) }
         ),
-        identifiedCardsViewModel: IdentifiedCardsViewModel(displayDuration: 60)
+        identifiedCardsViewModel: IdentifiedCardsViewModel(displayDuration: 60),
+        cropImage: { image, _ in CardCropResult(crops: [image], detectedCount: 1) }
     )
     var station: AutoScanViewModel { table }
     let tableDetection = CardDetectionViewModel()
@@ -129,13 +130,13 @@ private final class CaptureFixtureState {
         }
         Task { [weak self] in
             guard let self else { return }
-            await model.enqueueCapturedImage(card, cropEnabled: false)
+            await model.enqueueCapturedImage(card)
             model.recognitionQueue.cancelAll()
             seedStation(model)
             seedZoom(mode: mode)
             if route == "capture-station-error" {
                 model.recognitionQueue.maxConcurrent = 1
-                await model.enqueueCapturedImage(card, cropEnabled: false)
+                model.recognitionQueue.enqueue(image: card, apiBaseURL: "", modelContext: nil)
             }
             await seedRecognition(model)
         }
@@ -152,7 +153,7 @@ private final class CaptureFixtureState {
         }
         if route == "capture-recognition-stack" || route == "capture-recognition-processing" {
             model.recognitionQueue.maxConcurrent = 0
-            for _ in 0..<3 { await model.enqueueCapturedImage(card, cropEnabled: false) }
+            for _ in 0..<3 { await model.enqueueCapturedImage(card) }
         }
         guard route != "capture-recognition-processing" else { return }
         model.recognitionQueue.onCardIdentified?(

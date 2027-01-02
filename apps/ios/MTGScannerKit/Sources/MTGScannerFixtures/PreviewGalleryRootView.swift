@@ -85,6 +85,7 @@ public struct PreviewGalleryRootView: View {
                let data = try? Data(contentsOf: resource) {
                 ResultScanFixtureView(route: route, scanData: data)
             }
+        case "foil-marks": FoilMarkFixtureView()
         case "verify", "verify-results", "verify-printings", "verify-summary":
             if let resource = Bundle.module.url(forResource: "ResultScanSample", withExtension: "jpg"),
                let data = try? Data(contentsOf: resource) {

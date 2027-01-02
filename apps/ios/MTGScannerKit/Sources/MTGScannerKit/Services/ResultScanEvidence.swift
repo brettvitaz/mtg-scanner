@@ -42,7 +42,6 @@ extension CollectionItem {
         }
     }
 
-#if DEBUG
     /// Keeps the scan without a recognition snapshot, so correcting the card never sends it to the server.
     func attachOfflineResultEvidence(payload: RecognitionImagePayload) {
         resultScanJPEG = payload.contentType == "image/jpeg"
@@ -50,7 +49,6 @@ extension CollectionItem {
             : ResultScanEvidence.prepare(image: payload.displayImage)
         originalRecognition = nil
     }
-#endif
 
     func clearResultEvidence() {
         resultScanJPEG = nil

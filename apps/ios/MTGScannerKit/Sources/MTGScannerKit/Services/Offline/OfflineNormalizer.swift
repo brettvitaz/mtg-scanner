@@ -1,5 +1,4 @@
-#if DEBUG
-  import Foundation
+import Foundation
 
   final class OfflineNormalizer {
     private struct Table: Decodable {
@@ -63,4 +62,3 @@
       return left < ranges.count && ranges[left][0] <= value
     }
   }
-#endif

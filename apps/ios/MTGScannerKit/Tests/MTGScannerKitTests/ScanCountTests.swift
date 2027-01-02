@@ -69,6 +69,12 @@ final class ScanCountTests: XCTestCase {
 }
 
 @MainActor
+func makeScanCountPhoto() -> RecognitionImagePayload {
+    let image = UIGraphicsImageRenderer(size: CGSize(width: 8, height: 8)).image { _ in }
+    return .cameraCapture(image: image, data: Data([1]))
+}
+
+@MainActor
 func makeScanCountContext() throws -> ModelContext {
     let schema = Schema([CollectionItem.self, CardCollection.self, Deck.self, RecognitionFeedbackEvent.self])
     let container = try ModelContainer(for: schema, configurations: ModelConfiguration(isStoredInMemoryOnly: true))

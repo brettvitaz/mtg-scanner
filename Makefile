@@ -12,7 +12,13 @@ IOS_TEST_DESTINATION ?= id=$(IOS_TEST_SIMULATOR_ID)
 IOS_TEST_FILTER ?=
 IOS_TEST_DERIVED_DATA ?=
 ios_test_options = $(patsubst %,-only-testing:'%',$(IOS_TEST_FILTER)) \
-	$(if $(IOS_TEST_DERIVED_DATA),-derivedDataPath '$(IOS_TEST_DERIVED_DATA)')
+	$(if $(IOS_TEST_DERIVED_DATA),-derivedDataPath '$(IOS_TEST_DERIVED_DATA)') $(photo_test_options)
+# The photo tests are left out unless card detection or cropping changed since main. Set to 1 to always run them.
+IOS_PHOTO_TESTS ?=
+find_photo_test_options = $(eval photo_test_options := $(if $(IOS_PHOTO_TESTS)$(IOS_TEST_FILTER)$(filter-out \
+	MTGScannerKitTests,$(IOS_TEST_SCHEME)),,$(shell python3 scripts/ios_photo_tests.py)))
+note_photo_tests = $(if $(photo_test_options),@echo 'Photo tests SKIPPED: card detection and cropping are the same \
+	as on main. To run them too: make $@ IOS_PHOTO_TESTS=1')
 # xcodebuild reports success when a filter matches nothing.
 check_ios_test_filter = @python3 scripts/check_ios_test_filter.py $(patsubst %,'%',$(1))
 IOS_TEST_CURRENT_DEVICE ?= iPhone 17
@@ -60,11 +66,14 @@ ios-build:
 	  -resultBundlePath $(IOS_SOURCEKIT_RESULT_BUNDLE) build
 
 ios-test:
+	$(find_photo_test_options)
 	$(call check_ios_test_filter,$(IOS_TEST_FILTER))
+	$(note_photo_tests)
 	./scripts/with-card-model.sh xcodebuild test \
 	  -workspace apps/ios/MTGScanner.xcworkspace -scheme $(IOS_TEST_SCHEME) \
 	  -destination '$(IOS_TEST_DESTINATION)' $(ios_test_options) \
 	  ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO
+	$(note_photo_tests)
 
 ios-ui-test:
 	$(call check_ios_test_filter,$(IOS_UI_TEST_FILTER))
@@ -80,18 +89,24 @@ ios-test-all:
 	./scripts/with-card-model.sh ./scripts/test-ios-all.sh
 
 ios-test-current:
+	$(find_photo_test_options)
 	$(call check_ios_test_filter,$(IOS_TEST_FILTER))
+	$(note_photo_tests)
 	./scripts/with-card-model.sh xcodebuild test \
 	  -workspace apps/ios/MTGScanner.xcworkspace -scheme $(IOS_TEST_SCHEME) \
 	  -destination '$(IOS_TEST_CURRENT_DESTINATION)' $(ios_test_options) \
 	  ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO
+	$(note_photo_tests)
 
 ios-test-tablet:
+	$(find_photo_test_options)
 	$(call check_ios_test_filter,$(IOS_TEST_FILTER))
+	$(note_photo_tests)
 	./scripts/with-card-model.sh xcodebuild test \
 	  -workspace apps/ios/MTGScanner.xcworkspace -scheme $(IOS_TEST_SCHEME) \
 	  -destination '$(IOS_TEST_TABLET_DESTINATION)' $(ios_test_options) \
 	  ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO
+	$(note_photo_tests)
 
 ios-test-matrix: ios-test ios-test-current ios-test-tablet
 

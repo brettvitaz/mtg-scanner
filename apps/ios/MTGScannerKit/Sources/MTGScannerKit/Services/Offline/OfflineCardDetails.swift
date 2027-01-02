@@ -1,6 +1,5 @@
-#if DEBUG
-  import Foundation
-  import SwiftData
+import Foundation
+import SwiftData
 
   /// What the server adds to a recognized card, kept in the app so that local results are saved the same way.
   struct OfflineCardDetails: Sendable {
@@ -59,9 +58,12 @@
         }.first
       }
     }
+  }
 
-    // MARK: - Cards saved by earlier builds
+  // MARK: - Cards saved by earlier builds
 
+#if DEBUG
+  extension OfflineCardDetails {
     @MainActor
     static func completeSavedCards(in context: ModelContext) {
       guard let table = Table.bundled() else { return }

@@ -84,11 +84,13 @@ struct RectangleFilter {
     /// the art's size.
     static let smallestShareInPair: CGFloat = 0.85
     static let overlapInPair: CGFloat = 0.1
-    /// One of two cards side by side fills its half of the outline around both: this much of the long and the short
-    /// side, and up to this close to the end. Art and text boxes lie further inside or are shorter.
+    /// One of two cards side by side fills its half of the outline around both, though Vision often draws it too
+    /// small: it covers this much of the long side, and starts this close to the end. Art and text boxes start further
+    /// inside or are shorter.
     static let lengthOfHalf: ClosedRange<CGFloat> = 0.4...0.55
-    static let smallestSpanOfHalf: CGFloat = 0.85
-    static let largestGapBesideHalf: CGFloat = 0.07
+    static let largestGapBesideHalf: CGFloat = 0.065
+    /// The smallest share of the outline around two cards that the text box of one of them covers.
+    static let smallestPartOfPair: CGFloat = 0.06
     /// Art and text boxes span most of a card's short side. Cards on a mat or a page span less of it.
     static let partSpan: CGFloat = 0.7
     static let bufferAspectRatio: CGFloat = 1920.0 / 1080.0
@@ -270,8 +272,20 @@ private extension RectangleFilter {
         guard containmentRatio(of: part.boundingBox, in: outline.boundingBox) >= containmentThreshold
         else { return false }
         let (long, short) = extent(of: part, in: outline)
-        return lengthOfHalf.contains(long.length) && short.length >= smallestSpanOfHalf
+        return lengthOfHalf.contains(long.length) && short.length >= partSpan
             && min(long.lowerBound, 1 - long.upperBound) <= largestGapBesideHalf
+    }
+
+    /// Art and text boxes lie across their own card. One that lies along the outline and in one half of it belongs to
+    /// one of two cards side by side.
+    private static func liesAlongHalf(_ part: VNRectangleObservation, of outline: VNRectangleObservation) -> Bool {
+        let share = area(of: part.boundingBox) / max(area(of: outline.boundingBox), .leastNormalMagnitude)
+        guard share >= smallestPartOfPair, share <= largestPartOfCard,
+              containmentRatio(of: part.boundingBox, in: outline.boundingBox) >= containmentThreshold
+        else { return false }
+        let long = extent(of: part, in: outline).long
+        return isParallel(part, to: outline)
+            && (long.upperBound <= lengthOfHalf.upperBound || long.lowerBound >= 1 - lengthOfHalf.upperBound)
     }
 
     private static func withoutPairs(_ parts: [VNRectangleObservation]) -> [VNRectangleObservation] {
@@ -346,10 +360,12 @@ private extension RectangleFilter {
     ) -> Bool {
         if isUprightCard(obs, isLandscape: isLandscape) { return true }
         guard liesAcross(obs, isLandscape: isLandscape) else { return false }
-        if modelCards.contains(where: { Self.iou($0, obs.boundingBox) >= Self.overlapWithModelCard }) { return true }
-        // Two cards side by side have a card's shape too. Vision may find both as one and only one of them by itself.
-        guard !all.contains(where: { Self.isHalf($0, of: obs) }) else { return false }
-        return Self.turnOfLongSide(of: obs, isLandscape: isLandscape) <= Self.largestTurnWithoutSign
+        // Two cards side by side have a card's shape too.
+        guard !all.contains(where: { Self.isHalf($0, of: obs) || Self.liesAlongHalf($0, of: obs) }) else {
+            return false
+        }
+        return modelCards.contains { Self.iou($0, obs.boundingBox) >= Self.overlapWithModelCard }
+            || Self.turnOfLongSide(of: obs, isLandscape: isLandscape) <= Self.largestTurnWithoutSign
             || !Self.parts(of: obs, among: all).isEmpty
     }
 
@@ -525,6 +541,16 @@ private extension RectangleFilter {
         let long = length(sides.width) > length(sides.height) ? sides.width : sides.height
         let (up, across) = isLandscape ? (long.dy, long.dx) : (long.dx, long.dy)
         return atan2(abs(across), abs(up))
+    }
+
+    static func isParallel(_ one: VNRectangleObservation, to other: VNRectangleObservation) -> Bool {
+        func longSide(_ outline: VNRectangleObservation) -> CGVector {
+            let sides = sidesInPixels(of: outline)
+            return length(sides.width) > length(sides.height) ? sides.width : sides.height
+        }
+        let first = longSide(one), second = longSide(other)
+        // The cosine of 45 degrees.
+        return abs(first.dx * second.dx + first.dy * second.dy) > length(first) * length(second) * 0.5.squareRoot()
     }
 
     /// Where the part lies along the card's long and short side, from 0 to 1, also when the card is turned.

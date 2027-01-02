@@ -70,7 +70,7 @@ final class TurnedCardOutlineTests: XCTestCase {
         let pair = CGSize(width: cardSize.width * 2 + 12, height: cardSize.height)
         for isLandscape in [false, true] {
             for angle in stride(from: -40.0, through: 40, by: 10) {
-                for size in [cardSize, CGSize(width: cardSize.width * 0.9, height: cardSize.height * 0.92)] {
+                for size in [cardSize, CGSize(width: cardSize.width * 0.93, height: cardSize.height * 0.79)] {
                     let both = turnedOutline(pair, by: angle, isLandscape: isLandscape)
                     let first = turnedOutline(
                         size, aside: -(cardSize.width + 12) / 2, by: angle, isLandscape: isLandscape)
@@ -80,6 +80,24 @@ final class TurnedCardOutlineTests: XCTestCase {
 
                     XCTAssertEqual(found.count, 1, message)
                     XCTAssertTrue(found.first === first, message)
+                }
+            }
+        }
+    }
+
+    /// At 1 mm apart, Vision often finds neither card, but their art or text boxes.
+    func testArtShowsThatAnOutlineIsAroundTwoCards() {
+        let pair = CGSize(width: cardSize.width * 2 + 4, height: cardSize.height)
+        for isLandscape in [false, true] {
+            for angle in stride(from: -40.0, through: 40, by: 10) {
+                for (size, above) in [(artSize, 64), (textSize, -90)] as [(CGSize, CGFloat)] {
+                    let both = turnedOutline(pair, by: angle, isLandscape: isLandscape)
+                    let inside = turnedOutline(
+                        size, above: above, aside: cardSize.width / 2 + 2, by: angle, isLandscape: isLandscape)
+
+                    let found = filter.filter([both, inside], isLandscape: isLandscape)
+
+                    XCTAssertFalse(found.contains { $0 === both }, "\(angle) degrees, landscape \(isLandscape)")
                 }
             }
         }

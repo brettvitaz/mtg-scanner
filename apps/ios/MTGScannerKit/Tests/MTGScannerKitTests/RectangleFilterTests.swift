@@ -165,8 +165,9 @@ final class RectangleFilterTests: XCTestCase {
             let isTall = !isLandscape
             let size = isTall ? CGSize(width: card.width * 0.84, height: card.height * 0.44)
                 : CGSize(width: card.width * 0.44, height: card.height * 0.84)
-            let art = makeObservation(
-                box: CGRect(origin: CGPoint(x: card.minX + 0.005, y: card.minY + 0.01), size: size), confidence: 0.9)
+            let corner = CGPoint(
+                x: card.minX + card.width * (isTall ? 0.08 : 0.1), y: card.minY + card.height * (isTall ? 0.1 : 0.08))
+            let art = makeObservation(box: CGRect(origin: corner, size: size), confidence: 0.9)
             XCTAssertEqual(filter.filter([art], isLandscape: isLandscape).count, 1, "The art alone looks like a card")
 
             let found = filter.filter([makeObservation(box: card, confidence: 0.9), art], isLandscape: isLandscape)
@@ -204,7 +205,7 @@ final class RectangleFilterTests: XCTestCase {
 
     func testArtAndTextBoxOfATurnedCardAreNoPair() {
         let card = CGRect(x: 0.2, y: 0.2, width: 0.12, height: 0.298)
-        let art = CGRect(x: 0.21, y: 0.21, width: card.width * 0.84, height: card.height * 0.44)
+        let art = CGRect(x: 0.21, y: 0.23, width: card.width * 0.84, height: card.height * 0.44)
         let textBox = CGRect(x: 0.21, y: 0.37, width: card.width * 0.84, height: card.height * 0.31)
 
         let found = filter.filter(

@@ -84,13 +84,15 @@ struct RectangleFilter {
     /// the art's size.
     static let smallestShareInPair: CGFloat = 0.85
     static let overlapInPair: CGFloat = 0.1
-    /// One of two cards side by side fills its half of the outline around both, though Vision often draws it too
-    /// small: it covers this much of the long side, and starts this close to the end. Art and text boxes start further
-    /// inside or are shorter.
+    /// One of two cards side by side fills its half of the outline around both: it covers this much of the long and
+    /// the short side, and starts this close to the end. Vision often draws it narrower, but the art and name of a
+    /// single card then look the same, so such a find says nothing.
     static let lengthOfHalf: ClosedRange<CGFloat> = 0.4...0.55
+    static let smallestSpanOfHalf: CGFloat = 0.85
     static let largestGapBesideHalf: CGFloat = 0.065
-    /// The smallest share of the outline around two cards that the text box of one of them covers.
-    static let smallestPartOfPair: CGFloat = 0.06
+    /// The text box of one of the two cards covers at least this much of the outline, and of its long side.
+    static let smallestPartOfPair: CGFloat = 0.115
+    static let shortestPartOfPair: CGFloat = 0.36
     /// Art and text boxes span most of a card's short side. Cards on a mat or a page span less of it.
     static let partSpan: CGFloat = 0.7
     static let frameSize = CGSize(width: 1920, height: 1080)
@@ -270,23 +272,24 @@ private extension RectangleFilter {
         })
     }
 
-    private static func isHalf(_ part: VNRectangleObservation, of outline: VNRectangleObservation) -> Bool {
+    private static func isHalf(
+        _ part: VNRectangleObservation, of outline: VNRectangleObservation, minimumSpan: CGFloat = smallestSpanOfHalf
+    ) -> Bool {
         guard containmentRatio(of: part.boundingBox, in: outline.boundingBox) >= containmentThreshold
         else { return false }
         let (long, short) = extent(of: part, in: outline)
-        return lengthOfHalf.contains(long.length) && short.length >= partSpan
+        return lengthOfHalf.contains(long.length) && short.length >= minimumSpan
             && min(long.lowerBound, 1 - long.upperBound) <= largestGapBesideHalf
     }
 
     /// Art and text boxes lie across their own card. One that lies along the outline and in one half of it belongs to
     /// one of two cards side by side.
     private static func liesAlongHalf(_ part: VNRectangleObservation, of outline: VNRectangleObservation) -> Bool {
-        let share = area(of: part.boundingBox) / max(area(of: outline.boundingBox), .leastNormalMagnitude)
-        guard share >= smallestPartOfPair, share <= largestPartOfCard,
-              containmentRatio(of: part.boundingBox, in: outline.boundingBox) >= containmentThreshold
+        guard containmentRatio(of: part.boundingBox, in: outline.boundingBox) >= containmentThreshold
         else { return false }
-        let long = extent(of: part, in: outline).long
-        return isParallel(part, to: outline)
+        let (long, short) = extent(of: part, in: outline)
+        return long.length >= shortestPartOfPair && long.length * short.length >= smallestPartOfPair
+            && isParallel(part, to: outline)
             && (long.upperBound <= lengthOfHalf.upperBound || long.lowerBound >= 1 - lengthOfHalf.upperBound)
     }
 
@@ -368,7 +371,7 @@ private extension RectangleFilter {
         }
         return modelCards.contains { Self.iou($0, obs.boundingBox) >= Self.overlapWithModelCard }
             || Self.turnOfLongSide(of: obs, isLandscape: isLandscape) <= Self.largestTurnWithoutSign
-            || !Self.parts(of: obs, among: all).isEmpty
+            || Self.parts(of: obs, among: all).contains { !Self.isHalf($0, of: obs, minimumSpan: Self.partSpan) }
     }
 
     private func isUprightCard(_ obs: VNRectangleObservation, isLandscape: Bool) -> Bool {

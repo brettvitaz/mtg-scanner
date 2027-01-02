@@ -15,8 +15,6 @@
 		A00000000000000000000105 /* ScanView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000205 /* ScanView.swift */; };
 		A00000000000000000000106 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000206 /* SettingsView.swift */; };
 		A00000000000000000000107 /* RecognitionModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000207 /* RecognitionModels.swift */; };
-		A00000000000000000000108 /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000208 /* APIClient.swift */; };
-		A00000000000000000000109 /* AppConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000209 /* AppConfig.swift */; };
 		A0000000000000000000010B /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000020C /* Assets.xcassets */; };
 		A0000000000000000000010C /* CardCropService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000020D /* CardCropService.swift */; };
 		A00000000000000000000110 /* DetectedCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000210 /* DetectedCard.swift */; };
@@ -34,8 +32,6 @@
 		A00000000000000000000190 /* DetectedCardTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000290 /* DetectedCardTests.swift */; };
 		A00000000000000000000191 /* RectangleFilterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000291 /* RectangleFilterTests.swift */; };
 		A00000000000000000000193 /* DetectionOverlayRendererTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000293 /* DetectionOverlayRendererTests.swift */; };
-		A00000000000000000000194 /* AppModelCropToggleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000294 /* AppModelCropToggleTests.swift */; };
-		A00000000000000000000195 /* APIClientHealthTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000295 /* APIClientHealthTests.swift */; };
 		A00000000000000000000196 /* ZoomFactorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000296 /* ZoomFactorTests.swift */; };
 		A00000000000000000000197 /* ZoomPresetTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000297 /* ZoomPresetTests.swift */; };
 		A00000000000000000000123 /* ZoomPresetControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000223 /* ZoomPresetControl.swift */; };
@@ -126,8 +122,6 @@
 		A00000000000000000000205 /* ScanView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanView.swift; sourceTree = "<group>"; };
 		A00000000000000000000206 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		A00000000000000000000207 /* RecognitionModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecognitionModels.swift; sourceTree = "<group>"; };
-		A00000000000000000000208 /* APIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIClient.swift; sourceTree = "<group>"; };
-		A00000000000000000000209 /* AppConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppConfig.swift; sourceTree = "<group>"; };
 		A0000000000000000000020C /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		A0000000000000000000020D /* CardCropService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardCropService.swift; sourceTree = "<group>"; };
 		A00000000000000000000210 /* DetectedCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DetectedCard.swift; sourceTree = "<group>"; };
@@ -146,8 +140,6 @@
 		A00000000000000000000290 /* DetectedCardTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DetectedCardTests.swift; sourceTree = "<group>"; };
 		A00000000000000000000291 /* RectangleFilterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RectangleFilterTests.swift; sourceTree = "<group>"; };
 		A00000000000000000000293 /* DetectionOverlayRendererTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DetectionOverlayRendererTests.swift; sourceTree = "<group>"; };
-		A00000000000000000000294 /* AppModelCropToggleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModelCropToggleTests.swift; sourceTree = "<group>"; };
-		A00000000000000000000295 /* APIClientHealthTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIClientHealthTests.swift; sourceTree = "<group>"; };
 		A00000000000000000000296 /* ZoomFactorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZoomFactorTests.swift; sourceTree = "<group>"; };
 		A00000000000000000000297 /* ZoomPresetTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZoomPresetTests.swift; sourceTree = "<group>"; };
 		A00000000000000000000223 /* ZoomPresetControl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZoomPresetControl.swift; sourceTree = "<group>"; };
@@ -339,7 +331,6 @@
 		A00000000000000000000014 /* Services */ = {
 			isa = PBXGroup;
 			children = (
-				A00000000000000000000208 /* APIClient.swift */,
 				A0000000000000000000020D /* CardCropService.swift */,
 				B00000000000000000000001 /* ExportService.swift */,
 			);
@@ -350,7 +341,6 @@
 			isa = PBXGroup;
 			children = (
 				A0000000000000000000020C /* Assets.xcassets */,
-				A00000000000000000000209 /* AppConfig.swift */,
 				A00000000000000000000280 /* Info.plist */,
 				C000000000000000000002A0 /* MTGCardDetector.mlpackage */,
 			);
@@ -475,8 +465,6 @@
 				A00000000000000000000290 /* DetectedCardTests.swift */,
 				A00000000000000000000291 /* RectangleFilterTests.swift */,
 				A00000000000000000000293 /* DetectionOverlayRendererTests.swift */,
-				A00000000000000000000294 /* AppModelCropToggleTests.swift */,
-				A00000000000000000000295 /* APIClientHealthTests.swift */,
 				A00000000000000000000296 /* ZoomFactorTests.swift */,
 				A00000000000000000000297 /* ZoomPresetTests.swift */,
 				A00000000000000000000298 /* CollectionModelsTests.swift */,

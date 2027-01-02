@@ -2,21 +2,19 @@ import Foundation
 import UIKit
 import UniformTypeIdentifiers
 
-/// Image plus the exact bytes that should be uploaded for recognition.
+/// Image plus the exact bytes to recognize and keep.
 struct RecognitionImagePayload: @unchecked Sendable {
     static let generatedJPEGQuality: CGFloat = 0.97
 
     let displayImage: UIImage
     let uploadData: Data
     let contentType: String
-    let preferredFilenameExtension: String
 
     static func cameraCapture(image: UIImage, data: Data) -> RecognitionImagePayload {
         RecognitionImagePayload(
             displayImage: image,
             uploadData: data,
-            contentType: "image/jpeg",
-            preferredFilenameExtension: "jpg"
+            contentType: "image/jpeg"
         )
     }
 
@@ -29,8 +27,7 @@ struct RecognitionImagePayload: @unchecked Sendable {
             return RecognitionImagePayload(
                 displayImage: image,
                 uploadData: data,
-                contentType: "image/jpeg",
-                preferredFilenameExtension: "jpg"
+                contentType: "image/jpeg"
             )
         }
 
@@ -38,8 +35,7 @@ struct RecognitionImagePayload: @unchecked Sendable {
             return RecognitionImagePayload(
                 displayImage: image,
                 uploadData: data,
-                contentType: "image/png",
-                preferredFilenameExtension: "png"
+                contentType: "image/png"
             )
         }
 
@@ -51,8 +47,7 @@ struct RecognitionImagePayload: @unchecked Sendable {
         return RecognitionImagePayload(
             displayImage: image,
             uploadData: uploadData,
-            contentType: "image/jpeg",
-            preferredFilenameExtension: "jpg"
+            contentType: "image/jpeg"
         )
     }
 

@@ -76,7 +76,7 @@ func makeScanCountPhoto() -> RecognitionImagePayload {
 
 @MainActor
 func makeScanCountContext() throws -> ModelContext {
-    let schema = Schema([CollectionItem.self, CardCollection.self, Deck.self, RecognitionFeedbackEvent.self])
+    let schema = Schema([CollectionItem.self, CardCollection.self, Deck.self])
     let container = try ModelContainer(for: schema, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
     let context = ModelContext(container)
     context.autosaveEnabled = false

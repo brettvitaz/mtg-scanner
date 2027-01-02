@@ -12,7 +12,7 @@ final class UndoDeleteTabTests: XCTestCase {
 
     func testUndoAppearsInResultsAndRestoresTheCard() async throws {
         let container = try ModelContainer(
-            for: CollectionItem.self, CardCollection.self, Deck.self, RecognitionFeedbackEvent.self,
+            for: CollectionItem.self, CardCollection.self, Deck.self,
             configurations: ModelConfiguration(isStoredInMemoryOnly: true)
         )
         Self.containers.append(container)
@@ -31,18 +31,18 @@ final class UndoDeleteTabTests: XCTestCase {
             .environment(app).environment(library).environment(\.scenePhase, .active).modelContainer(container)
         let window = makeScanCountWindow(view: view)
         defer { closeScanCountWindow(window) }
-        try await waitForFeedback { bottomInset(in: window) > 0 }
+        try await waitForResult { bottomInset(in: window) > 0 }
         let inset = bottomInset(in: window)
 
         app.deleteUndo.register([item], in: .results)
         context.delete(item)
         try context.save()
         // The button takes at least the height of a finger from the list.
-        try await waitForFeedback { bottomInset(in: window) >= inset + 44 }
+        try await waitForResult { bottomInset(in: window) >= inset + 44 }
 
         let deletion = try XCTUnwrap(app.deleteUndo.deletion(in: .results))
         try app.deleteUndo.restore(in: .results, deletionID: deletion.id, context: context, commit: context.save)
-        try await waitForFeedback { bottomInset(in: window) == inset }
+        try await waitForResult { bottomInset(in: window) == inset }
         XCTAssertEqual(try context.fetch(FetchDescriptor<CollectionItem>()).count, 2)
     }
 

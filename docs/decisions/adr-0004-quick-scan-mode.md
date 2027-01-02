@@ -1,6 +1,11 @@
 # ADR-0004: Quick Scan Mode Design
 
-**Status:** Accepted  
+**Status:** Partly replaced. This mode is now called Station. [ADR 0008](adr-0008-station-motion-reference.md) changed how
+it notices a new card, and recognition moves from the server to the phone. See [Station](README.md#station).
+Checked against the code on 2027-01-01: still in use is the idea that a capture needs both a visible card and motion.
+Obsolete are the single motion threshold (kept only as a debugging option) and the calls to the server. The queue and
+its one retry now serve recognition on the phone.
+
 **Date:** 2026-03-31  
 **Author:** Quick Scan Feature Implementation
 

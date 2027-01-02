@@ -26,11 +26,11 @@ and shown in card details. Reset clears this filter along with the other filters
 
 **Filter → Match Confidence → Show low-confidence matches** includes only cards whose detail
 page says **Card uncertain** or **Printing uncertain**. On-phone recognition says which of
-the two it could not settle; a server match with a confidence below 85% says Card uncertain.
+the two it could not settle.
 Accepting the card in Verify or saving an edit confirms it, so it leaves the filtered list;
 changing only the finish from the list does not.
-Manually added and imported cards count as confirmed. So do cards the server recognized
-before its confidence was used here. When copies of a card are combined into one row, the
+Manually added and imported cards count as confirmed. So do older cards from
+the former server whose confidence was never saved. When copies of a card are combined into one row, the
 row is confirmed if any of them was. Undoing a list operation brings the mark back.
 
 Price bounds use normal text fields: cursor edits, selection, and paste leave the
@@ -56,7 +56,7 @@ Reopening loads committed bounds.
 ## Where prices come from
 
 `CardKingdomPriceStore` keeps Card Kingdom’s public price list on the phone, so prices
-work without the server or a signal. The app checks for a new list when the last check is
+work without a signal. The app checks for a new list when the last check is
 more than a day old, and downloads it (about 48 MB) only if it has changed. This uses
 Wi-Fi only, not cellular, hotspots or Low Data Mode. A failed update keeps the last list
 and is tried again after 30 minutes at the earliest.
@@ -72,8 +72,8 @@ Send to Card Kingdom page keeps the totals it opened with.
 
 With a list on the phone, only the exact printing counts. A card that isn’t in the list, or
 has no Scryfall ID, loses its saved price, so an old price never sits under a newer date.
-Until the first list has been downloaded, prices come from the server. Failed refreshes
-retain cached data, and responses for an old identity or deleted item are discarded.
+Until the first list has been downloaded, new cards show no price, and cards that already
+have one keep it. Results for an old identity or a deleted item are discarded.
 
 Availability reflects the date of the list, not a live checkout guarantee. Existing stores
 migrate with unknown buying quantities until a successful lookup populates them.

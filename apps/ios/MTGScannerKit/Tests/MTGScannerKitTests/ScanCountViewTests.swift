@@ -10,7 +10,7 @@ final class ScanCountViewTests: XCTestCase {
         let app = AppModel()
         let context = try makeScanCountContext()
         app.modelContext = context
-        let queue = RecognitionQueue(recognizeOffline: { _, _ in
+        let queue = RecognitionQueue(recognize: { _, _ in
             OfflineScan(card: RecognizedCard(title: "Island", edition: "Test"))
         })
         let model = AutoScanViewModel(

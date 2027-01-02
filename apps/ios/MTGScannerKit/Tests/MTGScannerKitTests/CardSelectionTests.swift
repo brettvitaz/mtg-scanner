@@ -98,7 +98,7 @@ final class CardSelectionTests: XCTestCase {
             closeScanCountWindow(window)
             installed = nil
         }
-        try await waitForFeedback { installed?.shown.isEmpty == false }
+        try await waitForResult { installed?.shown.isEmpty == false }
         try checkTransfers(of: XCTUnwrap(installed), expecting: "The One Ring")
     }
 

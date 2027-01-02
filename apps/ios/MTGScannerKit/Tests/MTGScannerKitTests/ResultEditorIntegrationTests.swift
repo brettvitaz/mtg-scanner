@@ -32,8 +32,9 @@ final class ResultEditorIntegrationTests: FeedbackIntegrationTestCase {
         try await waitForFeedback { (try? context.fetchCount(FetchDescriptor<RecognitionFeedbackEvent>())) == 0 }
     }
 
+    /// The question that a changed card brings up, and discarding, need a real screen: see `CardFinishTests`.
     func testProductionEditorCancelAndUnchangedSaveDoNotCapture() async throws {
-        for cancel in [true, false] {
+        for (title, changed) in [("Cancel", true), ("Cancel", false), ("Save", false)] {
             let (context, item) = try feedbackFixture()
             let recorder = FeedbackRecorder()
             recorder.acknowledge = true
@@ -42,11 +43,11 @@ final class ResultEditorIntegrationTests: FeedbackIntegrationTestCase {
             let draft = CardEditDraft(card: item.toRecognizedCard())
             let window = try await editor(item, draft: draft, context: context, app: app)
             defer { closeFeedbackEditorWindow(window) }
-            draft.isFoil = cancel
-            let title = cancel ? "Cancel" : "Save"
+            draft.isFoil = changed
             try activateFeedbackButton(XCTUnwrap(feedbackToolbarButton(in: window, title: title)))
             await Task.yield()
             XCTAssertFalse(item.foil)
+            XCTAssertFalse(context.hasChanges)
             XCTAssertEqual(try context.fetchCount(FetchDescriptor<RecognitionFeedbackEvent>()), 0)
             XCTAssertTrue(recorder.attempts.isEmpty)
         }

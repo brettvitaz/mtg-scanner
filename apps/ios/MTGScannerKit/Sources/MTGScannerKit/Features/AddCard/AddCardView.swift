@@ -63,7 +63,7 @@ struct AddCardView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button("Cancel") { dismiss() }
+                SheetCloseButton { dismiss() }
             }
         }
         .onChange(of: viewModel.searchText) { _, _ in

@@ -13,6 +13,7 @@ struct EditCardView: View {
     @State private var didSelectInitialImage = false
     @State private var picker: CardEditPicker?
     @State private var showMergeConfirmation = false
+    @State private var showDiscardQuestion = false
 
     var body: some View {
         @Bindable var draft = draft
@@ -45,6 +46,7 @@ struct EditCardView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { editorToolbar }
         }
+        .asksBeforeSwipingAway(draft.hasChanges, isAsking: $showDiscardQuestion)
         .task { await draft.loadFinishes(appModel.finishes) }
         .onAppear {
             guard !didSelectInitialImage else { return }
@@ -74,19 +76,32 @@ struct EditCardView: View {
     @ToolbarContentBuilder
     private var editorToolbar: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
-            Button("Cancel") { dismiss() }
-        }
-        ToolbarItem(placement: .confirmationAction) {
-            Button("Save") {
-                if requiresMerge(draft) {
-                    showMergeConfirmation = true
-                } else {
-                    save(merge: false)
-                }
+            SheetCloseButton {
+                if draft.hasChanges { showDiscardQuestion = true } else { dismiss() }
             }
-            .fontWeight(.semibold)
-            .accessibilityIdentifier("card-edit-save")
+            .discardChangesQuestion(isPresented: $showDiscardQuestion) { dismiss() }
         }
+        if #available(iOS 27, *) {
+            // Keeps Save in sight when the bar runs out of room.
+            ToolbarItem(placement: .topBarPinnedTrailing) { saveButton.buttonStyle(.glassProminent) }
+        } else if #available(iOS 26, *) {
+            ToolbarItem(placement: .confirmationAction) { saveButton.buttonStyle(.glassProminent) }
+        } else {
+            ToolbarItem(placement: .confirmationAction) {
+                saveButton.buttonStyle(.borderedProminent).buttonBorderShape(.circle)
+            }
+        }
+    }
+
+    private var saveButton: some View {
+        Button("Save", systemImage: "checkmark") {
+            if requiresMerge(draft) {
+                showMergeConfirmation = true
+            } else {
+                save(merge: false)
+            }
+        }
+        .accessibilityIdentifier("card-edit-save")
     }
 
     private func save(merge: Bool) {

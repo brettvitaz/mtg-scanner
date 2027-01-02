@@ -23,7 +23,11 @@ struct CardListOperationView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(viewModel.receipt == nil ? "Cancel" : "Done") { dismiss() }
+                    if viewModel.receipt == nil {
+                        SheetCloseButton { dismiss() }
+                    } else {
+                        Button("Done") { dismiss() }
+                    }
                 }
             }
             .navigationDestination(for: CardListPickerRole.self) { role in

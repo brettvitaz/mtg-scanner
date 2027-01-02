@@ -119,8 +119,7 @@ final class VerifyModeTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Retail, $34.99"].exists)
         XCTAssertTrue(app.staticTexts["Buylist, $28.00"].exists)
         let frame = picture.frame
-        app.buttons["verify-more"].tap()
-        app.buttons["verify-delete"].tap()
+        chooseMore("Delete Card", in: app)
         XCTAssertTrue(name("Counterspell", in: app).waitForExistence(timeout: 5))
         XCTAssertTrue(picture.waitForExistence(timeout: 10))
         XCTAssertEqual(picture.frame.midY, frame.midY, accuracy: 1)
@@ -282,8 +281,7 @@ final class VerifyModeTests: XCTestCase {
         let app = launchResults()
         defer { app.terminate() }
         openVerify(in: app)
-        app.buttons["verify-more"].tap()
-        app.buttons["verify-change-card"].tap()
+        chooseMore("Change Card", in: app)
         let field = app.textFields["Card name"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
@@ -301,6 +299,13 @@ final class VerifyModeTests: XCTestCase {
             .withOffset(CGVector(dx: start.x, dy: start.y))
         origin.press(forDuration: 0, thenDragTo: origin.withOffset(distance),
                      withVelocity: .fast, thenHoldForDuration: 0)
+    }
+
+    /// From iOS 27 on, the system makes the menu, with its own identifier and none for the actions in it.
+    private func chooseMore(_ action: String, in app: XCUIApplication) {
+        let more = NSPredicate(format: "identifier IN {'verify-more', 'OverflowBarButtonItem'}")
+        app.navigationBars.buttons.matching(more).firstMatch.tap()
+        app.buttons[action].tap()
     }
 
     private func openVerify(in app: XCUIApplication) {

@@ -130,11 +130,15 @@ struct VerifyView: View {
                     .accessibilityIdentifier("verify-details")
                 if hasSideToolbar {
                     otherActions
-                } else {
+                } else if #unavailable(iOS 27) {
                     Menu("More Options", systemImage: "ellipsis") { otherActions }
                         .accessibilityIdentifier("verify-more")
                 }
             }
+        }
+        // The system's own menu, which also takes buttons that don't fit in the bar.
+        if #available(iOS 27, *), session.current != nil, !hasSideToolbar {
+            ToolbarOverflowMenu { otherActions }
         }
     }
 

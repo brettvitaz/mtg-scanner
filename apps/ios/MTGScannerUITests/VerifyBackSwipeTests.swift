@@ -41,6 +41,8 @@ final class VerifyBackSwipeTests: XCTestCase {
         app.buttons["More options"].tap()
         app.buttons["results-verify"].tap()
         XCTAssertTrue(accept.appears(within: 5))
+        // Swipes made while the page is still opening decide nothing.
+        settle()
     }
 
     private func swipePastTheLastCard() {

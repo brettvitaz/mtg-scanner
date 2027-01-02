@@ -47,7 +47,7 @@ Do not use `swift test` for this iOS package. Use `make`, not plain `xcodebuild 
 
 ```bash
 make ios-test                                                      # unit tests; photo tests only if card detection or cropping changed
-make ios-test IOS_PHOTO_TESTS=1                                    # all unit tests, two to three minutes
+make ios-test IOS_PHOTO_TESTS=1                                    # all unit tests, about three minutes
 make ios-test IOS_TEST_FILTER='MTGScannerKitTests/SplitCardCropTests MTGScannerKitTests/TablePhotoCropTests'
 make ios-test IOS_TEST_DESTINATION='id=<simulator>' IOS_TEST_DERIVED_DATA=<folder>   # beside another task
 ```

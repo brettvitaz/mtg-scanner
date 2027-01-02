@@ -31,6 +31,12 @@ scripts/                     Bootstrap, run, and test helpers
 - Keep filenames and folders obvious for fast navigation.
 - Prefer mocked or fixture-backed behavior until a real dependency is justified.
 
+## Decisions
+
+`docs/decisions/README.md` records what has been decided about the app, who decided it, and what is still open.
+Read the topics you will touch before changing the app. When a decision is made or changes, update that page in the
+same pull request. Never record a proposal as a decision.
+
 ## Supporting rules
 
 `AGENTS.md` is the repository's only instruction-file convention. Nested files
@@ -266,10 +272,10 @@ Do not add provider-specific integrations unless the OpenAI-compatible path prov
 - `docs/project-brief.md` — product goals and current state.
 - `docs/development-workflow.md` — local dev procedures.
 - `docs/feature-workflow.md` — lean feature template for agent threads.
-- `docs/decisions/` — architecture decision records (ADRs).
+- `docs/decisions/README.md` — all app decisions in plain language; the ADRs beside it hold longer technical reasoning.
 - `docs/plans/` — active feature plans.
 
-Update docs alongside code when behavior or configuration changes. Record important architectural decisions as ADRs in `docs/decisions/`.
+Update docs alongside code when behavior or configuration changes. Record decisions in `docs/decisions/README.md`, and add an ADR beside it when the technical reasoning is long.
 
 ## Context compaction rules
 

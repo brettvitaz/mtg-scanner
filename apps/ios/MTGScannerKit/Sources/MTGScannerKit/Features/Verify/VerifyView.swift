@@ -36,6 +36,7 @@ struct VerifyView: View {
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
+        .blocksBackSwipe()
         .toolbar { toolbar }
         .alert("Something went wrong", isPresented: Binding(
             get: { session.errorMessage != nil }, set: { if !$0 { session.errorMessage = nil } }

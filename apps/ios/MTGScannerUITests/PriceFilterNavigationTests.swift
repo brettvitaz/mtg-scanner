@@ -45,11 +45,48 @@ final class PriceFilterNavigationTests: XCTestCase {
         XCTAssertTrue(app.buttons["price-filter-done"].disappears(within: 3))
         let reopened = openFilter(in: app)
         XCTAssertEqual(reopened.value as? String, "0.50")
-        app.buttons["price-filter-reset"].tap()
+        tapResetFilters(in: app)
+        capture("filter-reset")
         XCTAssertEqual(reopened.value as? String, "Any")
         XCTAssertFalse(error(in: app).exists)
         app.buttons["price-filter-done"].tap()
         XCTAssertTrue(app.buttons["price-filter-done"].disappears(within: 3))
+    }
+
+    func testCloseAndSwipePutFiltersBackAndDoneKeepsThem() {
+        continueAfterFailure = false
+        let app = launch("pricing-results")
+        openFilterSheet(in: app)
+        let foil = app.switches["Foil only"]
+        for _ in 0..<8 where !foil.isOnScreen { app.swipeUp() }
+        foil.switches.firstMatch.tap()
+        XCTAssertEqual(foil.value as? String, "1")
+        capture("filter-set")
+        app.buttons["price-filter-done"].tap()
+        XCTAssertTrue(app.buttons["price-filter-done"].disappears(within: 5))
+
+        // Reset and an unfinished price, then X.
+        openFilterSheet(in: app)
+        tapResetFilters(in: app)
+        XCTAssertFalse(app.buttons["price-filter-reset"].isEnabled)
+        let minimum = app.textFields["Min Retail"]
+        minimum.tap()
+        minimum.typeText("1.2.3")
+        app.navigationBars["Filter"].buttons["Cancel"].tap()
+        XCTAssertTrue(app.buttons["price-filter-done"].disappears(within: 5))
+
+        // A valid price still being typed, then a swipe.
+        XCTAssertEqual(openFilter(in: app).value as? String, "Any")
+        minimum.tap()
+        minimum.typeText("5")
+        let bar = app.navigationBars["Filter"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        bar.press(forDuration: 0.05, thenDragTo: bar.withOffset(CGVector(dx: 0, dy: 600)))
+        XCTAssertTrue(app.buttons["price-filter-done"].disappears(within: 5))
+
+        openFilterSheet(in: app)
+        for _ in 0..<8 where !foil.isOnScreen { app.swipeUp() }
+        XCTAssertEqual(foil.value as? String, "1")
+        XCTAssertEqual(revealMinimum(in: app).value as? String, "Any")
     }
 
     func testFirstSeparatorAndHardwareReturn() {
@@ -138,7 +175,13 @@ final class PriceFilterNavigationTests: XCTestCase {
         waitForKeyboardLayout(in: app, allowingIPadKeyboardIssue: true)
         capture("Cleared-focused")
         field.typeText(".50")
-        app.textFields["Max Retail"].tap()
+        let maximum = app.textFields["Max Retail"]
+        if maximum.frame.maxY > app.buttons["price-keyboard-done"].frame.minY {
+            // Smaller screens have it behind the keyboard until the list is scrolled.
+            let start = field.coordinate(withNormalizedOffset: .zero)
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -150)))
+        }
+        maximum.tap()
         XCTAssertEqual(field.value as? String, "0.50")
         XCTAssertEqual(app.textFields["Max Retail"].value as? String, "")
     }
@@ -215,11 +258,21 @@ final class PriceFilterNavigationTests: XCTestCase {
         }
     }
 
+    private func tapResetFilters(in app: XCUIApplication) {
+        let reset = app.buttons["price-filter-reset"]
+        for _ in 0..<8 where !reset.isOnScreen { app.swipeUp() }
+        reset.tap()
+    }
+
     private func openFilter(in app: XCUIApplication) -> XCUIElement {
+        openFilterSheet(in: app)
+        return revealMinimum(in: app)
+    }
+
+    private func openFilterSheet(in app: XCUIApplication) {
         XCTAssertTrue(app.buttons["Sort and Filter"].appears(within: 5))
         app.openListFilter()
         XCTAssertTrue(app.buttons["price-filter-done"].appears(within: 5))
-        return revealMinimum(in: app)
     }
 
     private func revealMinimum(in app: XCUIApplication) -> XCUIElement {

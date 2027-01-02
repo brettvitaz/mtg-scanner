@@ -41,10 +41,14 @@ struct CardSelectionToolbar<Actions: View>: ToolbarContent {
 }
 
 private extension View {
-    /// Blue, as iOS 18 already shows it.
+    /// The same blue circle as the checkmark of a sheet.
     @ViewBuilder
     func prominentInBar() -> some View {
-        if #available(iOS 26, *) { buttonStyle(.glassProminent) } else { self }
+        if #available(iOS 26, *) {
+            buttonStyle(.glassProminent)
+        } else {
+            buttonStyle(.borderedProminent).buttonBorderShape(.circle)
+        }
     }
 }
 

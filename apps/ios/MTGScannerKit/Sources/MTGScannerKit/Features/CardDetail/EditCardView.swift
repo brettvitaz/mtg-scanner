@@ -76,27 +76,13 @@ struct EditCardView: View {
             }
             .discardChangesQuestion(isPresented: $showDiscardQuestion) { dismiss() }
         }
-        if #available(iOS 27, *) {
-            // Keeps Save in sight when the bar runs out of room.
-            ToolbarItem(placement: .topBarPinnedTrailing) { saveButton.buttonStyle(.glassProminent) }
-        } else if #available(iOS 26, *) {
-            ToolbarItem(placement: .confirmationAction) { saveButton.buttonStyle(.glassProminent) }
-        } else {
-            ToolbarItem(placement: .confirmationAction) {
-                saveButton.buttonStyle(.borderedProminent).buttonBorderShape(.circle)
-            }
-        }
-    }
-
-    private var saveButton: some View {
-        Button("Save", systemImage: "checkmark") {
+        SheetCheckmark(title: "Save", identifier: "card-edit-save") {
             if requiresMerge(draft) {
                 showMergeConfirmation = true
             } else {
                 save(merge: false)
             }
         }
-        .accessibilityIdentifier("card-edit-save")
     }
 
     private func save(merge: Bool) {

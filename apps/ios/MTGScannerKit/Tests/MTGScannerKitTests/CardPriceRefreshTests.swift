@@ -39,14 +39,12 @@ final class CardPriceRefreshTests: XCTestCase {
     func testEachCardInAListGetsItsOwnPrice() async throws {
         let model = try makeModel()
         await model.updatePrices()
-        let cards: [(id: String?, foil: Bool, price: String?)] = [
-            (bolt, false, "1.50"), (bolt, true, "3.00"), ("not-listed", false, nil), (nil, false, nil)
-        ]
-        let items = cards.map {
-            CollectionItem(title: "Card", edition: "Set", foil: $0.foil, scryfallId: $0.id, priceRetail: "9.00")
+        func item(_ scryfallId: String?, foil: Bool = false) -> CollectionItem {
+            CollectionItem(title: "Card", edition: "Set", foil: foil, scryfallId: scryfallId, priceRetail: "9.00")
         }
+        let items = [item(bolt), item(bolt, foil: true), item("not-listed"), item(nil)]
         await model.refreshPrices(for: items)
-        XCTAssertEqual(items.map(\.priceRetail), cards.map(\.price))
+        XCTAssertEqual(items.map(\.priceRetail), ["1.50", "3.00", nil, nil])
     }
 
     func testAFailedLookupKeepsTheSavedPrice() async throws {

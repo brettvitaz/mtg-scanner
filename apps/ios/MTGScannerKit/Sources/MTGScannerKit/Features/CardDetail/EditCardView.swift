@@ -32,6 +32,9 @@ struct EditCardView: View {
                     Toggle("Foil", isOn: $draft.isFoil)
                         .accessibilityIdentifier("card-edit-foil")
                         .disabled(draft.printing.isFoilOnly || draft.printing.isNonFoilOnly)
+                    if draft.hasEtchedChoice {
+                        Toggle("Etched Foil", isOn: $draft.isEtched).accessibilityIdentifier("card-edit-etched")
+                    }
                 }
                 if let error = draft.errorMessage {
                     Section { Text(error).foregroundStyle(.red) }

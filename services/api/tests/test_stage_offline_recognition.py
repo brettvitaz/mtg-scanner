@@ -72,7 +72,9 @@ def test_a_new_foil_treatment_is_not_staged_as_ordinary_foil() -> None:
 
 def test_treatments_are_listed_by_printing(tmp_path: Path) -> None:
     (tmp_path / stage.CATALOG).mkdir()
-    cards = [PROMO, PROMO | {"id": "a", "promo_types": ["halofoil"]}, PROMO | {"id": "b", "finishes": ["etched"]}]
+    cards = [PROMO, PROMO | {"id": "a", "promo_types": ["halofoil"]}, PROMO | {"id": "b", "finishes": ["etched"]},
+             PROMO | {"id": "c", "finishes": ["foil", "etched"]}]
     (tmp_path / stage.CATALOG / "paper-catalog.json").write_text(json.dumps(cards))
     stage.write_treatments(tmp_path, tmp_path)
-    assert json.loads((tmp_path / "treatments.json").read_text()) == {"etched": ["b"], "halofoil": ["a"]}
+    assert json.loads((tmp_path / "treatments.json").read_text()) == {
+        "etched": ["b"], "foil_or_etched": ["c"], "halofoil": ["a"]}

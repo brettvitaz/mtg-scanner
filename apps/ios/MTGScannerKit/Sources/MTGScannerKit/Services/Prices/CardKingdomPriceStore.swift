@@ -39,8 +39,8 @@ actor CardKingdomPriceStore {
     /// When Card Kingdom made the list that is in use.
     var updatedAt: Date? { version?.updatedAt }
 
-    func price(scryfallId: String, isFoil: Bool) throws -> CardPrice? {
-        try database?.price(scryfallId: scryfallId, isFoil: isFoil)
+    func price(scryfallId: String, finish: CardFinish) throws -> CardPrice? {
+        try database?.price(scryfallId: scryfallId, finish: finish)
     }
 
     /// A failed update keeps the last copy and is tried again later.

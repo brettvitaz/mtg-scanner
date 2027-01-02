@@ -31,6 +31,16 @@ final class FoilTreatmentsTests: XCTestCase {
         XCTAssertEqual(treatments.treatment(scryfallId: "b2", isFoil: true), .halo)
     }
 
+    func testEtchedIsAChoiceOnlyForListedPrintings() throws {
+        let treatments = try treatments(from: #"{"foil_or_etched":["a1"],"etched":["b2"]}"#)
+        XCTAssertTrue(treatments.hasEtchedChoice(scryfallId: "A1"))
+        XCTAssertFalse(treatments.hasEtchedChoice(scryfallId: "b2"), "Comes only in etched")
+        XCTAssertFalse(treatments.hasEtchedChoice(scryfallId: nil))
+        XCTAssertEqual(treatments.finishName(scryfallId: "a1", isFoil: true), "Foil")
+        XCTAssertEqual(treatments.finishName(scryfallId: "a1", isFoil: true, isEtched: true), "Etched foil")
+        XCTAssertEqual(treatments.finishName(scryfallId: "a1", isFoil: false, isEtched: true), "Non-foil")
+    }
+
     func testMissingDataLeavesOrdinaryFoil() {
         XCTAssertEqual(FoilTreatments(url: url).finishName(scryfallId: "a1", isFoil: true), "Foil")
     }

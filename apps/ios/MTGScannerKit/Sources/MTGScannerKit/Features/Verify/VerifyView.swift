@@ -64,7 +64,7 @@ struct VerifyView: View {
                 }
             VerifyBar(card: card, onlyFinishIsFoil: onlyFinishIsFoil,
                       onDecide: { finish($0 == .accepted ? .accept : .reject) },
-                      onToggleFoil: { toggleFoil(card) },
+                      onToggleFoil: { toggleFoil(card) }, onSelectFinish: { setFinish($0, of: card) },
                       onChangeCard: { showCardSearch = true }, onChoosePrinting: { showPrintings = true })
         }
         .id(card.id)
@@ -180,8 +180,12 @@ struct VerifyView: View {
     // MARK: - Fixing
 
     private func toggleFoil(_ card: CollectionItem) {
+        setFinish(card.foil ? .nonFoil : .foil, of: card)
+    }
+
+    private func setFinish(_ finish: CardFinish, of card: CollectionItem) {
         do {
-            try ResultCorrectionSave.toggleFoil(items: [card], context: modelContext, baseURL: appModel.apiBaseURL)
+            try ResultCorrectionSave.setFinish(finish, of: card, context: modelContext, baseURL: appModel.apiBaseURL)
             updateAfterFix(card)
         } catch {
             session.errorMessage = "The finish could not be saved. Please try again."

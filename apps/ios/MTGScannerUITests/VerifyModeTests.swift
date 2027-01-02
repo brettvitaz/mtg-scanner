@@ -68,6 +68,22 @@ final class VerifyModeTests: XCTestCase {
         attachScreenshot(of: app, named: "foil-only-reason")
     }
 
+    func testEtchedCanBeChosenWhereAPrintingIsSoldBothWays() {
+        let app = XCUIApplication()
+        showFixture("foil-marks", in: app)
+        let finish = app.buttons["verify-finish"]
+        XCTAssertTrue(finish.waitForExistence(timeout: 5))
+        XCTAssertEqual(finish.value as? String, "Foil")
+        finish.tap()
+        let etched = app.buttons["Etched foil"]
+        XCTAssertTrue(etched.waitForExistence(timeout: 5))
+        attachScreenshot(of: app, named: "finish-menu")
+        etched.tap()
+        expectation(for: NSPredicate(format: "value == 'Etched foil'"), evaluatedWith: finish)
+        waitForExpectations(timeout: 5)
+        attachScreenshot(of: app, named: "finish-etched")
+    }
+
     func testUndoKeepsACorrectedFinish() {
         let app = launchResults()
         defer { app.terminate() }

@@ -361,7 +361,7 @@ private extension ResultsView {
             for req in requests {
                 group.addTask {
                     let price = try? await self.appModel.fetchPrice(
-                        name: req.name, scryfallId: req.scryfallId, isFoil: req.isFoil
+                        name: req.name, scryfallId: req.scryfallId, finish: req.finish
                     )
                     return (req.id, price)
                 }

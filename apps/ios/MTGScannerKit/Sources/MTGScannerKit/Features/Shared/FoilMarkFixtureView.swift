@@ -9,7 +9,13 @@ public struct FoilMarkFixtureView: View {
         title: "Szarekh, the Silent King", edition: "Warhammer 40,000 Commander", collectorNumber: "1", foil: true,
         scryfallId: "surge-sample"
     )
-    private static let treatments = FoilTreatments(lists: [FoilTreatment.surge.rawValue: ["surge-sample"]])
+    private static let etched = CollectionItem(
+        title: "Brainstorm", edition: "Strixhaven Mystical Archive", collectorNumber: "13", foil: true,
+        scryfallId: "etched-sample"
+    )
+    private static let treatments = FoilTreatments(lists: [
+        FoilTreatment.surge.rawValue: ["surge-sample"], FoilTreatments.etchedChoiceKey: ["etched-sample"]
+    ])
 
     public init() {}
 
@@ -19,6 +25,7 @@ public struct FoilMarkFixtureView: View {
                 bar(Self.foil, onlyFinishIsFoil: nil)
                 bar(Self.foil, onlyFinishIsFoil: true)
                 bar(Self.surge, onlyFinishIsFoil: true)
+                bar(Self.etched, onlyFinishIsFoil: nil)
                 bar(Self.nonFoil, onlyFinishIsFoil: nil)
                 bar(Self.nonFoil, onlyFinishIsFoil: false)
                 marks
@@ -31,7 +38,7 @@ public struct FoilMarkFixtureView: View {
 
     private func bar(_ card: CollectionItem, onlyFinishIsFoil: Bool?) -> some View {
         VerifyBar(card: card, onlyFinishIsFoil: onlyFinishIsFoil, treatments: Self.treatments, onDecide: { _ in },
-                  onToggleFoil: {}, onChangeCard: {}, onChoosePrinting: {})
+                  onToggleFoil: {}, onSelectFinish: { card.setFinish($0) }, onChangeCard: {}, onChoosePrinting: {})
     }
 
     private var marks: some View {

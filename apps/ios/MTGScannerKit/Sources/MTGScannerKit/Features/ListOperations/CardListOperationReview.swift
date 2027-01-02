@@ -93,7 +93,7 @@ struct CardListOperationReview: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(change.item.card.title ?? "Unknown").font(.headline)
             Text("\(change.item.card.edition ?? "Unknown") · #\(change.item.card.collectorNumber ?? "—") · "
-                 + (change.item.card.foil == true ? "Foil" : "Nonfoil"))
+                 + (change.item.card.isEtched ? "Etched foil" : change.item.card.foil == true ? "Foil" : "Nonfoil"))
                 .font(.subheadline).foregroundStyle(.secondary)
             Text("\(change.before) → \(change.after) copies")
             if change.unavailable > 0 {

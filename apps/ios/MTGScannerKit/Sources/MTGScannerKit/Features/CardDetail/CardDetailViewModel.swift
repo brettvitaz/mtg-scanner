@@ -39,8 +39,11 @@ final class CardDetailViewModel {
     var displayImageUrl: URL? { displayPrinting.artworkURL }
 
     var finishName: String {
-        treatments.finishName(scryfallId: displayPrinting.scryfallId, isFoil: editFoil)
+        treatments.finishName(
+            scryfallId: displayPrinting.scryfallId, isFoil: editFoil, isEtched: card.isEtched)
     }
+
+    private var finish: CardFinish { editFoil ? (card.isEtched ? .etched : .foil) : .nonFoil }
 
     var displayTitle: String {
         editTitle.nonEmpty ?? displayPrinting.name
@@ -97,6 +100,8 @@ final class CardDetailViewModel {
     }
 
     var displayCardKingdomUrl: URL? {
+        // A printing's own links lead to the ordinary foil.
+        if finish == .etched, let url = cardPrice?.url { return URL(string: url) }
         let foil = editFoil
         let foilUrl = displayPrinting.cardKingdomFoilUrl
         let normalUrl = displayPrinting.cardKingdomUrl
@@ -126,26 +131,26 @@ final class CardDetailViewModel {
         let name = displayTitle
         guard !name.isEmpty else { return }
         let scryfallId = displayPrinting.scryfallId
-        let requestedFoil = editFoil
+        let requestedFinish = finish
         let requestedPrinting = displayPrinting
         let isRefresh = cardPrice != nil
         if !isRefresh { isLoadingPrice = true }
         do {
             let price = try await appModel.fetchPrice(
-                name: name, scryfallId: scryfallId, isFoil: requestedFoil
+                name: name, scryfallId: scryfallId, finish: requestedFinish
             )
-            guard matchesPriceRequest(name: name, printing: requestedPrinting, foil: requestedFoil) else { return }
+            guard matchesPriceRequest(name: name, printing: requestedPrinting, finish: requestedFinish) else { return }
             cardPrice = price
         } catch {
-            guard matchesPriceRequest(name: name, printing: requestedPrinting, foil: requestedFoil) else { return }
+            guard matchesPriceRequest(name: name, printing: requestedPrinting, finish: requestedFinish) else { return }
             print("[CardDetail] Price lookup failed: \(error.localizedDescription)")
             cardPrice = nil
         }
         isLoadingPrice = false
     }
 
-    private func matchesPriceRequest(name: String, printing: CardPrinting, foil: Bool) -> Bool {
-        displayTitle == name && editFoil == foil
+    private func matchesPriceRequest(name: String, printing: CardPrinting, finish: CardFinish) -> Bool {
+        displayTitle == name && self.finish == finish
             && displayPrinting == printing
     }
 

@@ -383,25 +383,27 @@ extension AppModel {
 
     /// With a local price list, only the exact printing counts, never another one of the same name.
     /// A card that isn't listed gets an empty price, as from the server, so an old one is cleared.
-    func fetchPrice(name: String, scryfallId: String?, isFoil: Bool) async throws -> CardPrice {
-        if let price = try await localPrice(scryfallId: scryfallId, isFoil: isFoil) { return price }
+    func fetchPrice(name: String, scryfallId: String?, finish: CardFinish) async throws -> CardPrice {
+        if let price = try await localPrice(scryfallId: scryfallId, finish: finish) { return price }
+        // The server knows only one foil price.
+        guard finish != .etched else { return .unlisted }
         do {
             let price = try await apiClient.fetchPrice(
-                name: name, scryfallId: scryfallId, isFoil: isFoil, baseURL: apiBaseURL
+                name: name, scryfallId: scryfallId, isFoil: finish == .foil, baseURL: apiBaseURL
             )
             // A list that arrived during the request replaces the server's answer, or its failure.
-            return try await localPrice(scryfallId: scryfallId, isFoil: isFoil) ?? price
+            return try await localPrice(scryfallId: scryfallId, finish: finish) ?? price
         } catch {
-            guard let price = try await localPrice(scryfallId: scryfallId, isFoil: isFoil) else { throw error }
+            guard let price = try await localPrice(scryfallId: scryfallId, finish: finish) else { throw error }
             return price
         }
     }
 
     /// Nil until a price list is on the phone.
-    private func localPrice(scryfallId: String?, isFoil: Bool) async throws -> CardPrice? {
+    private func localPrice(scryfallId: String?, finish: CardFinish) async throws -> CardPrice? {
         guard let priceStore, await priceStore.hasPrices else { return nil }
         guard let scryfallId else { return .unlisted }
-        return try await priceStore.price(scryfallId: scryfallId, isFoil: isFoil) ?? .unlisted
+        return try await priceStore.price(scryfallId: scryfallId, finish: finish) ?? .unlisted
     }
 
     /// Changes when a list's saved prices need another look: other cards, or a newer price list.
@@ -420,7 +422,7 @@ extension AppModel {
         let request = PriceFetchRequest(item: item)
         do {
             let price = try await fetchPrice(
-                name: request.name, scryfallId: request.scryfallId, isFoil: request.isFoil
+                name: request.name, scryfallId: request.scryfallId, finish: request.finish
             )
             guard !Task.isCancelled else { return }
             item.apply(price: price, matching: request)

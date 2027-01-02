@@ -77,6 +77,18 @@ final class RecognitionFeedbackTests: XCTestCase {
         XCTAssertEqual(try context.fetchCount(FetchDescriptor<RecognitionFeedbackEvent>()), 1)
     }
 
+    func testAFinishThatCouldNotBeSavedIsTakenBack() throws {
+        let context = try context()
+        let item = result(context)
+        try ResultCorrectionSave.setFinish(.etched, of: item, context: context, baseURL: "https://example.com")
+        XCTAssertEqual(item.finish, .etched)
+        XCTAssertThrowsError(try ResultCorrectionSave.setFinish(
+            .foil, of: item, context: context, baseURL: "https://example.com",
+            commit: { throw URLError(.cannotWriteToFile) }
+        ))
+        XCTAssertEqual(item.finish, .etched)
+    }
+
     func testOutboxSurvivesRestartDeletionFailureThenAcknowledgement() async throws {
         let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

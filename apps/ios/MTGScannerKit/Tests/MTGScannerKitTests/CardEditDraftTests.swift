@@ -173,6 +173,42 @@ final class CardEditDraftTests: XCTestCase {
         item.foil = true
         XCTAssertFalse(request.matches(item))
     }
+
+    func testEtchedIsSavedAndClearsTheFoilPrice() throws {
+        let context = try context()
+        let item = CollectionItem(from: printing(), foil: true, quantity: 1)
+        context.insert(item)
+        item.priceRetail = "3.00"
+        let treatments = FoilTreatments(lists: [FoilTreatments.etchedChoiceKey: ["bolt"]])
+        let draft = CardEditDraft(card: item.toRecognizedCard(), treatments: treatments)
+        XCTAssertTrue(draft.hasEtchedChoice)
+        draft.isEtched = true
+        XCTAssertTrue(draft.save(item: item, context: context, merge: false))
+        XCTAssertEqual(item.finish, .etched)
+        XCTAssertNil(item.priceRetail)
+        let later = CardEditDraft(card: item.toRecognizedCard(), treatments: FoilTreatments(lists: [:]))
+        XCTAssertTrue(later.save(item: item, context: context, merge: false))
+        XCTAssertEqual(item.finish, .etched, "Older card data must not undo the choice")
+        later.select(printing("Shock"), foil: true)
+        XCTAssertFalse(later.hasEtchedChoice)
+        XCTAssertTrue(later.save(item: item, context: context, merge: false))
+        XCTAssertEqual(item.finish, .foil)
+    }
+
+    func testAnEtchedDraftFindsOnlyEtchedDuplicates() {
+        let collection = CardCollection(name: "Collection")
+        let foil = CollectionItem(from: printing(), foil: true, quantity: 1)
+        let etched = CollectionItem(from: printing(), foil: true, quantity: 1)
+        etched.isEtched = true
+        let item = CollectionItem(from: printing(), foil: false, quantity: 1)
+        collection.items = [foil, etched, item]
+        let draft = CardEditDraft(card: item.toRecognizedCard())
+        draft.isFoil = true
+        XCTAssertEqual(draft.duplicates(for: item).map(\.id), [foil.id])
+        draft.isEtched = true
+        XCTAssertEqual(draft.duplicates(for: item).map(\.id), [etched.id])
+    }
+
     func testUnknownCardCanBeReplaced() throws {
         let context = try context()
         let item = CollectionItem(title: "", edition: "")

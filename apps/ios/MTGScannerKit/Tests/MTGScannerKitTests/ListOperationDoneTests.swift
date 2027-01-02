@@ -86,7 +86,7 @@ final class ListOperationDoneTests: XCTestCase {
     }
 
     private func trailingItems(in window: UIWindow) -> [UIBarButtonItem] {
-        bar(in: window)?.topItem?.trailingItemGroups.flatMap(\.barButtonItems) ?? []
+        bar(in: window)?.topItem.map(trailingBarButtons) ?? []
     }
 
     private func buttons(in window: UIWindow) -> (leading: [String], trailing: [String]) {

@@ -30,15 +30,19 @@ public final class UITestSession {
             throw CocoaError(.fileReadUnknown)
         }
         self.preferences = preferences
-        appModel = AppModel(preferences: preferences)
-        let schema = Schema([CollectionItem.self, CardCollection.self, Deck.self, RecognitionFeedbackEvent.self])
+        appModel = AppModel(
+            preferences: preferences, priceStore: UITestPrices.store(in: directory.appending(path: "prices")))
+        // Prices are not updated while a camera tab is open.
+        appModel.selectTab(.results)
+        let schema = Schema([CollectionItem.self, CardCollection.self, Deck.self])
         let configuration = mode == .cleanup
             ? ModelConfiguration(isStoredInMemoryOnly: true) : ModelConfiguration(url: store)
         container = try ModelContainer(for: schema, configurations: [configuration])
         appModel.modelContext = container.mainContext
         if mode == .fresh {
             container.mainContext.insert(CollectionItem(
-                title: "Lightning Bolt", edition: "Magic 2010", setCode: "M10", collectorNumber: "146"
+                title: "Lightning Bolt", edition: "Magic 2010", setCode: "M10", collectorNumber: "146",
+                scryfallId: UITestPrices.lightningBolt
             ))
             try container.mainContext.save()
         }

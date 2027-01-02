@@ -35,7 +35,7 @@ final class CaptureNotificationTests: XCTestCase {
         let app = AppModel(preferences: preferences)
         XCTAssertTrue(app.showRecognitionNotifications)
         let context = try makeScanCountContext()
-        let queue = RecognitionQueue(recognizeOffline: { _, _ in
+        let queue = RecognitionQueue(recognize: { _, _ in
             OfflineScan(card: RecognizedCard(title: "Forest", edition: "Test"))
         })
         let model = AutoScanViewModel(

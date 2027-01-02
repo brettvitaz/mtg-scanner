@@ -6,7 +6,6 @@ struct RecognitionBadgeView: View {
     var image: UIImage?
     var showsThumbnail = true
     var onCancel: (() -> Void)?
-    var onRetryFailed: (() -> Void)?
     var onClearFailed: (() -> Void)?
     @State private var showingActions = false
 
@@ -29,7 +28,7 @@ struct RecognitionBadgeView: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Recognition queue")
                 .accessibilityValue(summary)
-                .accessibilityHint("Opens recognition actions for all pending and failed requests.")
+                .accessibilityHint("Opens recognition actions for pending and failed cards.")
                 .accessibilityIdentifier("capture-recognition-queue")
             } else if showsThumbnail {
                 thumbnail.padding(.bottom, 24)
@@ -40,7 +39,6 @@ struct RecognitionBadgeView: View {
                 Button("Cancel pending recognition", role: .destructive, action: onCancel)
             }
             if recognitionQueue.failedCount > 0 {
-                Button("Retry failed") { onRetryFailed?() }
                 Button("Dismiss failures", role: .destructive) { onClearFailed?() }
             }
             Button("Cancel", role: .cancel) {}

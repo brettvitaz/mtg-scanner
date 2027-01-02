@@ -5,17 +5,14 @@ import XCTest
 @testable import MTGScannerKit
 
 @MainActor
-final class ResultsFeedbackIntegrationTests: FeedbackIntegrationTestCase {
-    func testResultsBulkFinishActionCapturesEachSelectedResultAndUploads() async throws {
-        let (context, first) = try feedbackFixture()
+final class ResultsFinishIntegrationTests: ResultIntegrationTestCase {
+    func testBulkFinishActionChangesAndSavesEachSelectedResult() async throws {
+        let (context, first) = try resultFixture()
         let second = CollectionItem(from: first.toRecognizedCard())
         second.resultScanJPEG = first.resultScanJPEG
-        second.originalRecognition = first.originalRecognition
         context.insert(second)
         try context.save()
-        let recorder = FeedbackRecorder()
-        recorder.acknowledge = true
-        let app = recorder.app()
+        let app = AppModel()
         app.modelContext = context
         var selectionBar: CardSelectionActionBar?
         let view = ResultsView(selection: [first.id, second.id], makeSelectionBar: { bar in
@@ -27,31 +24,25 @@ final class ResultsFeedbackIntegrationTests: FeedbackIntegrationTestCase {
             closeScanCountWindow(window)
             selectionBar = nil
         }
-        try await waitForFeedback { selectionBar != nil }
+        try await waitForResult { selectionBar != nil }
         XCTAssertFalse(try XCTUnwrap(selectionBar).isEmpty)
         try XCTUnwrap(XCTUnwrap(selectionBar).onToggleFoil)()
-        try await waitForFeedback { recorder.attempts.count == 2 }
-        try await waitForFeedback { (try? context.fetchCount(FetchDescriptor<RecognitionFeedbackEvent>())) == 0 }
-        XCTAssertTrue(first.foil)
-        XCTAssertTrue(second.foil)
-        XCTAssertEqual(Set(recorder.attempts.map { $0.0.eventID }).count, 2)
-        XCTAssertTrue(recorder.attempts.allSatisfy { $0.1 == "feedback-test://configured" })
+        try await waitForResult { first.foil && second.foil }
+        XCTAssertEqual(try savedFinishes(context), [true, true])
     }
 
-    // Removing the Results row's actual finish callback or its retry must fail this test.
-    func testResultsRowFinishActionCapturesAndAutomaticallyUploads() async throws {
-        let (context, item) = try feedbackFixture()
-        let recorder = FeedbackRecorder()
-        recorder.acknowledge = true
-        let app = recorder.app()
+    // Removing the Results row's actual finish callback must fail this test.
+    func testRowFinishActionChangesAndSavesTheCard() async throws {
+        let (context, item) = try resultFixture()
+        let app = AppModel()
         app.modelContext = context
         let view = ResultsView().environment(app).environment(\.modelContext, context)
             .modelContainer(context.container)
         let window = makeScanCountWindow(view: view)
         defer { closeScanCountWindow(window) }
         var coordinator: CardRowContextMenuCoordinator?
-        try await waitForFeedback {
-            coordinator = feedbackViews(in: window).flatMap(\.interactions)
+        try await waitForResult {
+            coordinator = resultViews(in: window).flatMap(\.interactions)
                 .compactMap { ($0 as? UIContextMenuInteraction)?.delegate as? CardRowContextMenuCoordinator }.first
             return coordinator != nil
         }
@@ -62,11 +53,21 @@ final class ResultsFeedbackIntegrationTests: FeedbackIntegrationTestCase {
         let button = UIButton(type: .system)
         button.addAction(action, for: .touchUpInside)
         button.sendActions(for: .touchUpInside)
-        try await waitForFeedback { recorder.attempts.count == 1 }
-        try await waitForFeedback { (try? context.fetchCount(FetchDescriptor<RecognitionFeedbackEvent>())) == 0 }
-        XCTAssertTrue(item.foil)
-        XCTAssertEqual(recorder.attempts.first?.1, app.apiBaseURL)
-        XCTAssertFalse(try XCTUnwrap(recorder.attempts.first).0.previousIdentification.foil)
-        XCTAssertTrue(try XCTUnwrap(recorder.attempts.first).0.correctedIdentification.foil)
+        try await waitForResult { item.foil }
+        XCTAssertEqual(try savedFinishes(context), [true])
+    }
+
+    func testAFailedFinishChangeIsRolledBack() throws {
+        let (context, item) = try resultFixture()
+        XCTAssertThrowsError(try ResultCorrectionSave.toggleFoil(
+            items: [item], context: context, commit: { throw URLError(.cannotWriteToFile) }
+        ))
+        XCTAssertFalse(item.foil)
+        XCTAssertEqual(try savedFinishes(context), [false])
+    }
+
+    /// Read through a second context, which sees only what was saved.
+    private func savedFinishes(_ context: ModelContext) throws -> [Bool] {
+        try ModelContext(context.container).fetch(FetchDescriptor<CollectionItem>()).map(\.foil)
     }
 }

@@ -84,7 +84,7 @@ SwiftUI was chosen over React Native because this MVP is camera- and image-pipel
 - No retention/cleanup policy for artifacts
 - Camera and scanning UX are functional but minimal
 - No account/auth system
-- Correction editing is embedded in the card detail view but does not yet sync back to the server
+- Corrections made in the card detail view stay on the phone
 
 ## Recommended Next Step
 Implement the crop-first batch scan flow described in `docs/plans/ios-crop-first-batch-scan.md`:

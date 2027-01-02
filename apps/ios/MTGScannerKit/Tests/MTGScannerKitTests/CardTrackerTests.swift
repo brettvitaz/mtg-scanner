@@ -10,9 +10,14 @@ final class CardTrackerTests: XCTestCase {
         XCTAssertEqual(try outline(after: moved).midX, moved.midX, accuracy: 0.0001)
     }
 
-    func testATinyMoveIsSmoothed() throws {
+    func testATinyMoveIsIgnored() throws {
         let shaken = card.offsetBy(dx: 0.001, dy: 0)
-        XCTAssertEqual(try outline(after: shaken).midX, card.midX + 0.0002, accuracy: 0.0001)
+        XCTAssertEqual(try outline(after: shaken).midX, card.midX, accuracy: 0.0001)
+    }
+
+    func testASmallMoveIsSmoothed() throws {
+        let moved = card.offsetBy(dx: 0.004, dy: 0)
+        XCTAssertEqual(try outline(after: moved).midX, card.midX + 0.002, accuracy: 0.0001)
     }
 
     // Vision sometimes finds a card's inner frame instead of its border, which moves only some of its edges.

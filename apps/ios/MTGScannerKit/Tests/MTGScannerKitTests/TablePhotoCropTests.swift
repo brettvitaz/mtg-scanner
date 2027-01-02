@@ -13,6 +13,16 @@ final class TablePhotoCropTests: MultiCardCropTestCase {
         }
     }
 
+    func testDarkCardOnADarkTableKeepsItsBottomLine() async throws {
+        let crops = try await crops(in: "IMG_1625.png")
+
+        XCTAssertEqual(crops.count, 7)
+        let card = try XCTUnwrap(crops.dropFirst(3).first)
+        try assertNames(["Pactdoll"], in: [card])
+        // The card is about 220 pixels wide in this photo. The crop that cut its collector number off was 199.
+        XCTAssertGreaterThan(card.cgImage?.width ?? 0, 212)
+    }
+
     func testSingleCardInHand() async throws {
         let crops = try await crops(in: "hand_held_card.jpg")
 

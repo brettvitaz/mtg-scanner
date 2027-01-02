@@ -172,6 +172,12 @@ with the reference image of its pick (pick visible, so not blind).
     were read. A star picks one that carries it or may carry it, and the year and number decide between those.
     A clear corner rules out foils that would show it. An unclear corner leaves the card uncertain, and so does a
     star that no lookalike can have, or one shared by a promo and an ordinary foil.
+  - *Printed year:* an unclear corner doesn't matter when the best printing is from exactly the year read on the
+    card and every foil in question is at least two years older or newer. This doesn't count before 1995, and not
+    on foreign cards, because some of their printings aren't in the card data. Of 672 unsure saved scans, 20 became
+    sure and right, 8 of them from 4th to 6th Edition, and none wrong. 107 published promo foils have an ordinary
+    printing at least two years away. 104 of their years could be read, and none was the ordinary card's. A misread
+    year on a foil with an unclear star could still select the wrong edition. No saved scan shows that.
   - *Printed codes:* newer Friday Night Magic cards print a short number and a set code, such as "8/12 F11",
     which `OfflineFooter` now reads anywhere on the card.
   - *35 promo foils scanned on the station:* exact and sure went from 18 to 32, and wrong but sure from 7 to 0.

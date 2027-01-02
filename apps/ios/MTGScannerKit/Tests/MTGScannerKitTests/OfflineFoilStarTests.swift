@@ -111,6 +111,25 @@
       XCTAssertTrue(try choose([ordinary, promo], scores: [0.9, 0.7], star: 0.47).confident)
     }
 
+    func testAnUnclearStarDoesNotMatterWhenTheFoilIsFromAnotherYearThanPrinted() throws {
+      let later = row("later", set: "8ed", number: "160★", year: 2003, foil: true, foilStar: true)
+      let sixth = row("sixth", set: "6ed", number: "160", year: 1999, foil: nil)
+      XCTAssertTrue(try choose([sixth, later], star: 0.47, footer: "© 1993-1999 Wizards").confident)
+      // No year, a range cut off after its first year, a year that fits neither and a foreign card say nothing.
+      let unhelpful = [
+        "Wizards of the Coast", "© 1993- Wizards", "© 1993-1996 Wizards", "© 1993-1999 Wizards, todos los der"
+      ]
+      for footer in unhelpful {
+        XCTAssertFalse(try choose([sixth, later], star: 0.47, footer: footer).confident, footer)
+      }
+    }
+
+    func testAnUnclearStarStillMattersForAFoilFromTheYearAfterThePrintedOne() throws {
+      let later = row("later", set: "7ed", number: "160★", year: 2000, foil: true, foilStar: true)
+      let sixth = row("sixth", set: "6ed", number: "160", year: 1999, foil: nil)
+      XCTAssertFalse(try choose([sixth, later], star: 0.47, footer: "© 1993-1999 Wizards").confident)
+    }
+
     func testAMissingStarDoesNotRuleOutAFoilThatNeverHadOne() throws {
       let newFrame = row("newFrame", set: "8ed", number: "160★", year: 2003, foil: true)
       let plain = row("plain", set: "8ed", number: "160", year: 2003, foil: false)

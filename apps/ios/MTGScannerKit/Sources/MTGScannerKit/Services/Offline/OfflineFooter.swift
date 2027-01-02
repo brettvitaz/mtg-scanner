@@ -11,6 +11,10 @@ import Foundation
     private(set) var text = ""
     /// False when the crop cuts off the area beside the collector line, where the List mark prints.
     private(set) var showsCorner = false
+    /// The rights are reserved in another language than English. Some such printings aren't in the card data.
+    var isForeign: Bool {
+      text.contains(/\b(todos|rechte|droits|diritti|direitos)\b/)
+    }
 
     /// How low and how far left the small print stands when the corner is whole, and the leftmost other text, as
     /// fractions of the crop.

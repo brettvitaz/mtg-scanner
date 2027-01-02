@@ -22,13 +22,27 @@ final class CardKingdomPriceDatabase {
     // MARK: - Reading
 
     /// `nil` means the card isn't listed. A failed read throws, so it can't pass for a missing price.
-    func price(scryfallId: String, isFoil: Bool) throws -> CardPrice? {
-        let query = "SELECT retail, stock, buy, wanted, url FROM prices WHERE id = ? AND foil = ?"
-        return try file.rows(query, [scryfallId.lowercased(), isFoil ? 1 : 0]) { row in
+    func price(scryfallId: String, finish: CardFinish) throws -> CardPrice? {
+        // A printing that comes only in etched is saved as foil, so foil falls back to the etched product.
+        let last = finish == .foil ? CardFinish.etched : finish
+        let query = """
+            SELECT retail, stock, buy, wanted, url FROM prices WHERE id = ? AND foil BETWEEN ? AND ?
+            ORDER BY foil LIMIT 1
+            """
+        return try file.rows(query, [scryfallId.lowercased(), Self.code(finish), Self.code(last)]) { row in
             CardPrice(
                 priceRetail: row.text(0), qtyRetail: row.integer(1), priceBuy: row.text(2),
                 qtyBuying: row.integer(3), url: row.text(4).map { Self.site + $0 })
         }.first
+    }
+
+    /// How a finish is stored.
+    private static func code(_ finish: CardFinish) -> Int {
+        switch finish {
+        case .nonFoil: 0
+        case .foil: 1
+        case .etched: 2
+        }
     }
 
     var version: Version? {
@@ -62,7 +76,7 @@ final class CardKingdomPriceDatabase {
         let query = "INSERT OR IGNORE INTO prices VALUES (?, ?, ?, ?, ?, ?, ?)"
         try database.insert(query, products.lazy.compactMap {
             guard let id = $0.id, !id.isEmpty else { return nil }
-            return [id.lowercased(), $0.foil == "true" ? 1 : 0, $0.retail, $0.stock, $0.buy, $0.wanted, $0.url]
+            return [id.lowercased(), code($0.finish), $0.retail, $0.stock, $0.buy, $0.wanted, $0.url]
         })
         try database.rows("INSERT INTO version VALUES (?, ?, ?)", [
             version.etag, version.updatedAt.map { Int($0.timeIntervalSince1970) },
@@ -92,6 +106,12 @@ final class CardKingdomPriceDatabase {
         let buy: String?
         let wanted: Int?
         let url: String
+
+        /// Only the link names etched products, and some of them aren't marked as foil.
+        var finish: CardFinish {
+            if url.contains("foil-etched") { return .etched }
+            return foil == "true" ? .foil : .nonFoil
+        }
 
         enum CodingKeys: String, CodingKey {
             case id = "scryfall_id", foil = "is_foil", retail = "price_retail", stock = "qty_retail"

@@ -6,14 +6,20 @@ import SwiftData
 final class CardEditDraft {
     var printing: CardPrinting
     var isFoil: Bool
+    /// Counts only while `isFoil` is true.
+    var isEtched: Bool
     var errorMessage: String?
     private let startingPrinting: CardPrinting
-    private var startingFoil: Bool
+    private var startingFinish: CardFinish
     private var isFoilAssumed: Bool
     private let commit: (() throws -> Void)?
+    private let treatments: FoilTreatments
 
-    init(card: RecognizedCard, printing: CardPrinting? = nil, commit: (() throws -> Void)? = nil) {
+    init(card: RecognizedCard, printing: CardPrinting? = nil, treatments: FoilTreatments = .bundled,
+         commit: (() throws -> Void)? = nil) {
         self.commit = commit
+        self.treatments = treatments
+        isEtched = card.isEtched
         isFoilAssumed = card.isFoilAssumed
         let initialPrinting = printing ?? CardPrinting(card: card)
         self.printing = initialPrinting
@@ -21,11 +27,11 @@ final class CardEditDraft {
             || (!initialPrinting.isNonFoilOnly && (card.foil ?? false))
         self.isFoil = initialFoil
         startingPrinting = initialPrinting
-        startingFoil = initialFoil
+        startingFinish = CardFinish(isFoil: initialFoil, isEtched: card.isEtched)
     }
 
     /// Whether the card or its finish differs from what the editor opened with.
-    var hasChanges: Bool { !isStartingPrinting || isFoil != startingFoil }
+    var hasChanges: Bool { !isStartingPrinting || finish != startingFinish }
 
     private var isStartingPrinting: Bool {
         if let id = startingPrinting.scryfallId { return printing.scryfallId == id }
@@ -34,8 +40,18 @@ final class CardEditDraft {
         return printing == start
     }
 
+    /// Whether this foil copy can be either ordinary foil or etched.
+    /// A saved choice stays when the card data doesn't list it.
+    var hasEtchedChoice: Bool {
+        isFoil && (isEtched || treatments.hasEtchedChoice(scryfallId: printing.scryfallId))
+    }
+
+    var finish: CardFinish { CardFinish(isFoil: isFoil, isEtched: isEtched) }
+
     /// The finish to start with when another card is chosen.
-    var foilToKeep: Bool { isFoil && !isFoilAssumed }
+    var finishToKeep: CardFinish { isFoilAssumed && finish == .foil ? .nonFoil : finish }
+
+    private var foilToKeep: Bool { finishToKeep != .nonFoil }
 
     /// Changes only the printing. Foil goes along if it is known, not if it came from the old printing.
     func correct(to printing: CardPrinting) {
@@ -47,8 +63,14 @@ final class CardEditDraft {
     }
 
     func select(_ printing: CardPrinting, foil: Bool) {
+        isEtched = false
         show(printing, foil: foil)
         if !printing.isFoilOnly { isFoilAssumed = false }
+    }
+
+    func select(_ printing: CardPrinting, finish: CardFinish) {
+        select(printing, foil: finish != .nonFoil)
+        isEtched = finish == .etched
     }
 
     private func show(_ printing: CardPrinting, foil: Bool) {
@@ -67,12 +89,13 @@ final class CardEditDraft {
         printing.finishes = finishes
         show(printing, foil: isFoil)
         // The correction is the app's, not a change to ask about.
-        if !hadChanges { startingFoil = isFoil }
+        if !hadChanges { startingFinish = finish }
     }
 
     func duplicates(for item: CollectionItem) -> [CollectionItem] {
         let siblings = item.collection?.items ?? item.deck?.items ?? []
         let candidate = CollectionItem(from: printing, foil: isFoil, quantity: item.quantity)
+        candidate.isEtched = finish == .etched
         return siblings.filter { $0.id != item.id && $0.matches(candidate) }
     }
 
@@ -88,8 +111,8 @@ final class CardEditDraft {
         defer { context.autosaveEnabled = autosave }
         do {
             try context.save()
-            item.apply(printing: printing, foil: isFoil)
-            item.isFoilAssumed = isFoil && isFoilAssumed
+            item.apply(printing: printing, finish: finish)
+            item.isFoilAssumed = finish == .foil && isFoilAssumed
             if item.isInResults { item.review = .accepted }
             for match in matches {
                 item.quantity += match.quantity
@@ -125,13 +148,15 @@ extension CardPrinting {
 }
 
 extension CollectionItem {
-    func apply(printing: CardPrinting, foil: Bool) {
+    func apply(printing: CardPrinting, finish: CardFinish) {
+        let foil = finish != .nonFoil
         let request = PriceFetchRequest(item: self)
         title = printing.name
         edition = printing.setName ?? printing.setCode
         setCode = printing.setCode
         collectorNumber = printing.collectorNumber
         self.foil = foil
+        isEtched = finish == .etched
         isFoilAssumed = false
         scryfallId = printing.scryfallId
         imageUrl = printing.imageUrl

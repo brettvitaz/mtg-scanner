@@ -84,6 +84,11 @@ struct RectangleFilter {
     /// the art's size.
     static let smallestShareInPair: CGFloat = 0.85
     static let overlapInPair: CGFloat = 0.1
+    /// One of two cards side by side fills its half of the outline around both: this much of the long and the short
+    /// side, and up to this close to the end. Art and text boxes lie further inside or are shorter.
+    static let lengthOfHalf: ClosedRange<CGFloat> = 0.4...0.55
+    static let smallestSpanOfHalf: CGFloat = 0.85
+    static let largestGapBesideHalf: CGFloat = 0.07
     /// Art and text boxes span most of a card's short side. Cards on a mat or a page span less of it.
     static let partSpan: CGFloat = 0.7
     static let frameSize = CGSize(width: 1920, height: 1080)
@@ -258,8 +263,17 @@ private extension RectangleFilter {
         of card: VNRectangleObservation, among observations: [VNRectangleObservation]
     ) -> [VNRectangleObservation] {
         withoutPairs(observations.filter {
-            isSmallAndInside($0.boundingBox, card.boundingBox) && span(of: $0, alongShortSideOf: card) >= partSpan
+            isSmallAndInside($0.boundingBox, card.boundingBox) && !isHalf($0, of: card)
+                && extent(of: $0, in: card).short.length >= partSpan
         })
+    }
+
+    private static func isHalf(_ part: VNRectangleObservation, of outline: VNRectangleObservation) -> Bool {
+        guard containmentRatio(of: part.boundingBox, in: outline.boundingBox) >= containmentThreshold
+        else { return false }
+        let (long, short) = extent(of: part, in: outline)
+        return lengthOfHalf.contains(long.length) && short.length >= smallestSpanOfHalf
+            && min(long.lowerBound, 1 - long.upperBound) <= largestGapBesideHalf
     }
 
     private static func withoutPairs(_ parts: [VNRectangleObservation]) -> [VNRectangleObservation] {
@@ -334,8 +348,10 @@ private extension RectangleFilter {
     ) -> Bool {
         if isUprightCard(obs, isLandscape: isLandscape) { return true }
         guard liesAcross(obs, isLandscape: isLandscape) else { return false }
+        if modelCards.contains(where: { Self.iou($0, obs.boundingBox) >= Self.overlapWithModelCard }) { return true }
+        // Two cards side by side have a card's shape too. Vision may find both as one and only one of them by itself.
+        guard !all.contains(where: { Self.isHalf($0, of: obs) }) else { return false }
         return Self.turnOfLongSide(of: obs, isLandscape: isLandscape) <= Self.largestTurnWithoutSign
-            || modelCards.contains { Self.iou($0, obs.boundingBox) >= Self.overlapWithModelCard }
             || !Self.parts(of: obs, among: all).isEmpty
     }
 
@@ -513,15 +529,25 @@ private extension RectangleFilter {
         return atan2(abs(across), abs(up))
     }
 
-    /// How much of the card's short side the part covers, also when the card is turned.
-    static func span(of part: VNRectangleObservation, alongShortSideOf card: VNRectangleObservation) -> CGFloat {
-        let sides = sidesInPixels(of: card)
-        let short = length(sides.width) < length(sides.height) ? sides.width : sides.height
-        guard length(short) > 0 else { return 0 }
-        let places = [part.topLeft, part.topRight, part.bottomRight, part.bottomLeft].map {
-            ($0.x * bufferAspectRatio * short.dx + $0.y * short.dy) / length(short)
+    /// Where the part lies along the card's long and short side, from 0 to 1, also when the card is turned.
+    static func extent(
+        of part: VNRectangleObservation, in card: VNRectangleObservation
+    ) -> (long: ClosedRange<CGFloat>, short: ClosedRange<CGFloat>) {
+        func places(of outline: VNRectangleObservation, along side: CGVector) -> ClosedRange<CGFloat> {
+            let places = [outline.topLeft, outline.topRight, outline.bottomRight, outline.bottomLeft].map {
+                $0.x * bufferAspectRatio * side.dx + $0.y * side.dy
+            }
+            return (places.min() ?? 0)...(places.max() ?? 0)
         }
-        return ((places.max() ?? 0) - (places.min() ?? 0)) / length(short)
+        func extent(along side: CGVector) -> ClosedRange<CGFloat> {
+            let whole = places(of: card, along: side), covered = places(of: part, along: side)
+            guard whole.length > 0 else { return 0...0 }
+            let start = (covered.lowerBound - whole.lowerBound) / whole.length
+            return start...(start + covered.length / whole.length)
+        }
+        let sides = sidesInPixels(of: card)
+        let isTall = length(sides.height) > length(sides.width)
+        return (extent(along: isTall ? sides.height : sides.width), extent(along: isTall ? sides.width : sides.height))
     }
 }
 
@@ -574,4 +600,8 @@ private extension RectangleFilter {
         let observations: [VNRectangleObservation]
         let suppressionCount: Int
     }
+}
+
+private extension ClosedRange<CGFloat> {
+    var length: CGFloat { upperBound - lowerBound }
 }

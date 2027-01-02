@@ -65,6 +65,26 @@ final class TurnedCardOutlineTests: XCTestCase {
         }
     }
 
+    /// Vision often finds cards that lie 3 mm apart as one outline, and only one of them by itself, a little too small.
+    func testTwoCardsSideBySideDoNotGetOneOutline() {
+        let pair = CGSize(width: cardSize.width * 2 + 12, height: cardSize.height)
+        for isLandscape in [false, true] {
+            for angle in stride(from: -40.0, through: 40, by: 10) {
+                for size in [cardSize, CGSize(width: cardSize.width * 0.9, height: cardSize.height * 0.92)] {
+                    let both = turnedOutline(pair, by: angle, isLandscape: isLandscape)
+                    let first = turnedOutline(
+                        size, aside: -(cardSize.width + 12) / 2, by: angle, isLandscape: isLandscape)
+                    let message = "\(angle) degrees, landscape \(isLandscape), width \(size.width)"
+
+                    let found = filter.filter([both, first], isLandscape: isLandscape)
+
+                    XCTAssertEqual(found.count, 1, message)
+                    XCTAssertTrue(found.first === first, message)
+                }
+            }
+        }
+    }
+
     func testArtGetsNoOutlineWhenOnlyTheCardModelSeesTheCard() {
         for isLandscape in [false, true] {
             for angle in [50.0, 70, 90] {
@@ -127,13 +147,13 @@ final class TurnedCardOutlineTests: XCTestCase {
     // MARK: - Helpers
 
     /// A rectangle turned on the table and seen from straight above, in the middle of the frame. Sizes are in pixels
-    /// as the user sees them. `above` moves it up the card, before the turn.
+    /// as the user sees them. `above` and `aside` move it before the turn.
     private func turnedOutline(
-        _ size: CGSize, above: CGFloat = 0, by degrees: Double, isLandscape: Bool
+        _ size: CGSize, above: CGFloat = 0, aside: CGFloat = 0, by degrees: Double, isLandscape: Bool
     ) -> VNRectangleObservation {
         let angle = CGFloat(degrees) * .pi / 180
         let corners = [(-1, 1), (1, 1), (1, -1), (-1, -1)].map { (horizontal: CGFloat, vertical: CGFloat) in
-            let x = horizontal * size.width / 2, y = vertical * size.height / 2 + above
+            let x = horizontal * size.width / 2 + aside, y = vertical * size.height / 2 + above
             let right = x * cos(angle) - y * sin(angle), up = x * sin(angle) + y * cos(angle)
             // Held upright, the phone sees the table a quarter turn from how it looks on the screen.
             return isLandscape ? CGPoint(x: 0.5 + right / 1920, y: 0.5 + up / 1080)

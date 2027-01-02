@@ -48,14 +48,21 @@ func waitForFeedback(_ condition: () -> Bool) async throws {
     throw URLError(.timedOut)
 }
 
+/// Buttons at the top right, with the one that `.topBarPinnedTrailing` keeps apart from the others.
+@MainActor
+func trailingBarButtons(of item: UINavigationItem) -> [UIBarButtonItem] {
+    (item.trailingItemGroups + [item.pinnedTrailingGroup].compactMap(\.self)).flatMap(\.barButtonItems)
+}
+
 @MainActor
 func feedbackToolbarButton(in window: UIWindow, title: String) -> UIBarButtonItem? {
     func find(in view: UIView) -> UIBarButtonItem? {
         if let bar = view as? UINavigationBar, let item = bar.topItem {
             let isEditor = item.title == "Edit Card"
             if isEditor == (title != "Edit") {
-                let groups = title == "Cancel" ? item.leadingItemGroups : item.trailingItemGroups
-                if let button = groups.flatMap(\.barButtonItems).first { return button }
+                let buttons = title == "Cancel"
+                    ? item.leadingItemGroups.flatMap(\.barButtonItems) : trailingBarButtons(of: item)
+                if let button = buttons.first { return button }
             }
         }
         return view.subviews.compactMap { find(in: $0) }.first

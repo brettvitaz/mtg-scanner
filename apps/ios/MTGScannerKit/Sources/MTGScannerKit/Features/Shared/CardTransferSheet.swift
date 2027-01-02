@@ -33,7 +33,7 @@ struct CardTransferSheet: View {
                 }
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel") { model.cancel() }
+                        SheetCloseButton { model.cancel() }
                     }
                 }
         }

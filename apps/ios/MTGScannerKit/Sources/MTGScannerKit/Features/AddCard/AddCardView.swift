@@ -1,10 +1,10 @@
 import SwiftUI
 
-/// Three-stage modal flow for manually adding a card to a collection or deck.
+/// Three-stage modal flow for manually adding a card to a collection or deck, or picking another card.
 ///
 /// Stage 1 — Name Search: typeahead by card name
 /// Stage 2 — Printing Selection: filterable list of printings for the chosen name
-/// Stage 3 — Confirm & Add: image preview, quantity stepper, foil toggle, add button
+/// Stage 3 — Confirm & Add: image preview, quantity stepper, foil toggle, check mark
 struct AddCardView: View {
     @Environment(AppModel.self) private var appModel
     @Environment(\.dismiss) private var dismiss
@@ -16,18 +16,29 @@ struct AddCardView: View {
     let initialFinish: CardFinish
     let onPick: ((CardPrinting, CardFinish) -> Void)?
 
-    init(
-        confirmTitle: String = "Add to Collection", initialName: String? = nil, initialFinish: CardFinish = .nonFoil,
-        onPick: ((CardPrinting, CardFinish) -> Void)? = nil,
-        onAdd: @escaping (CollectionItem) -> Void) {
+    /// Adds a new card.
+    init(confirmTitle: String = "Add to Collection", viewModel: AddCardViewModel = AddCardViewModel(),
+         onAdd: @escaping (CollectionItem) -> Void) {
+        _viewModel = State(initialValue: viewModel)
         self.confirmTitle = confirmTitle
+        self.onAdd = onAdd
+        initialName = nil
+        initialFinish = .nonFoil
+        onPick = nil
+    }
+
+    /// Picks another card or printing for an existing one.
+    init(initialName: String? = nil, initialFinish: CardFinish, viewModel: AddCardViewModel = AddCardViewModel(),
+         onPick: @escaping (CardPrinting, CardFinish) -> Void) {
+        _viewModel = State(initialValue: viewModel)
+        confirmTitle = "Change Card"
+        onAdd = { _ in }
         self.initialName = initialName
         self.initialFinish = initialFinish
         self.onPick = onPick
-        self.onAdd = onAdd
     }
 
-    @State private var viewModel = AddCardViewModel()
+    @State private var viewModel: AddCardViewModel
     @State private var navigationPath: [AddCardRoute] = []
 
     var body: some View {
@@ -147,7 +158,7 @@ struct AddCardView: View {
     // MARK: - Stage 3: Confirm & Add
 
     @ViewBuilder
-    private func confirmView(printing: CardPrinting) -> some View {
+    func confirmView(printing: CardPrinting) -> some View {
         @Bindable var vm = viewModel
         List {
             Section { CardPrintingImage(printing: printing) }
@@ -170,16 +181,16 @@ struct AddCardView: View {
 
     @ToolbarContentBuilder
     private func confirmationToolbar(printing: CardPrinting) -> some ToolbarContent {
-        ToolbarItem(placement: .confirmationAction) {
-            Button(isPicking ? "Use Card" : "Add") {
-                if let onPick {
-                    onPick(printing, viewModel.finish(of: printing))
-                } else {
-                    onAdd(viewModel.buildCollectionItem(from: printing))
-                }
-                dismiss()
+        SheetCheckmark(title: isPicking ? "Use Card" : "Add", identifier: "add-card-confirm") {
+            // On iOS 27 the page still takes taps while it closes.
+            guard !viewModel.isConfirmed else { return }
+            viewModel.isConfirmed = true
+            if let onPick {
+                onPick(printing, viewModel.finish(of: printing))
+            } else {
+                onAdd(viewModel.buildCollectionItem(from: printing))
             }
-            .fontWeight(.semibold)
+            dismiss()
         }
     }
 

@@ -5,6 +5,7 @@ struct CardTransferSheet: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
     @State private var model: CardTransferViewModel
+    @State private var showDiscardQuestion = false
     let onComplete: (CardTransferResult) -> Void
 
     init(items: [CollectionItem], operation: CardTransferOperation,
@@ -33,10 +34,17 @@ struct CardTransferSheet: View {
                 }
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        SheetCloseButton { model.cancel() }
+                        SheetCloseButton {
+                            if model.hasEntriesToLose { showDiscardQuestion = true } else { model.cancel() }
+                        }
+                        .discardChangesQuestion(isPresented: $showDiscardQuestion.when(model.path.isEmpty)) {
+                            model.cancel()
+                        }
                     }
                 }
         }
+        .discardChangesQuestion(isPresented: $showDiscardQuestion.when(!model.path.isEmpty)) { model.cancel() }
+        .asksBeforeSwipingAway(model.hasEntriesToLose, isAsking: $showDiscardQuestion)
         .onChange(of: model.isDismissed) { _, dismissed in
             if dismissed { dismiss() }
         }

@@ -21,14 +21,7 @@ private struct SettingsForm: View {
 
     var body: some View {
         Form {
-            if let date = appModel.pricesUpdatedAt {
-                Section("Card Kingdom Prices") {
-                    PriceAgeLabel(date: date)
-                    Text("Saved on this phone. Checked about once a day on Wi-Fi.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
+            pricesSection
             cardKingdomSection
             recognitionSection
             CardMarkSection()
@@ -38,6 +31,20 @@ private struct SettingsForm: View {
             diagnosticsSection
 #endif
             AppVersionSection()
+        }
+    }
+
+    // MARK: - Prices Section
+
+    @ViewBuilder
+    private var pricesSection: some View {
+        Section("Card Kingdom Prices") {
+            if let date = appModel.pricesUpdatedAt { PriceAgeLabel(date: date) }
+            Toggle("Download Only on Wi-Fi", isOn: $appModel.downloadsPricesOnlyOnWiFi)
+                .accessibilityIdentifier("prices-only-on-wifi")
+            Text("Prices are saved on this phone and checked about once a day. A new list is about 50 MB.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
         }
     }
 

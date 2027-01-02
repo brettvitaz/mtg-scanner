@@ -12,6 +12,9 @@ struct CSVImportView: View {
     @State private var importTask: Task<Void, Never>?
     @State private var operationViewModel: CardListOperationViewModel?
     @State private var showReview = false
+    @State private var isOnFirstPage = true
+    @State private var showDiscardQuestion = false
+    @State private var showChangeFileQuestion = false
 
     init(
         destination: CardListReference, viewModel: CSVImportViewModel = CSVImportViewModel()
@@ -23,20 +26,27 @@ struct CSVImportView: View {
     var body: some View {
         NavigationStack {
             reviewList
+                .onAppear { isOnFirstPage = true }
+                .onDisappear { isOnFirstPage = false }
                 .navigationTitle("Import CSV")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { SheetCloseButton { dismiss() } }
+                    ToolbarItem(placement: .cancellationAction) {
+                        SheetCloseButton(action: close)
+                            .discardImportQuestion(isPresented: $showDiscardQuestion.when(isOnFirstPage)) { dismiss() }
+                    }
                 }
                 .navigationDestination(isPresented: $showReview) {
                     if let operationViewModel {
-                        CSVOperationReviewScreen(viewModel: operationViewModel) { dismiss() }
+                        CSVOperationReviewScreen(viewModel: operationViewModel, onDone: close)
                     }
                 }
                 .bottomBar {
                     if !viewModel.rows.isEmpty && !dynamicTypeSize.isAccessibilitySize { importBar }
                 }
         }
+        .discardImportQuestion(isPresented: $showDiscardQuestion.when(!isOnFirstPage)) { dismiss() }
+        .asksBeforeSwipingAway(losesChoices, isAsking: $showDiscardQuestion)
         .tint(Color.dsAccent)
         .fileImporter(isPresented: $showFilePicker, allowedContentTypes: [.commaSeparatedText]) { result in
             switch result {
@@ -45,6 +55,12 @@ struct CSVImportView: View {
             }
         }
         .onDisappear { importTask?.cancel() }
+    }
+
+    private var losesChoices: Bool { viewModel.hasManualChoices && operationViewModel?.isApplied != true }
+
+    private func close() {
+        if losesChoices { showDiscardQuestion = true } else { dismiss() }
     }
 
     private var reviewList: some View {
@@ -127,11 +143,14 @@ struct CSVImportView: View {
     }
 
     private var changeFileButton: some View {
-        Button("Change File") { showFilePicker = true }
-            .foregroundStyle(Color.dsAccent)
-            .font(CSVImportStyle.metadata)
-            .frame(minHeight: 44)
-            .disabled(viewModel.isLoading)
+        Button("Change File") {
+            if losesChoices { showChangeFileQuestion = true } else { showFilePicker = true }
+        }
+        .discardImportQuestion(isPresented: $showChangeFileQuestion) { showFilePicker = true }
+        .foregroundStyle(Color.dsAccent)
+        .font(CSVImportStyle.metadata)
+        .frame(minHeight: 44)
+        .disabled(viewModel.isLoading)
     }
 
     private var undoButton: some View {
@@ -256,5 +275,13 @@ struct CSVImportView: View {
         } catch {
             viewModel.errorMessage = error.localizedDescription
         }
+    }
+}
+
+private extension View {
+    func discardImportQuestion(isPresented: Binding<Bool>, discard: @escaping () -> Void) -> some View {
+        discardChangesQuestion(
+            "Discard this import?", button: "Discard Import", isPresented: isPresented, discard: discard
+        )
     }
 }

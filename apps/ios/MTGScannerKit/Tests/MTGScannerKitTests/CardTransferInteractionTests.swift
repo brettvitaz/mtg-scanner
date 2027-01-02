@@ -78,7 +78,7 @@ final class CardTransferInteractionTests: XCTestCase {
             context.insert(source)
             try context.save()
             let model = CardTransferViewModel(items: [source], operation: .move)
-            model.select(.deck(Deck(name: "Draft")))
+            if swipe { model.select(.deck(Deck(name: "Draft"))) }
             let sheet = CardTransferSheet(model: model) { _ in XCTFail("Cancelled transfer completed") }
                 .environment(\.modelContext, context)
             if swipe {
@@ -90,6 +90,17 @@ final class CardTransferInteractionTests: XCTestCase {
             XCTAssertEqual(source.quantity, 4)
             XCTAssertTrue(try context.fetch(FetchDescriptor<Deck>()).isEmpty)
         }
+    }
+
+    func testCancelWithANewListAsksBeforeClosing() throws {
+        let context = try context()
+        let source = CollectionItem(title: "Island", edition: "Test", quantity: 4)
+        context.insert(source)
+        let model = CardTransferViewModel(items: [source], operation: .move)
+        model.select(.deck(Deck(name: "Draft")))
+        let sheet = CardTransferSheet(model: model) { _ in }.environment(\.modelContext, context)
+        try sheet.inspect().find(button: "Cancel").tap()
+        XCTAssertFalse(model.isDismissed)
     }
 
     func testPickerCreationCallbacksKeepNewDestinationsAsDrafts() throws {

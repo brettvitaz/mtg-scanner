@@ -57,14 +57,16 @@ Reopening loads committed bounds.
 
 `CardKingdomPriceStore` keeps Card Kingdom’s public price list on the phone, so prices
 work without a signal. The app checks for a new list when the last check is
-more than a day old, and downloads it (about 48 MB) only if it has changed. This uses
-Wi-Fi only, not cellular, hotspots or Low Data Mode. A failed update keeps the last list
-and is tried again after 30 minutes at the earliest.
+more than a day old, and downloads it (about 48 MB) only if it has changed. This works
+on Wi-Fi and mobile data, but not in Low Data Mode. With “Download Only on Wi-Fi” on in
+Settings (off by default), it skips mobile data and personal hotspots. A failed update
+keeps the last list and is tried again after 30 minutes at the earliest, or right away once
+that setting is turned off. If a whole list arrives but can’t be read, the next try is a day
+later, also after a restart, so a changed format doesn’t use up mobile data.
 
 Checks happen when the app opens, when it returns to the foreground, and on switching
-tabs, but never while Table or Station is open, so an update can’t start while the camera
-is in use. An update that is already running continues if the user goes back to the camera.
-Someone who only ever opens the capture tabs gets no new prices until they open another tab.
+tabs, also to Table or Station. An update that is already running continues when the user
+switches tabs.
 
 Lists refresh prices and buying quantities on entry, after printing or foil identity
 changes, and when a new price list arrives while they are open. So does an open card. The

@@ -41,6 +41,20 @@ final class CardEditDraftTests: XCTestCase {
         XCTAssertFalse(draft.hasChanges)
     }
 
+    func testChangingOnlyEtchedIsAChange() async {
+        var card = RecognizedCard(title: "A", edition: "Set", foil: true, scryfallId: "a")
+        let foil = CardEditDraft(card: card)
+        foil.isEtched = true
+        XCTAssertTrue(foil.hasChanges)
+        await foil.loadFinishes { _, _ in "foil,etched" }
+        XCTAssertTrue(foil.hasChanges, "Loading finishes must not hide the user's change")
+        card.isEtched = true
+        let etched = CardEditDraft(card: card)
+        XCTAssertFalse(etched.hasChanges)
+        etched.isEtched = false
+        XCTAssertTrue(etched.hasChanges)
+    }
+
     func testAnotherPrintingIsAChangeAndTheSameOneIsNot() {
         let same = CardEditDraft(card: RecognizedCard(title: "A", edition: "Set", foil: false, scryfallId: "bolt"))
         // The printing list has more details than the stored card.

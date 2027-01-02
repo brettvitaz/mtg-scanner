@@ -10,7 +10,7 @@ final class CardEditDraft {
     var isEtched: Bool
     var errorMessage: String?
     private let startingPrinting: CardPrinting
-    private var startingFoil: Bool
+    private var startingFinish: CardFinish
     private var isFoilAssumed: Bool
     private let commit: (() throws -> Void)?
     private let treatments: FoilTreatments
@@ -27,11 +27,11 @@ final class CardEditDraft {
             || (!initialPrinting.isNonFoilOnly && (card.foil ?? false))
         self.isFoil = initialFoil
         startingPrinting = initialPrinting
-        startingFoil = initialFoil
+        startingFinish = CardFinish(isFoil: initialFoil, isEtched: card.isEtched)
     }
 
     /// Whether the card or its finish differs from what the editor opened with.
-    var hasChanges: Bool { !isStartingPrinting || isFoil != startingFoil }
+    var hasChanges: Bool { !isStartingPrinting || finish != startingFinish }
 
     private var isStartingPrinting: Bool {
         if let id = startingPrinting.scryfallId { return printing.scryfallId == id }
@@ -89,7 +89,7 @@ final class CardEditDraft {
         printing.finishes = finishes
         show(printing, foil: isFoil)
         // The correction is the app's, not a change to ask about.
-        if !hadChanges { startingFoil = isFoil }
+        if !hadChanges { startingFinish = finish }
     }
 
     func duplicates(for item: CollectionItem) -> [CollectionItem] {

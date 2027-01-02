@@ -28,6 +28,7 @@ final class CardListOperationViewModel {
     }
 
     var isCSV: Bool { csvItems != nil }
+    var isApplied: Bool { receipt != nil && !wasUndone }
     var canApply: Bool { plan?.canApply == true && !isApplying && receipt == nil }
 
     func chooseTarget(_ list: CardListReference) {

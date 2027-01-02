@@ -240,18 +240,14 @@ extension DeckDetailView {
     func deleteSelectedItems() {
         let items = selectedItems
         registerUndo(for: items)
-        for item in items {
-            modelContext.delete(item)
-        }
-        deck.updatedAt = Date()
+        CardListReference.deck(deck).deleteItems(items, in: modelContext)
         selection.finish()
     }
 
     func deleteItem(_ item: CollectionItem) {
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         registerUndo(for: [item])
-        modelContext.delete(item)
-        deck.updatedAt = Date()
+        CardListReference.deck(deck).deleteItems([item], in: modelContext)
     }
 
     func toggleFoil(_ item: CollectionItem) {

@@ -20,7 +20,7 @@ struct CardTransferRow: Identifiable {
     init(item: CollectionItem) {
         id = item.id
         title = item.title
-        printing = [item.edition, item.collectorNumber, item.foil ? "Foil" : "Non-foil"]
+        printing = [item.edition, item.collectorNumber, item.finish.title]
             .compactMap { $0 }.joined(separator: " · ")
         availableQuantity = max(1, item.quantity)
         quantity = availableQuantity

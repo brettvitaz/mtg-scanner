@@ -307,7 +307,7 @@ private extension ResultsView {
         await withTaskGroup(of: (UUID, CardPrice?).self) { group in
             for req in requests {
                 group.addTask {
-                    let price = try? await self.appModel.fetchPrice(scryfallId: req.scryfallId, isFoil: req.isFoil)
+                    let price = try? await self.appModel.fetchPrice(scryfallId: req.scryfallId, finish: req.finish)
                     return (req.id, price)
                 }
             }

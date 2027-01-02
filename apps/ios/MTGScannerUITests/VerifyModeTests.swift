@@ -92,6 +92,22 @@ final class VerifyModeTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Counterspell"].exists)
     }
 
+    func testEtchedCanBeChosenWhereAPrintingIsSoldBothWays() {
+        let app = XCUIApplication()
+        showFixture("foil-marks", in: app)
+        let finish = app.buttons["verify-finish"]
+        XCTAssertTrue(finish.waitForExistence(timeout: 5))
+        XCTAssertEqual(finish.value as? String, "Foil")
+        finish.tap()
+        let etched = app.buttons["Etched foil"]
+        XCTAssertTrue(etched.waitForExistence(timeout: 5))
+        attachScreenshot(of: app, named: "finish-menu")
+        etched.tap()
+        expectation(for: NSPredicate(format: "value == 'Etched foil'"), evaluatedWith: finish)
+        waitForExpectations(timeout: 5)
+        attachScreenshot(of: app, named: "finish-etched")
+    }
+
     func testUndoKeepsACorrectedFinish() {
         let app = launchResults()
         defer { app.terminate() }
@@ -206,29 +222,6 @@ final class VerifyModeTests: XCTestCase {
         XCTAssertTrue(rowsAreDark, "The rows stayed light on a dark page")
     }
 
-    private func waitForDark(in app: XCUIApplication, at spot: (XCUIApplication) -> CGPoint) throws -> Bool {
-        let point = spot(app)
-        let deadline = Date(timeIntervalSinceNow: 15)
-        repeat {
-            if try brightness(at: point, in: app) < 0.4 { return true }
-        } while Date() < deadline
-        return false
-    }
-
-    private func brightness(at point: CGPoint, in app: XCUIApplication) throws -> CGFloat {
-        let image = try XCTUnwrap(app.screenshot().image.cgImage)
-        let scale = CGFloat(image.width) / app.frame.width
-        let spot = CGRect(x: point.x * scale, y: point.y * scale, width: 4, height: 4)
-        let sample = try XCTUnwrap(image.cropping(to: spot))
-        var pixel = [UInt8](repeating: 0, count: 4)
-        let context = CGContext(
-            data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
-            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-        )
-        try XCTUnwrap(context).draw(sample, in: CGRect(x: 0, y: 0, width: 1, height: 1))
-        return CGFloat(pixel[0]) / 255
-    }
-
     func testAnUncertainCardSaysHowLikelyItIsUntilItIsDecided() {
         let app = launchResults()
         defer { app.terminate() }
@@ -330,5 +323,30 @@ final class VerifyModeTests: XCTestCase {
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
+    }
+}
+
+extension VerifyModeTests {
+    private func waitForDark(in app: XCUIApplication, at spot: (XCUIApplication) -> CGPoint) throws -> Bool {
+        let point = spot(app)
+        let deadline = Date(timeIntervalSinceNow: 15)
+        repeat {
+            if try brightness(at: point, in: app) < 0.4 { return true }
+        } while Date() < deadline
+        return false
+    }
+
+    private func brightness(at point: CGPoint, in app: XCUIApplication) throws -> CGFloat {
+        let image = try XCTUnwrap(app.screenshot().image.cgImage)
+        let scale = CGFloat(image.width) / app.frame.width
+        let spot = CGRect(x: point.x * scale, y: point.y * scale, width: 4, height: 4)
+        let sample = try XCTUnwrap(image.cropping(to: spot))
+        var pixel = [UInt8](repeating: 0, count: 4)
+        let context = CGContext(
+            data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        )
+        try XCTUnwrap(context).draw(sample, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        return CGFloat(pixel[0]) / 255
     }
 }

@@ -24,6 +24,14 @@ final class CardKingdomCardListTests: XCTestCase {
         XCTAssertEqual(list.lines(format: .exactPrinting), ["6 Plains [M20] 261", "1 Plains [M20] 261 *F*"])
     }
 
+    func testExactLinesTellEtchedFromFoil() {
+        let etched = CollectionItem(title: "Plains", edition: "", setCode: "M20", foil: true)
+        etched.isEtched = true
+        let foil = CollectionItem(title: "Plains", edition: "", setCode: "M20", foil: true)
+        XCTAssertEqual(Set(CardKingdomCardList(items: [etched, foil]).lines(format: .exactPrinting)),
+                       ["1 Plains [M20] *E*", "1 Plains [M20] *F*"])
+    }
+
     func testExactLineOmitsMissingNumberAndUsesOnlyTheNameWithoutASet() {
         let noNumber = CollectionItem(title: "Plains", edition: "", setCode: "M20", foil: true)
         let noSet = CollectionItem(title: "Plains", edition: "", collectorNumber: "261", foil: true, quantity: 2)

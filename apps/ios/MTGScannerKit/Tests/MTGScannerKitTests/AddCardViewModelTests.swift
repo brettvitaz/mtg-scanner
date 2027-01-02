@@ -172,4 +172,20 @@ final class AddCardViewModelTests: XCTestCase {
         XCTAssertFalse(printing.isFoilOnly)
         XCTAssertFalse(printing.isNonFoilOnly)
     }
+
+    // MARK: - Etched
+
+    @MainActor
+    func testAnEtchedCopyIsAddedApartFromFoil() {
+        let model = AddCardViewModel()
+        model.treatments = FoilTreatments(lists: [FoilTreatments.etchedChoiceKey: ["abc-123"]])
+        model.isEtched = true
+        XCTAssertFalse(model.hasEtchedChoice(for: makePrinting()), "Non-foil has no choice")
+        XCTAssertEqual(model.buildCollectionItem(from: makePrinting()).finish, .nonFoil)
+        model.isFoil = true
+        XCTAssertTrue(model.hasEtchedChoice(for: makePrinting()))
+        XCTAssertEqual(model.buildCollectionItem(from: makePrinting()).finish, .etched)
+        model.treatments = FoilTreatments(lists: [:])
+        XCTAssertEqual(model.buildCollectionItem(from: makePrinting()).finish, .foil, "Not sold etched")
+    }
 }

@@ -36,6 +36,7 @@ struct CollectionItemRow: View {
             }
             .accessibilityElement(children: showQuantityStepper ? .contain : .ignore)
             .accessibilityLabel(accessibilitySummary)
+            .accessibilityHint(onShowDetails == nil ? "" : "Starts verifying at this card.")
             .accessibilityActions { accessibilityButtons }
     }
 

@@ -47,6 +47,31 @@ final class CardDetailTabsTests: XCTestCase {
         XCTAssertTrue(app.tabBars.buttons["Results"].isSelected)
     }
 
+    func testMovingACardFromItsDetailsContinuesWithTheNextCard() {
+        showFixture("selection-results", in: app)
+        app.cells.firstMatch.tap()
+        let name = app.buttons["verify-name"]
+        XCTAssertTrue(name.appears(within: 5))
+        let moved = name.label
+        app.buttons["verify-details"].tap()
+        XCTAssertTrue(edit.appears(within: 5))
+
+        app.swipeUp()
+        app.buttons["Move…"].tap()
+        let destination = app.buttons["Destination, Choose Collection or Deck"]
+        XCTAssertTrue(destination.appears(within: 5))
+        destination.tap()
+        let binder = app.staticTexts["Trade Binder"]
+        XCTAssertTrue(binder.appears(within: 5))
+        binder.tap()
+        let move = app.buttons["Move"]
+        XCTAssertTrue(move.waitUntil("isEnabled == true AND isHittable == true", timeout: 5))
+        move.tap()
+
+        XCTAssertTrue(name.appears(within: 5), "Verify goes on instead of ending")
+        XCTAssertNotEqual(name.label, moved)
+    }
+
     private func goBack() {
         app.navigationBars.buttons.firstMatch.tap()
     }

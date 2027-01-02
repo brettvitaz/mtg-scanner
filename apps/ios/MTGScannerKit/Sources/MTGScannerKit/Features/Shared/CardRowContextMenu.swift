@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// Hosts the row so UIKit owns preview presentation and preview-to-detail commits.
+/// Hosts the row so UIKit owns preview presentation and opening a card from its preview.
 struct CardRowContextMenu<Content: View>: UIViewControllerRepresentable {
     let content: Content
     let item: CollectionItem

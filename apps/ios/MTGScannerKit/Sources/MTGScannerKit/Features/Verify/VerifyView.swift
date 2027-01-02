@@ -10,6 +10,7 @@ struct VerifyView: View {
     @State private var drag = CGSize.zero
     @State private var currentDrag: VerifyDrag?
     @GestureState private var isDragging = false
+    @State private var isOpening = true
     @State private var isLeaving = false
     @State private var showsBothPictures = false
     @State private var scan: UIImage?
@@ -31,6 +32,12 @@ struct VerifyView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.dsBackground)
+        // Accept and Reject appear where the lowest row was, so a second tap on that row would decide its card.
+        .allowsHitTesting(!isOpening)
+        .task {
+            try? await Task.sleep(for: .milliseconds(600))
+            isOpening = false
+        }
         // Without this, iOS goes back when a swipe to the right starts beside the picture.
         .highPriorityGesture(swipe, including: session.current == nil ? .subviews : .all)
         .onChange(of: isDragging) { if !isDragging { dragStopped() } }
@@ -118,7 +125,7 @@ struct VerifyView: View {
                            systemImage: "rectangle.2.swap") { showingScan.toggle() }
                         .accessibilityIdentifier("verify-show-scan")
                 }
-                Button("Show Details", systemImage: "info.circle") { detailCard = card.toRecognizedCard() }
+                Button("Show Details", systemImage: "info.circle") { showDetails(of: card) }
                     .accessibilityIdentifier("verify-details")
                 if hasSideToolbar {
                     otherActions
@@ -137,6 +144,11 @@ struct VerifyView: View {
             .accessibilityIdentifier("verify-change-card")
         Button("Delete Card", systemImage: "trash", role: .destructive) { finish(.delete) }
             .accessibilityIdentifier("verify-delete")
+    }
+
+    private func showDetails(of card: CollectionItem) {
+        guard !isLeaving else { return }
+        detailCard = card.toRecognizedCard()
     }
 
     private func undo() {

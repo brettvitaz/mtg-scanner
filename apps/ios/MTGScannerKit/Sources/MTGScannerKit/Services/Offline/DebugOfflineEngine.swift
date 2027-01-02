@@ -87,7 +87,7 @@ import Foundation
       let choice = try timer.measure("choose") {
         try resources.chooser.choose(
           search: reading.search, text: text, rules: { try resources.rules().matches(text.topToBottom) },
-          listMark: { try reading.split.map { try $0.listMark(resources.listMark) } ?? resources.listMark.score(card) },
+          listMark: { try reading.split.map { try $0.listMark(resources.listMark) } ?? listMark(resources, reading) },
           foilStar: { try reading.split == nil ? OfflineFoilStar.score(card) : nil },
           promoStamp: { try reading.split.map { try $0.promoStamp() } ?? OfflinePromoStamp.score(card) },
           goldBorder: { OfflineGoldBorder.read(card) })
@@ -107,6 +107,10 @@ import Foundation
         lastScan.protect()
       }
       return result
+    }
+
+    private func listMark(_ resources: OfflineResources, _ reading: Reading) throws -> OfflineListMark.Reading? {
+      try resources.listMark.reading(reading.card, around: reading.text.full + reading.text.footer)
     }
 
     private struct Reading {

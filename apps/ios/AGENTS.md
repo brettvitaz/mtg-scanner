@@ -167,6 +167,7 @@ Set `IOS_SNAPSHOT_SIMULATOR_ID=<udid>` to target a specific simulator.
 | `verify-results` | `VerifyFixtureView` | Results with accepted and rejected cards; Verify in the "..." menu, Verify from Here on a held row |
 | `verify-printings` | `VerifyFixtureView` | Printing pictures; needs the staged card data and a network connection |
 | `verify-summary` | `VerifyFixtureView` | End of a pass with one rejected card |
+| `foil-marks` | `FoilMarkFixtureView` | Every foil treatment symbol, and the verify bar for foil only and non-foil only printings |
 | `pricing-large` | `CardListPricingFixtureView` | Large monetary totals for layout checks |
 | `result-scan-artwork` | `ResultScanFixtureView` | Persisted result, artwork first; cached sample artwork |
 | `result-scan-image` | `ResultScanFixtureView` | Persisted captured scan with full card bounds |

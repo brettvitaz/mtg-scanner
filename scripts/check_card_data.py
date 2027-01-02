@@ -9,7 +9,9 @@ import sys
 from pathlib import Path
 from typing import Optional
 
-REQUIRED = {"catalog.json", "index.json", "vectors.f32", "unicode.json", "list-mark.json", "details.sqlite"}
+REQUIRED = {
+    "catalog.json", "index.json", "vectors.f32", "unicode.json", "list-mark.json", "details.sqlite", "treatments.json",
+}
 MODEL = "clip-image-fp32.mlmodelc/"
 
 

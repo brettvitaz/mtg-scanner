@@ -8,12 +8,14 @@ struct VerifyView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Bindable var session: VerifySession
     @State private var drag = CGSize.zero
-    @State private var isHorizontalDrag: Bool?
+    @State private var currentDrag: VerifyDrag?
+    @GestureState private var isDragging = false
     @State private var isLeaving = false
     @State private var showsBothPictures = false
     @State private var scan: UIImage?
     @State private var onlyFinishIsFoil: Bool?
     @State private var hasSideToolbar = false
+    @State private var pictureFrame = CGRect.zero
     @State private var showingScan = false
     @State private var showPrintings = false
     @State private var showCardSearch = false
@@ -28,6 +30,9 @@ struct VerifyView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.dsBackground)
+        // Without this, iOS goes back when a swipe to the right starts beside the picture.
+        .highPriorityGesture(swipe, including: session.current == nil ? .subviews : .all)
+        .onChange(of: isDragging) { if !isDragging { dragStopped() } }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
@@ -57,7 +62,7 @@ struct VerifyView: View {
             VerifyCard(artworkURL: card.artworkURL, scan: scan, showingScan: showingScan, drag: drag)
                 .contentShape(Rectangle())
                 .onTapGesture { if canSwitchPicture { showingScan.toggle() } }
-                .gesture(swipe)
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { pictureFrame = $0 }
                 .padding(.horizontal, Spacing.lg)
                 .onGeometryChange(for: Bool.self) { VerifyCard.showsBoth(in: $0.size) } action: {
                     showsBothPictures = $0
@@ -136,22 +141,37 @@ struct VerifyView: View {
     // MARK: - Finishing a card
 
     private var swipe: some Gesture {
-        DragGesture(minimumDistance: 20)
+        DragGesture(minimumDistance: 20, coordinateSpace: .global)
+            .updating($isDragging) { _, isDragging, _ in isDragging = true }
             .onChanged { value in
+                // Noted even while a card leaves, so that this drag does not decide the next one.
+                let started = started(value)
+                currentDrag = started
                 guard !isLeaving else { return }
-                let isHorizontal = isHorizontalDrag ?? (abs(value.translation.width) > abs(value.translation.height))
-                isHorizontalDrag = isHorizontal
-                drag = VerifySwipe.drag(for: value.translation, isHorizontal: isHorizontal)
+                drag = started.offset(for: value.translation, current: session.current?.id)
             }
-            .onEnded { _ in
-                isHorizontalDrag = nil
+            .onEnded { value in
+                let offset = started(value).offset(for: value.translation, current: session.current?.id)
+                currentDrag = nil
                 guard !isLeaving else { return }
-                if let swipe = VerifySwipe(toward: drag), swipe.progress(of: drag) == 1 {
+                if let swipe = VerifySwipe(toward: offset), swipe.progress(of: offset) == 1 {
                     finish(swipe)
                 } else {
                     withAnimation(.snappy) { drag = .zero }
                 }
             }
+    }
+
+    private func started(_ value: DragGesture.Value) -> VerifyDrag {
+        currentDrag ?? VerifyDrag(cardID: session.current?.id, translation: value.translation,
+                                  startedOnPicture: pictureFrame.contains(value.startLocation))
+    }
+
+    /// Puts the card back when iOS cancels a drag, for example for a call. `onEnded` is not called then.
+    private func dragStopped() {
+        currentDrag = nil
+        guard !isLeaving else { return }
+        withAnimation(.snappy) { drag = .zero }
     }
 
     private func finish(_ swipe: VerifySwipe) {

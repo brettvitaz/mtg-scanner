@@ -36,7 +36,7 @@ final class CropPrintedTextTests: XCTestCase {
     func testTwoInstantsAreToldApartByTheirSmallPrint() {
         XCTAssertTrue(CropPrintedText.showsTwoCards(["Instant", "051/254 R", "Instant", "117/254 #"]))
         XCTAssertTrue(CropPrintedText.showsTwoCards(["Instant", "R 0166", "Sorcery", "C 0017"]))
-        XCTAssertTrue(CropPrintedText.showsTwoCards(["Instant", "R 0482", "Sorcery", "Wizards of the Coast, Inc. 32/301"]))
+        XCTAssertTrue(CropPrintedText.showsTwoCards(["Instant", "R 0482", "Sorcery", "the Coast, Inc. 32/301"]))
         XCTAssertTrue(CropPrintedText.showsTwoCards(["Instant", "UMA•EN I", "Sorcery", "MSH • EN N WEI GUAN"]))
     }
 }

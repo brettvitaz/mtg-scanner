@@ -34,20 +34,11 @@ final class CardFinishTests: XCTestCase {
         openSavedCard()
         assertFinish("Non-foil")
 
-        app.buttons["card-detail-edit"].tap()
-        XCTAssertTrue(app.buttons["card-edit-save"].appears(within: 5))
-        // The artwork can leave Options below the screen, and the list only creates the switch once it is near.
-        app.collectionViews.firstMatch.swipeUp()
-        let foil = app.switches["card-edit-foil"]
-        XCTAssertTrue(foil.appears(within: 5))
-        XCTAssertTrue(foil.isHittable)
-        XCTAssertEqual(foil.value as? String, "0")
-        // SwiftUI exposes the whole row as a switch; its center is outside the thumb.
-        foil.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
-        XCTAssertTrue(foil.waitUntil("value == '1'", timeout: 5))
+        openEditor()
+        switchFoil()
         capture("editor")
-        app.buttons["card-edit-save"].tap()
-        XCTAssertTrue(foil.disappears(within: 5), "Save must dismiss the editor")
+        saveButton.tap()
+        XCTAssertTrue(saveButton.disappears(within: 5), "Save must dismiss the editor")
         assertFinish("Foil")
         capture("saved-detail")
 
@@ -109,9 +100,13 @@ final class CardFinishTests: XCTestCase {
     }
 
     private func switchFoil() {
+        // The artwork can leave Options below the screen, and the list only creates the switch once it is near.
         app.collectionViews.firstMatch.swipeUp()
         let foil = app.switches["card-edit-foil"]
         XCTAssertTrue(foil.appears(within: 5))
+        XCTAssertTrue(foil.isHittable)
+        XCTAssertEqual(foil.value as? String, "0")
+        // SwiftUI exposes the whole row as a switch; its center is outside the thumb.
         foil.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
         XCTAssertTrue(foil.waitUntil("value == '1'", timeout: 5))
     }

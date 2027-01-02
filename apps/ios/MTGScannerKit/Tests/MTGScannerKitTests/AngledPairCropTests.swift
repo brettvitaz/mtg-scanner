@@ -41,8 +41,10 @@ final class AngledPairCropTests: MultiCardCropTestCase {
                 "inputBottomRight": points[2], "inputBottomLeft": points[3]
             ]).composited(over: picture)
         }
-        return UIImage(cgImage: try XCTUnwrap(
-            CIContext().createCGImage(picture, from: CGRect(origin: .zero, size: photo))
-        ))
+        // The card model on the Mac needs a picture with a color profile.
+        return UIImage(cgImage: try XCTUnwrap(CIContext().createCGImage(
+            picture, from: CGRect(origin: .zero, size: photo), format: .RGBA8,
+            colorSpace: CGColorSpace(name: CGColorSpace.sRGB)
+        )))
     }
 }

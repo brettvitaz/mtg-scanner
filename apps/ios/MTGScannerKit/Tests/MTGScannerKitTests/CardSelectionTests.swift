@@ -7,6 +7,9 @@ import XCTest
 
 @MainActor
 final class CardSelectionTests: XCTestCase {
+    // SwiftUI keeps the closed screen's queries for a while. Without their database, the next test that saves crashes.
+    private static var containers = [ModelContainer]()
+
     private let bolt = CollectionItem(title: "Lightning Bolt", edition: "Magic 2011")
     private let island = CollectionItem(title: "Island", edition: "Foundations")
     private let ring = CollectionItem(title: "The One Ring", edition: "The Lord of the Rings")
@@ -71,6 +74,7 @@ final class CardSelectionTests: XCTestCase {
             for: CollectionItem.self, CardCollection.self, Deck.self,
             configurations: ModelConfiguration(isStoredInMemoryOnly: true)
         )
+        Self.containers.append(container)
         let context = container.mainContext
         let collection = CardCollection(name: "Binder")
         let deck = Deck(name: "Commander")

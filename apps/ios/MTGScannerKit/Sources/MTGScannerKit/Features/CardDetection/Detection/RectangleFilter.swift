@@ -86,7 +86,8 @@ struct RectangleFilter {
     static let overlapInPair: CGFloat = 0.1
     /// Art and text boxes span most of a card's short side. Cards on a mat or a page span less of it.
     static let partSpan: CGFloat = 0.7
-    static let bufferAspectRatio: CGFloat = 1920.0 / 1080.0
+    static let frameSize = CGSize(width: 1920, height: 1080)
+    static let bufferAspectRatio = frameSize.width / frameSize.height
 
     static let hintedCropMinAreaRatio: CGFloat = 0.60
     static let hintedCropMinHintCoverage: CGFloat = 0.45
@@ -245,10 +246,11 @@ private extension RectangleFilter {
         return observations.filter { !parts.contains(ObjectIdentifier($0)) }
     }
 
-    /// A row of three cards (0.47) is no card (0.72).
+    /// A row of three cards (0.47) is no card (0.72). A steeply seen card can look nearly square.
     func hasCardShapeInPixels(_ observation: VNRectangleObservation) -> Bool {
         guard let ratio = Self.ratioInPixels(of: observation) else { return false }
         return abs(ratio / Self.targetAspectRatio - 1) <= Self.cropAspectRatioTolerance
+            || AngledCardShape.isCard(observation.corners(in: Self.frameSize), photo: Self.frameSize)
     }
 
     /// The art and text box inside an outline.

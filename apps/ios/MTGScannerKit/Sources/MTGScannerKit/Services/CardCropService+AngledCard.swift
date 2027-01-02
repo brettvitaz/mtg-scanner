@@ -98,7 +98,7 @@ enum AngledCardShape {
     }
 }
 
-private extension VNRectangleObservation {
+extension VNRectangleObservation {
     /// Pixels from the photo's center, going around from the top left.
     func corners(in photo: CGSize) -> [CGPoint] {
         [topLeft, topRight, bottomRight, bottomLeft].map {

@@ -26,6 +26,10 @@ struct LiveRectangleSearch {
     /// Parts show more small shapes that aren't cards, so their finds must be surer.
     private static let minimumConfidenceInPart: Float = 0.7
     private static let maximumObservations = 10
+    /// Degrees that a corner may differ from a right angle. Steeply seen cards need the larger limit, but many wrong
+    /// outlines pass it too. So beyond the smaller one, the outline must be a card's shape in perspective.
+    private static let cornerTolerance: CGFloat = 15
+    private static let steepCornerTolerance: Float = 30
 
     private var latest: [[Find]] = Array(repeating: [], count: parts.count)
     private var nextPart = 0
@@ -48,8 +52,8 @@ struct LiveRectangleSearch {
         let handler = VNImageRequestHandler(cvPixelBuffer: pixelBuffer, options: [:])
         try? handler.perform([picture, part])
 
-        let inPart = part.results ?? []
-        let current = (picture.results ?? []) + inPart
+        let inPart = (part.results ?? []).filter(Self.canBeCard)
+        let current = (picture.results ?? []).filter(Self.canBeCard) + inPart
         latest[nextPart] = []
         let earlier = updateEarlierFinds(
             with: RectangleFilter().filter(current, isLandscape: isLandscape, modelCards: modelCards), at: timestamp)
@@ -77,13 +81,23 @@ struct LiveRectangleSearch {
         return earlier
     }
 
+    static func canBeCard(_ outline: VNRectangleObservation) -> Bool {
+        let corners = outline.corners(in: RectangleFilter.frameSize)
+        let largestError = corners.indices.map { index in
+            let corner = corners[index], before = corners[(index + 3) % 4], after = corners[(index + 1) % 4]
+            let angle = atan2(before.y - corner.y, before.x - corner.x) - atan2(after.y - corner.y, after.x - corner.x)
+            return abs(abs(angle.remainder(dividingBy: 2 * .pi)) - .pi / 2) * 180 / .pi
+        }.max() ?? 0
+        return largestError <= cornerTolerance || AngledCardShape.isCard(corners, photo: RectangleFilter.frameSize)
+    }
+
     private static func request(minimumSize: Float, minimumConfidence: Float) -> VNDetectRectanglesRequest {
         let request = VNDetectRectanglesRequest()
         request.maximumObservations = maximumObservations
         request.minimumConfidence = minimumConfidence
         request.minimumAspectRatio = RectangleFilter.visionMinAspectRatio
         request.maximumAspectRatio = RectangleFilter.visionMaxAspectRatio
-        request.quadratureTolerance = 15.0
+        request.quadratureTolerance = steepCornerTolerance
         request.minimumSize = minimumSize
         return request
     }

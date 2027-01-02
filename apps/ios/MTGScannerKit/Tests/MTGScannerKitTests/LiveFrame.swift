@@ -41,6 +41,15 @@ enum LiveFrame {
         }
     }
 
+    /// A dark shape with these corners, in pixels from the frame's bottom left.
+    static func make(showingShape corners: [CGPoint]) throws -> CVPixelBuffer {
+        try draw { context in
+            context.setFillColor(UIColor(white: 0.1, alpha: 1).cgColor)
+            context.addLines(between: corners)
+            context.fillPath()
+        }
+    }
+
     static func make(showing picture: CGImage, shiftedBy shift: CGPoint) throws -> CVPixelBuffer {
         try draw { context in
             context.interpolationQuality = .high

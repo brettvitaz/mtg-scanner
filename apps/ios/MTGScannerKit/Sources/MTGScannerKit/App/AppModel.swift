@@ -22,6 +22,10 @@ public final class AppModel {
             }
         }
     }
+    /// Off by default: the list is about 50 MB, at most once a day.
+    var downloadsPricesOnlyOnWiFi: Bool {
+        didSet { preferences.set(downloadsPricesOnlyOnWiFi, forKey: pricesOnlyOnWiFiKey) }
+    }
 #if DEBUG
     var debugSaveRawCapturesToPhotoLibrary: Bool {
         didSet { preferences.set(debugSaveRawCapturesToPhotoLibrary, forKey: debugSaveRawCapturesKey) }
@@ -57,6 +61,7 @@ public final class AppModel {
     private let cardData: OfflinePrintings
     private let correctionsStoreKey = "card_corrections"
     private let sendsExactPrintingsKey = "card_kingdom_send_exact_printings"
+    private let pricesOnlyOnWiFiKey = "card_kingdom_prices_only_on_wifi"
 #if DEBUG
     private let debugSaveRawCapturesKey = "debug_save_raw_captures_to_photo_library"
 #endif
@@ -91,6 +96,7 @@ public final class AppModel {
         self.showRecognitionNotifications =
             preferences.object(forKey: "show_recognition_notifications") as? Bool ?? true
         self.sendsExactPrintings = preferences.bool(forKey: sendsExactPrintingsKey)
+        self.downloadsPricesOnlyOnWiFi = preferences.bool(forKey: pricesOnlyOnWiFiKey)
 #if DEBUG
         self.debugSaveRawCapturesToPhotoLibrary =
             preferences.object(forKey: debugSaveRawCapturesKey) as? Bool ?? false
@@ -189,23 +195,22 @@ extension AppModel {
 // MARK: - Prices
 
 extension AppModel {
-    /// Brings the local price list up to date when it is due. The download is large, so it never
-    /// starts while a camera tab is open.
+    /// Brings the local price list up to date when it is due, also while the camera is on. Measured on a
+    /// phone, a download left the live outline at full speed and slowed recognition only for about a second.
     func updatePrices() async {
         guard let priceStore else { return }
         pricesUpdatedAt = await priceStore.updatedAt
-        guard !selectedTab.usesCamera else { return }
-        await priceStore.updateIfNeeded()
+        await priceStore.updateIfNeeded(onlyOnWiFi: downloadsPricesOnlyOnWiFi)
         pricesUpdatedAt = await priceStore.updatedAt
         priceListInstallCount = await priceStore.installCount
     }
 
     /// Nil until a price list is on the phone. Only the exact printing counts, never another one of the same name.
     /// A card that isn't listed gets an empty price, so an old one is cleared.
-    func fetchPrice(scryfallId: String?, isFoil: Bool) async throws -> CardPrice? {
+    func fetchPrice(scryfallId: String?, finish: CardFinish) async throws -> CardPrice? {
         guard let priceStore, await priceStore.hasPrices else { return nil }
         guard let scryfallId else { return .unlisted }
-        return try await priceStore.price(scryfallId: scryfallId, isFoil: isFoil) ?? .unlisted
+        return try await priceStore.price(scryfallId: scryfallId, finish: finish) ?? .unlisted
     }
 
     /// Changes when a list's saved prices need another look: other cards, or a newer price list.
@@ -213,23 +218,19 @@ extension AppModel {
         PriceRefreshTrigger(itemIDs: items.map(\.id), priceListInstallCount: priceListInstallCount)
     }
 
+    /// Looks up every price first and then applies them without a pause, so a long list redraws once, not per card.
     func refreshPrices(for items: [CollectionItem]) async {
-        for item in items {
-            guard !Task.isCancelled else { return }
-            await refreshPrice(for: item)
+        guard let priceStore else { return }
+        let requests = items.map { PriceFetchRequest(item: $0) }
+        guard let prices = await priceStore.prices(for: requests), !Task.isCancelled else { return }
+        for (item, request) in zip(items, requests) {
+            guard let price = prices[request.id] else { continue }
+            item.apply(price: price, matching: request)
         }
     }
 
     func refreshPrice(for item: CollectionItem) async {
-        let request = PriceFetchRequest(item: item)
-        do {
-            guard let price = try await fetchPrice(scryfallId: request.scryfallId, isFoil: request.isFoil),
-                  !Task.isCancelled else { return }
-            item.apply(price: price, matching: request)
-        } catch {
-            guard !Task.isCancelled else { return }
-            print("[Prices] Refresh failed for \(request.name): \(error)")
-        }
+        await refreshPrices(for: [item])
     }
 }
 

@@ -33,6 +33,10 @@ struct EditCardView: View {
                     Toggle("Foil", isOn: $draft.isFoil)
                         .accessibilityIdentifier("card-edit-foil")
                         .disabled(draft.printing.isFoilOnly || draft.printing.isNonFoilOnly)
+                    if draft.hasEtchedChoice {
+                        Toggle(CardFinish.etched.title, isOn: $draft.isEtched)
+                            .accessibilityIdentifier("card-edit-etched")
+                    }
                 }
                 if let error = draft.errorMessage {
                     Section { Text(error).foregroundStyle(.red) }
@@ -55,9 +59,9 @@ struct EditCardView: View {
         }
         .sheet(item: $picker) { selection in
             AddCardView(
-                confirmTitle: "Use Card",
-                initialName: selection == .printing ? draft.printing.name : nil, initialFoil: draft.foilToKeep,
-                onPick: { draft.select($0, foil: $1) }, onAdd: { _ in }
+                initialName: selection == .printing ? draft.printing.name : nil,
+                initialFinish: draft.finishToKeep,
+                onPick: { draft.select($0, finish: $1) }
             )
         }
         .alert("Merge with existing card?", isPresented: $showMergeConfirmation) {

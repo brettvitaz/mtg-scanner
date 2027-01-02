@@ -125,7 +125,7 @@ def has_foil_star(card: dict) -> bool:
 def foil_treatment(card: dict) -> str | None:
     """How this printing's foil copies are made, or None for ordinary foil and for no foil.
 
-    A printing sold both in foil and etched has none, because only the person knows which copy it is.
+    A printing sold both in foil and etched has none, because only the person knows which copy it is; see write_treatments.
     """
     tags = card.get("promo_types") or []
     unknown = [tag for tag in tags if tag.endswith("foil") and tag not in TREATMENTS]
@@ -142,10 +142,13 @@ def foil_treatment(card: dict) -> str | None:
 
 
 def write_treatments(research: Path, bundle: Path) -> None:
-    """The printings of each foil treatment; see FoilTreatments."""
+    """The printings of each foil treatment, and those sold both in foil and etched; see FoilTreatments."""
     printings: dict[str, list[str]] = {}
     for card in json.loads((research / CATALOG / "paper-catalog.json").read_text()):
-        if treatment := foil_treatment(card):
+        treatment = foil_treatment(card)
+        if {"foil", "etched"} <= set(card["finishes"]):
+            printings.setdefault("foil_or_etched", []).append(card["id"])
+        elif treatment:
             printings.setdefault(treatment, []).append(card["id"])
     put_json(bundle / "treatments.json", printings)
 

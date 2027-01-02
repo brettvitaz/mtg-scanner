@@ -128,13 +128,15 @@ extension CardCropService {
         return roiObservations + fullImageObservations
     }
 
-    func runRectangleDetection(in cgImage: CGImage, regionOfInterest: CGRect?) -> [VNRectangleObservation] {
+    func runRectangleDetection(
+        in cgImage: CGImage, regionOfInterest: CGRect?, cornerTolerance: Float = 15
+    ) -> [VNRectangleObservation] {
         let request = VNDetectRectanglesRequest()
         request.maximumObservations = 10
         request.minimumConfidence = RectangleFilter.minConfidence
         request.minimumAspectRatio = RectangleFilter.visionMinAspectRatio
         request.maximumAspectRatio = RectangleFilter.visionMaxAspectRatio
-        request.quadratureTolerance = 15.0
+        request.quadratureTolerance = cornerTolerance
         if let regionOfInterest {
             request.regionOfInterest = regionOfInterest
         }

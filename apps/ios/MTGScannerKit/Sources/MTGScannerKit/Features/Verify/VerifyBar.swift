@@ -8,6 +8,7 @@ struct VerifyBar: View {
     var treatments = FoilTreatments.bundled
     let onDecide: (ScanReview) -> Void
     let onToggleFoil: () -> Void
+    var onSelectFinish: (CardFinish) -> Void = { _ in }
     let onChangeCard: () -> Void
     let onChoosePrinting: () -> Void
     @State private var showsFinish = false
@@ -52,7 +53,7 @@ struct VerifyBar: View {
             }
             changeCardButton
             if card.quantity > 1 { Text("×\(card.quantity)").font(.subheadline.monospacedDigit()) }
-            foilButton
+            foilControl
         }
     }
 
@@ -76,26 +77,75 @@ struct VerifyBar: View {
         .accessibilityIdentifier("verify-name")
     }
 
+    @ViewBuilder
+    private var foilControl: some View {
+        if treatments.hasEtchedChoice(scryfallId: card.scryfallId) { finishMenu } else { foilButton }
+    }
+
+    /// For a printing sold both in foil and etched, where one tap can't tell which one is meant.
+    private var finishMenu: some View {
+        Menu {
+            Picker("Finish", selection: Binding(get: { card.finish }, set: onSelectFinish)) {
+                ForEach(finishChoices, id: \.self) { finishLabel($0) }
+            }
+            .pickerStyle(.inline)
+        } label: {
+            foilMark
+        }
+        .menuStyle(.button)
+        .buttonStyle(SteadyButtonStyle())
+        .accessibilityLabel("Finish")
+        .accessibilityValue(card.finish.title)
+        .accessibilityIdentifier("verify-finish")
+    }
+
+    /// A menu ignores frames, and at its own size the symbol is larger than the system's sparkle.
+    private static let etchedMenuIcon: UIImage = {
+        let size = CGSize(width: 17, height: 17)
+        return UIGraphicsImageRenderer(size: size).image { _ in
+            UIImage(named: FoilTreatment.etched.symbol, in: .module, with: nil)?
+                .draw(in: CGRect(origin: .zero, size: size))
+        }.withRenderingMode(.alwaysTemplate)
+    }()
+
+    private func finishLabel(_ finish: CardFinish) -> some View {
+        Label {
+            Text(finish.title)
+        } icon: {
+            switch finish {
+            case .nonFoil: EmptyView()
+            case .foil: Image(systemName: "sparkles")
+            case .etched: Image(uiImage: Self.etchedMenuIcon)
+            }
+        }
+    }
+
+    private var finishChoices: [CardFinish] {
+        onlyFinishIsFoil == true ? [.foil, .etched] : CardFinish.allCases
+    }
+
+    private var foilMark: some View {
+        FoilMark(isFoil: card.foil, treatment: treatment, isOnlyFinish: isFinishSettled)
+            .frame(maxHeight: .infinity)
+            // Reaches further away from the name, which opens another page.
+            .contentShape(Rectangle().inset(by: -10).offset(x: 6))
+    }
+
     /// Switches the finish, or explains why there is nothing to switch.
     private var foilButton: some View {
-        Button { if isFinishSettled { showsFinish = true } else { onToggleFoil() } } label: {
-            FoilMark(isFoil: card.foil, treatment: treatment, isOnlyFinish: isFinishSettled)
-                .frame(maxHeight: .infinity)
-                // Reaches further away from the name, which opens another page.
-                .contentShape(Rectangle().inset(by: -10).offset(x: 6))
-        }
-        .buttonStyle(SteadyButtonStyle())
-        .popover(isPresented: $showsFinish) { finishExplanation.presentationCompactAdaptation(.popover) }
-        .accessibilityLabel("Foil")
-        .accessibilityValue(treatment?.name ?? "")
-        .accessibilityHint(isFinishSettled ? finishReason : "")
-        .accessibilityAddTraits(card.foil ? .isSelected : [])
-        .accessibilityIdentifier("verify-foil")
+        Button { if isFinishSettled { showsFinish = true } else { onToggleFoil() } } label: { foilMark }
+            .buttonStyle(SteadyButtonStyle())
+            .popover(isPresented: $showsFinish) { finishExplanation.presentationCompactAdaptation(.popover) }
+            .accessibilityLabel("Foil")
+            .accessibilityValue(treatment?.name ?? "")
+            .accessibilityHint(isFinishSettled ? finishReason : "")
+            .accessibilityAddTraits(card.foil ? .isSelected : [])
+            .accessibilityIdentifier("verify-foil")
     }
 
     private var finishExplanation: some View {
         VStack(alignment: .leading, spacing: Spacing.xs) {
-            Text(treatments.finishName(scryfallId: card.scryfallId, isFoil: card.foil)).font(.headline)
+            Text(card.finishName(in: treatments)).font(.headline)
             Text(finishReason).font(.subheadline).foregroundStyle(Color.dsTextSecondary)
         }
         // The popover would otherwise take over the bar's single line and smaller text.
@@ -109,9 +159,7 @@ struct VerifyBar: View {
         .accessibilityIdentifier("verify-finish-reason")
     }
 
-    private var treatment: FoilTreatment? {
-        treatments.treatment(scryfallId: card.scryfallId, isFoil: card.foil)
-    }
+    private var treatment: FoilTreatment? { card.foilTreatment(in: treatments) }
 
     private var finishReason: String { "This printing comes only in \(card.foil ? "foil" : "non-foil")." }
 

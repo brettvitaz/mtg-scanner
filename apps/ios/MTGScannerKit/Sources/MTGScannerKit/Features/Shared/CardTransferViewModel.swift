@@ -20,6 +20,11 @@ final class CardTransferViewModel {
 
     var canSubmit: Bool { destination != nil && !rows.isEmpty && !isDismissed }
 
+    /// Whether closing would lose more than a tap or two: the name of a new list, or the quantities of several cards.
+    var hasEntriesToLose: Bool {
+        destination?.isUnsaved == true || rows.filter { $0.quantity != $0.availableQuantity }.count > 1
+    }
+
     var summary: String {
         let quantity = rows.reduce(0) { $0 + $1.quantity }
         let cards = quantity == 1 ? "card" : "cards"
@@ -79,6 +84,16 @@ final class CardTransferViewModel {
             }
         } catch {
             errorMessage = error.localizedDescription
+        }
+    }
+}
+
+private extension MoveDestination {
+    /// A list named on this sheet, which is only saved with the cards.
+    var isUnsaved: Bool {
+        switch self {
+        case .collection(let collection): collection.modelContext == nil
+        case .deck(let deck): deck.modelContext == nil
         }
     }
 }

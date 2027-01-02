@@ -71,8 +71,8 @@ final class UITestSessionTests: XCTestCase {
         let session = try UITestSession(runID: runID, mode: .fresh)
         await session.appModel.updatePrices()
         let item = try XCTUnwrap(session.container.mainContext.fetch(FetchDescriptor<CollectionItem>()).first)
-        for isFoil in [false, true] {
-            let price = try await session.appModel.fetchPrice(scryfallId: item.scryfallId, isFoil: isFoil)
+        for finish in [CardFinish.nonFoil, .foil] {
+            let price = try await session.appModel.fetchPrice(scryfallId: item.scryfallId, finish: finish)
             XCTAssertNotNil(price?.priceRetail)
         }
     }

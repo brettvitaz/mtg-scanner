@@ -51,6 +51,28 @@ final class CardTransferViewModelTests: XCTestCase {
         XCTAssertEqual(model.rows.first?.quantity, 4)
     }
 
+    func testOnlyANewListOrSeveralQuantitiesAreWorthAskingAbout() throws {
+        let context = try context()
+        let cards = [item(4), item(2), item(3)]
+        let saved = Deck(name: "Saved deck")
+        context.insert(saved)
+        let model = CardTransferViewModel(items: cards, operation: .copy)
+        XCTAssertFalse(model.hasEntriesToLose)
+        model.select(.deck(saved))
+        XCTAssertFalse(model.hasEntriesToLose, "Only a destination was tapped")
+        model.setQuantity(2, for: cards[0].id)
+        XCTAssertFalse(model.hasEntriesToLose, "One quantity")
+        model.setQuantity(1, for: cards[1].id)
+        XCTAssertTrue(model.hasEntriesToLose)
+        model.setQuantity(2, for: cards[1].id)
+        XCTAssertFalse(model.hasEntriesToLose)
+
+        model.select(.collection(CardCollection(name: "New list")))
+        XCTAssertTrue(model.hasEntriesToLose)
+        model.select(.deck(saved))
+        XCTAssertFalse(model.hasEntriesToLose)
+    }
+
     func testPickerFilterExcludesEverySourceList() {
         let collection = CardCollection(name: "Source")
         let deck = Deck(name: "Source deck")

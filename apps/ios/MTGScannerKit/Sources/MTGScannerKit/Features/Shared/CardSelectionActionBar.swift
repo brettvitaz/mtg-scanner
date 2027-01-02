@@ -7,47 +7,43 @@ struct CardTransferRequest: Identifiable {
     var isBulk = false
 }
 
+/// The select mode actions, one system toolbar item each. Every action needs a title and a symbol: the
+/// iPhone Duo leaves items without both out of its side bar.
 struct CardSelectionActionBar: View {
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    let isEmpty: Bool
-    let onTransfer: (CardTransferOperation) -> Void
-    let onSend: () -> Void
+    let selection: CardListSelectionState
+    let shown: [CollectionItem]
+    let exportName: String
+    @Binding var exportFile: ExportActivityItem?
     var onToggleFoil: (() -> Void)?
     let onDelete: () -> Void
 
+    private var selected: [CollectionItem] { selection.selected(in: shown) }
+
     var body: some View {
-        let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 8))
-        layout {
-            action("Copy…", symbol: "doc.on.doc") { onTransfer(.copy) }
-            action("Move…", symbol: "folder") { onTransfer(.move) }
-            action("Send…", symbol: "paperplane", perform: onSend)
+        Group {
+            Button("Copy…", systemImage: "doc.on.doc") { selection.transferSelected(from: shown, operation: .copy) }
+            gap
+            Button("Move…", systemImage: "folder") { selection.transferSelected(from: shown, operation: .move) }
+            gap
+            Button("Send…", systemImage: "paperplane") { selection.sendSelected(from: shown) }
                 .accessibilityLabel("Send to Card Kingdom")
-            if let onToggleFoil { action("Toggle Foil", symbol: "sparkles", perform: onToggleFoil) }
-            action("Delete", symbol: "trash", role: .destructive, perform: onDelete)
+            gap
+            if let onToggleFoil {
+                Button("Toggle Foil", systemImage: "sparkles", action: onToggleFoil)
+                gap
+            }
+            Menu("Export", systemImage: "square.and.arrow.up") {
+                ExportMenuContent(items: selected, name: exportName, exportFile: $exportFile)
+            }
+            gap
+            Button("Delete", systemImage: "trash", role: .destructive, action: onDelete)
         }
-        .disabled(isEmpty)
-        .padding(.horizontal)
-        .padding(.vertical, 8)
-        // Matches the list behind it, so no band shows beside the iPhone Duo's side bar.
-        .background(Color.dsBackground)
+        .disabled(selected.isEmpty)
     }
 
-    private func action(
-        _ title: String, symbol: String, role: ButtonRole? = nil, perform: @escaping () -> Void
-    ) -> some View {
-        Button(role: role, action: perform) {
-            Group {
-                if dynamicTypeSize.isAccessibilitySize {
-                    Label(title, systemImage: symbol)
-                } else {
-                    VStack(spacing: 4) {
-                        Image(systemName: symbol)
-                        Text(title).font(.caption)
-                    }
-                }
-            }
-            .frame(maxWidth: .infinity, minHeight: 44)
-        }
+    /// Before iOS 26 the system packs the items at the leading edge.
+    @ViewBuilder
+    private var gap: some View {
+        if #unavailable(iOS 26) { Spacer() }
     }
 }

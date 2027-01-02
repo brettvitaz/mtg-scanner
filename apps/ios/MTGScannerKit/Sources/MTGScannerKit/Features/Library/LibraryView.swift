@@ -36,21 +36,22 @@ struct LibraryView: View {
     }
 
     private var libraryList: some View {
-        VStack(spacing: 0) {
+        List {
+            collectionsSection
+            decksSection
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background(Color.dsBackground)
+        .safeAreaInset(edge: .top, spacing: 0) {
             if showSearch {
                 ListSearchField(text: $searchText, prompt: "Search collections and decks")
                     .transition(.move(edge: .top).combined(with: .opacity))
             }
-            List {
-                collectionsSection
-                decksSection
-            }
-            .listStyle(.plain)
-            .scrollContentBackground(.hidden)
-            .background(Color.dsBackground)
         }
-        .background(Color.dsBackground)
         .navigationTitle("Library")
+        .toolbarTitleDisplayMode(.inlineLarge)
+        .hidesTitleRowOnScroll()
         .toolbar { libraryToolbar }
         .alert("New Collection", isPresented: $showNewCollection) {
             TextField("Name", text: $newName)
@@ -87,15 +88,7 @@ struct LibraryView: View {
     @ToolbarContentBuilder
     private var libraryToolbar: some ToolbarContent {
         ToolbarItemGroup(placement: .topBarTrailing) {
-            Button {
-                withAnimation(.smooth(duration: 0.2)) {
-                    showSearch.toggle()
-                    if !showSearch { searchText = "" }
-                }
-            } label: {
-                Image(systemName: showSearch ? "xmark" : "magnifyingglass")
-            }
-            .accessibilityLabel(showSearch ? "Close search" : "Search")
+            ListSearchButton(isSearching: $showSearch, text: $searchText)
             Menu {
                 Button("New Collection") {
                     newName = ""
@@ -106,9 +99,8 @@ struct LibraryView: View {
                     showNewDeck = true
                 }
             } label: {
-                Image(systemName: "plus")
+                Label("Add library item", systemImage: "plus")
             }
-            .accessibilityLabel("Add library item")
         }
     }
 

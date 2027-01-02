@@ -6,27 +6,6 @@ import XCTest
 
 @MainActor
 final class CardTransferInteractionTests: XCTestCase {
-    func testBulkButtonsPassDistinctOperationsAndDisableEmptySelection() throws {
-        var operations: [CardTransferOperation] = []
-        var sends = 0
-        let bar = CardSelectionActionBar(
-            isEmpty: false, onTransfer: { operations.append($0) }, onSend: { sends += 1 }, onDelete: {}
-        )
-        try bar.inspect().find(button: "Copy…").tap()
-        try bar.inspect().find(button: "Move…").tap()
-        XCTAssertEqual(operations, [.copy, .move])
-        try bar.inspect().find(button: "Send…").tap()
-        XCTAssertEqual(sends, 1)
-        let empty = CardSelectionActionBar(
-            isEmpty: true, onTransfer: { operations.append($0) }, onSend: { sends += 1 }, onDelete: {}
-        )
-        XCTAssertThrowsError(try empty.inspect().find(button: "Send…").tap())
-        XCTAssertEqual(sends, 1)
-        XCTAssertThrowsError(try empty.inspect().find(button: "Copy…").tap())
-        XCTAssertThrowsError(try empty.inspect().find(button: "Move…").tap())
-        XCTAssertEqual(operations, [.copy, .move])
-    }
-
     func testDestinationVoiceOverLabelDistinguishesCollectionAndDeckWithSameName() throws {
         let model = CardTransferViewModel(items: [], operation: .copy)
         let sheet = CardTransferSheet(model: model) { _ in }
@@ -99,7 +78,7 @@ final class CardTransferInteractionTests: XCTestCase {
             context.insert(source)
             try context.save()
             let model = CardTransferViewModel(items: [source], operation: .move)
-            model.select(.deck(Deck(name: "Draft")))
+            if swipe { model.select(.deck(Deck(name: "Draft"))) }
             let sheet = CardTransferSheet(model: model) { _ in XCTFail("Cancelled transfer completed") }
                 .environment(\.modelContext, context)
             if swipe {
@@ -111,6 +90,17 @@ final class CardTransferInteractionTests: XCTestCase {
             XCTAssertEqual(source.quantity, 4)
             XCTAssertTrue(try context.fetch(FetchDescriptor<Deck>()).isEmpty)
         }
+    }
+
+    func testCancelWithANewListAsksBeforeClosing() throws {
+        let context = try context()
+        let source = CollectionItem(title: "Island", edition: "Test", quantity: 4)
+        context.insert(source)
+        let model = CardTransferViewModel(items: [source], operation: .move)
+        model.select(.deck(Deck(name: "Draft")))
+        let sheet = CardTransferSheet(model: model) { _ in }.environment(\.modelContext, context)
+        try sheet.inspect().find(button: "Cancel").tap()
+        XCTAssertFalse(model.isDismissed)
     }
 
     func testPickerCreationCallbacksKeepNewDestinationsAsDrafts() throws {

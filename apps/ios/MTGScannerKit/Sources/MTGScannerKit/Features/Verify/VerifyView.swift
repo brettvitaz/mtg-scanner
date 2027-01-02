@@ -81,7 +81,7 @@ struct VerifyView: View {
                 }
             VerifyBar(card: card, onlyFinishIsFoil: onlyFinishIsFoil,
                       onDecide: { finish($0 == .accepted ? .accept : .reject) },
-                      onToggleFoil: { toggleFoil(card) },
+                      onToggleFoil: { toggleFoil(card) }, onSelectFinish: { setFinish($0, of: card) },
                       onChangeCard: { showCardSearch = true }, onChoosePrinting: { showPrintings = true })
         }
         .id(card.id)
@@ -89,8 +89,7 @@ struct VerifyView: View {
             PrintingPicker(card: card) { apply($0, to: card) }
         }
         .sheet(isPresented: $showCardSearch) {
-            AddCardView(confirmTitle: "Use Card", initialFoil: card.foil && !card.isFoilAssumed,
-                        onPick: { apply($0, foil: $1, to: card) }, onAdd: { _ in })
+            AddCardView(initialFinish: card.isFoilAssumed ? .nonFoil : card.finish) { apply($0, finish: $1, to: card) }
         }
     }
 
@@ -130,11 +129,15 @@ struct VerifyView: View {
                     .accessibilityIdentifier("verify-details")
                 if hasSideToolbar {
                     otherActions
-                } else {
+                } else if #unavailable(iOS 27) {
                     Menu("More Options", systemImage: "ellipsis") { otherActions }
                         .accessibilityIdentifier("verify-more")
                 }
             }
+        }
+        // The system's own menu, which also takes buttons that don't fit in the bar.
+        if #available(iOS 27, *), session.current != nil, !hasSideToolbar {
+            ToolbarOverflowMenu { otherActions }
         }
     }
 
@@ -219,17 +222,21 @@ struct VerifyView: View {
     // MARK: - Fixing
 
     private func toggleFoil(_ card: CollectionItem) {
+        setFinish(card.foil ? .nonFoil : .foil, of: card)
+    }
+
+    private func setFinish(_ finish: CardFinish, of card: CollectionItem) {
         do {
-            try ResultCorrectionSave.toggleFoil(items: [card], context: modelContext)
+            try ResultCorrectionSave.setFinish(finish, of: card, context: modelContext)
             updateAfterFix(card)
         } catch {
             session.errorMessage = "The finish could not be saved. Please try again."
         }
     }
 
-    private func apply(_ printing: CardPrinting, foil: Bool? = nil, to card: CollectionItem) {
+    private func apply(_ printing: CardPrinting, finish: CardFinish? = nil, to card: CollectionItem) {
         let draft = CardEditDraft(card: card.toRecognizedCard())
-        if let foil { draft.select(printing, foil: foil) } else { draft.correct(to: printing) }
+        if let finish { draft.select(printing, finish: finish) } else { draft.correct(to: printing) }
         guard draft.save(item: card, context: modelContext, merge: false) else {
             session.errorMessage = draft.errorMessage
             return

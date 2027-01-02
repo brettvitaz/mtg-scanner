@@ -11,7 +11,8 @@ struct CollectionItemRow: View {
     var onToggleFoil: (() -> Void)?
     var onSwipeToggleFoil: (() -> Void)?
     var onNavigate: (() -> Void)?
-    var onVerify: (() -> Void)?
+    /// For lists where a tap opens something other than the details.
+    var onShowDetails: (() -> Void)?
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -35,12 +36,13 @@ struct CollectionItemRow: View {
             }
             .accessibilityElement(children: showQuantityStepper ? .contain : .ignore)
             .accessibilityLabel(accessibilitySummary)
+            .accessibilityHint(onShowDetails == nil ? "" : "Starts verifying at this card.")
             .accessibilityActions { accessibilityButtons }
     }
 
     @ViewBuilder
     var accessibilityButtons: some View {
-        if let onVerify { Button("Verify from Here", action: onVerify) }
+        if let onShowDetails { Button("Show Details", action: onShowDetails) }
         if let onTransfer {
             Button("Copy…") { onTransfer(.copy) }
             Button("Move…") { onTransfer(.move) }
@@ -264,7 +266,7 @@ private extension CollectionItemRow {
     var contextualContent: some View {
         let actions = CardRowMenuActions(
             transfer: onTransfer, toggleFoil: onToggleFoil, delete: onDelete, navigate: onNavigate,
-            verify: onVerify
+            showDetails: onShowDetails
         )
         if actions.isAvailable {
             // The hosted row doesn't notice when the app changes to dark or light mode while the list is open.

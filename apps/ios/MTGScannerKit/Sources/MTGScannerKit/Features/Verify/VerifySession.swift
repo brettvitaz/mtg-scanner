@@ -66,7 +66,7 @@ final class VerifySession: Identifiable, Hashable {
         decisions.append(previous)
         deletion = nil
         position += 1
-        skipDeletedCards()
+        skipMissingCards()
         return true
     }
 
@@ -79,7 +79,7 @@ final class VerifySession: Identifiable, Hashable {
         }
         list.remove(at: listIndex)
         cards.remove(at: position)
-        skipDeletedCards()
+        skipMissingCards()
         context.delete(card)
     }
 
@@ -139,7 +139,8 @@ final class VerifySession: Identifiable, Hashable {
         decisions = []
     }
 
-    private func skipDeletedCards() {
+    /// Moves past cards that were deleted, or moved out of Results from their details.
+    func skipMissingCards() {
         while cards.indices.contains(position), !cards[position].isAvailable { position += 1 }
     }
 
@@ -149,6 +150,6 @@ final class VerifySession: Identifiable, Hashable {
 }
 
 private extension CollectionItem {
-    /// A deleted card's values can no longer be read.
-    var isAvailable: Bool { !isDeleted && modelContext != nil }
+    /// Whether the card is still in Results. A deleted card's values can no longer be read.
+    var isAvailable: Bool { !isDeleted && modelContext != nil && collection == nil && deck == nil }
 }

@@ -26,39 +26,6 @@ final class ScanCountRecognitionTests: XCTestCase {
         vm.stop()
     }
 
-    func testServerRetryCountsSuccessOnce() async throws {
-        let attempts = ScanCountAttempts()
-        let app = AppModel()
-        let context = try makeScanCountContext()
-        let queue = RecognitionQueue(recognize: { _, _, _, _ in
-            if await attempts.next() == 1 { throw URLError(.notConnectedToInternet) }
-            return Self.cards()
-        })
-        let vm = makeViewModel(app: app, queue: queue, context: context)
-        queue.enqueue(payload: makeScanCountPhoto(), apiBaseURL: "", modelContext: context)
-        await waitForQueue(queue)
-        XCTAssertEqual(app.newlyScannedCardCount, 2)
-        XCTAssertEqual(try context.fetchCount(FetchDescriptor<CollectionItem>()), 2)
-        withExtendedLifetime(vm) {}
-    }
-
-    func testFailedAndEmptyServerResponsesAddNothing() async throws {
-        let app = AppModel()
-        let context = try makeScanCountContext()
-        let queues = [
-            RecognitionQueue(recognize: { _, _, _, _ in throw URLError(.notConnectedToInternet) }),
-            RecognitionQueue(recognize: { _, _, _, _ in RecognitionResult(cards: []) })
-        ]
-        for queue in queues {
-            let vm = makeViewModel(app: app, queue: queue, context: context)
-            queue.enqueue(payload: makeScanCountPhoto(), apiBaseURL: "", modelContext: context)
-            await waitForQueue(queue)
-            XCTAssertEqual(app.newlyScannedCardCount, 0)
-            withExtendedLifetime(vm) {}
-        }
-        XCTAssertEqual(try context.fetchCount(FetchDescriptor<CollectionItem>()), 0)
-    }
-
     func testCardsThatCannotBeSavedAreNotCounted() async throws {
         let app = AppModel()
         let queue = successfulQueue()
@@ -73,7 +40,7 @@ final class ScanCountRecognitionTests: XCTestCase {
         let app = AppModel()
         let context = try makeScanCountContext()
         let attempts = ScanCountAttempts()
-        let queue = RecognitionQueue(recognizeOffline: { _, _ in
+        let queue = RecognitionQueue(recognize: { _, _ in
             if await attempts.next() == 1 { return await gate.result() }
             return Self.island()
         })
@@ -107,7 +74,7 @@ final class ScanCountRecognitionTests: XCTestCase {
         let gate = ScanCountRecognitionGate()
         let app = AppModel()
         let context = try makeScanCountContext()
-        let queue = RecognitionQueue(recognizeOffline: { _, _ in await gate.result() })
+        let queue = RecognitionQueue(recognize: { _, _ in await gate.result() })
         defer { queue.cancelAll(); Task { await gate.finish(Self.island()) } }
         let vm = makeViewModel(app: app, queue: queue, context: context, cards: 1)
         await vm.enqueueCapturedImage(makeScanCountPhoto())
@@ -123,18 +90,11 @@ final class ScanCountRecognitionTests: XCTestCase {
     }
 
     private func successfulQueue() -> RecognitionQueue {
-        RecognitionQueue(recognizeOffline: { _, _ in Self.island() })
+        RecognitionQueue(recognize: { _, _ in Self.island() })
     }
 
     nonisolated private static func island() -> OfflineScan {
         OfflineScan(card: RecognizedCard(title: "Island", edition: "Test"))
-    }
-
-    nonisolated private static func cards() -> RecognitionResult {
-        RecognitionResult(cards: [
-            RecognizedCard(title: "Island", edition: "Test"),
-            RecognizedCard(title: "Island", edition: "Test")
-        ])
     }
 
     /// `cards` is how many cards a Table photo splits into. Station always takes one.

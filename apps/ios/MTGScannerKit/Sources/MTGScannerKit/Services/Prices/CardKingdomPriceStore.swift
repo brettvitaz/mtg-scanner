@@ -1,7 +1,7 @@
 import Foundation
 import OSLog
 
-/// Keeps Card Kingdom's public price list on the phone, so prices work without a server or a signal.
+/// Keeps Card Kingdom's public price list on the phone, so prices work without a signal.
 /// The list is checked about once a day on Wi-Fi and downloaded only when it has changed.
 actor CardKingdomPriceStore {
     typealias Fetch = @Sendable (URLRequest) async throws -> (URL, URLResponse)

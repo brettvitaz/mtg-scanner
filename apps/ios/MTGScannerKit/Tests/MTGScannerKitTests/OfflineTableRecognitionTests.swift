@@ -134,15 +134,13 @@ final class OfflineTableRecognitionTests: XCTestCase {
         offline: @escaping @Sendable (Data, Bool) async throws -> RecognizedCard
     ) -> RecognitionQueue {
         RecognitionQueue(
-            recognize: { _, _, _, _ in XCTFail("Unexpected remote single request"); return .sample },
-            recognizeBatch: { _, _, _ in XCTFail("Unexpected remote batch request"); return .sample },
-            recognizeOffline: { OfflineScan(card: try await offline($0, $1)) }
+            recognize: { OfflineScan(card: try await offline($0, $1)) }
         )
     }
 
     private func makeContainer() throws -> ModelContainer {
         try ModelContainer(
-            for: CollectionItem.self, CardCollection.self, Deck.self, RecognitionFeedbackEvent.self,
+            for: CollectionItem.self, CardCollection.self, Deck.self,
             configurations: ModelConfiguration(isStoredInMemoryOnly: true)
         )
     }

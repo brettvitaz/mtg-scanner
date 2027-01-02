@@ -74,7 +74,7 @@ final class CaptureControlsTests: CaptureTestCase {
         screenshot("recognition-disabled")
     }
 
-    func testCaptureAndRecognitionErrorsExposeDistinctRetryControls() {
+    func testCaptureAndRecognitionErrorsExposeDistinctControls() {
         launch("capture-station-error")
         let captureRetry = app.buttons.matching(
             NSPredicate(format: "label BEGINSWITH %@", "Capture failed.")
@@ -86,16 +86,14 @@ final class CaptureControlsTests: CaptureTestCase {
         XCTAssertTrue(problem.appears(within: 5), "The screen says why recognition failed")
         screenshot("recognition-problem")
         failures.tap()
-        for action in ["Retry failed", "Dismiss failures"] { XCTAssertTrue(app.buttons[action].exists) }
+        XCTAssertTrue(app.buttons["Dismiss failures"].exists)
         if app.buttons["Cancel"].exists {
             app.buttons["Cancel"].tap()
         } else {
             // Native popover presentation dismisses by tapping outside on iOS 26/iPad.
             app.images["capture-fixture-pinch-target"].tap()
         }
-        failures.tap()
-        app.buttons["Retry failed"].tap()
-        XCTAssertTrue(failures.appears(within: 5))
+        XCTAssertTrue(failures.exists, "Closing the menu keeps the failure")
         failures.tap()
         app.buttons["Dismiss failures"].tap()
         XCTAssertTrue(failures.disappears(within: 5))

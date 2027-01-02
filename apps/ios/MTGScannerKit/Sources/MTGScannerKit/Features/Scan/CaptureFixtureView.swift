@@ -39,8 +39,7 @@ private final class CaptureFixtureState {
         ? .white : .black
     let table = AutoScanViewModel(
         detectorProvider: { nil }, recognitionQueue: RecognitionQueue(
-            recognize: { _, _, _, _ in throw URLError(.notConnectedToInternet) },
-            recognizeBatch: { _, _, _ in throw URLError(.notConnectedToInternet) }
+            recognize: { _, _ in throw OfflineError.invalidImage }
         ),
         identifiedCardsViewModel: IdentifiedCardsViewModel(displayDuration: 60),
         cropImage: { image, _ in CardCropResult(crops: [image], detectedCount: 1) }
@@ -75,7 +74,7 @@ private final class CaptureFixtureState {
         app.lastTorchLevel = route == "capture-brightness-adjusted" ? 0.48 : 0.5
         app.selectTab(route.hasPrefix("capture-station-") || route.hasPrefix("capture-zoom-pinch-") ? .station : .table)
         container = try? ModelContainer(
-            for: CollectionItem.self, CardCollection.self, Deck.self, RecognitionFeedbackEvent.self,
+            for: CollectionItem.self, CardCollection.self, Deck.self,
             configurations: ModelConfiguration(isStoredInMemoryOnly: true)
         )
         if let container { FixtureStores.keep(container) }
@@ -135,8 +134,8 @@ private final class CaptureFixtureState {
             seedStation(model)
             seedZoom(mode: mode)
             if route == "capture-station-error" {
-                model.recognitionQueue.maxConcurrent = 1
-                model.recognitionQueue.enqueue(image: card, apiBaseURL: "", modelContext: nil)
+                // An empty picture can't be prepared.
+                model.recognitionQueue.enqueue(image: UIImage(), isCropped: true, modelContext: nil)
             }
             await seedRecognition(model)
         }
@@ -147,8 +146,7 @@ private final class CaptureFixtureState {
         if route == "capture-recognition-problem" {
             model.recognitionQueue.maxConcurrent = 1
             model.recognitionQueue.enqueue(
-                payload: .cameraCapture(image: card, data: Data([1])), apiBaseURL: "", modelContext: nil,
-                offlineStation: true)
+                payload: .cameraCapture(image: card, data: Data([1])), modelContext: nil)
             return
         }
         if route == "capture-recognition-stack" || route == "capture-recognition-processing" {

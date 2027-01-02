@@ -219,7 +219,7 @@ final class AutoScanCaptureLifecycleTests: XCTestCase {
     func testAPhotoWithoutACardIsSavedWithItsOriginalBytes() async throws {
         let payload = makePayload()
         let context = try makeScanCountContext()
-        let queue = RecognitionQueue(recognizeOffline: { _, _ in
+        let queue = RecognitionQueue(recognize: { _, _ in
             XCTFail("There is no card to recognize")
             return OfflineScan(card: RecognizedCard())
         })

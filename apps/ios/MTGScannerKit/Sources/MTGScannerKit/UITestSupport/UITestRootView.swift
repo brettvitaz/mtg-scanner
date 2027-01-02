@@ -26,6 +26,7 @@ public struct UITestRootView: View {
             .navigationTitle("Saved Cards")
         }
         .environment(session.appModel)
+        .task { await session.appModel.updatePrices() }
     }
 }
 #endif

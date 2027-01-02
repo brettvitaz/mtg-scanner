@@ -4,48 +4,24 @@ import XCTest
 final class FailedTextReadTests: XCTestCase {
     private struct ModelNotLoaded: Error {}
 
-    func testFailedReadGetsASecondTry() throws {
-        var failedTries: [Int] = []
-        let text = try CropOrientation.tryingTwice({ attempt in
-            if attempt == 1 { throw ModelNotLoaded() }
-            return "Wear"
-        }, onFailure: { _, attempt, _ in failedTries.append(attempt) })
+    func testUnreadTextDoesNotJoinTwoCards() throws {
+        let image = try XCTUnwrap(UIGraphicsImageRenderer(size: CGSize(width: 10, height: 10)).image { _ in }.cgImage)
 
-        XCTAssertEqual(text, "Wear")
-        XCTAssertEqual(failedTries, [1])
-    }
-
-    func testSecondFailureIsReportedAndThrown() {
-        var failedTries: [Int] = []
-        XCTAssertThrowsError(try CropOrientation.tryingTwice(
-            { _ in throw ModelNotLoaded() }, onFailure: { _, attempt, _ in failedTries.append(attempt) }
-        ))
-        XCTAssertEqual(failedTries, [1, 2])
-    }
-
-    func testCardWithoutTextIsNoFailure() throws {
-        var reads = 0
-        let lines = try CropOrientation.tryingTwice({ _ -> [String] in
-            reads += 1
-            return []
-        }, onFailure: { _, _, _ in XCTFail("Nothing failed") })
-
-        XCTAssertEqual(lines, [])
-        XCTAssertEqual(reads, 1)
+        XCTAssertTrue(CropPrintedText.showsTwoCards(image) { _ in throw ModelNotLoaded() })
+        XCTAssertFalse(CropPrintedText.showsTwoCards(image) { _ in [] })
     }
 
     func testRunLogKeepsTheFailure() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
 
-        OfflineRunLog(directory: directory).recordFailedRead(ModelNotLoaded(), attempt: 2, seconds: 17.5)
+        OfflineRunLog(directory: directory).recordFailedRead(ModelNotLoaded(), seconds: 17.5)
 
         let files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
         let file = try XCTUnwrap(files.first)
         XCTAssertTrue(file.lastPathComponent.hasSuffix("-failed-read.json"))
         let entry = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
         XCTAssertEqual(entry["error"] as? String, "ModelNotLoaded()")
-        XCTAssertEqual(entry["attempt"] as? Int, 2)
         XCTAssertEqual(entry["seconds"] as? Double, 17.5)
     }
 }

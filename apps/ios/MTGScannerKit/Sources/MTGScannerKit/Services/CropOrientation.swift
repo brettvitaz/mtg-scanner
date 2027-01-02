@@ -53,53 +53,29 @@ enum CropOrientation {
         }
     }
 
-    /// Vision sometimes fails while it loads its text model for the first time, so a failed read gets a second try.
     static func readLines(in image: CGImage) throws -> [VNRecognizedTextObservation] {
-        try tryingTwice({ try read(image, attempt: $0) }, onFailure: report)
-    }
-
-    static func tryingTwice<Result>(
-        _ read: (_ attempt: Int) throws -> Result,
-        onFailure: (_ error: Error, _ attempt: Int, _ seconds: Double) -> Void
-    ) throws -> Result {
-        func attempt(_ number: Int) throws -> Result {
-            let start = ContinuousClock.now
-            do {
-                return try read(number)
-            } catch {
-                onFailure(error, number, (ContinuousClock.now - start) / .seconds(1))
-                throw error
-            }
-        }
-        do { return try attempt(1) } catch { return try attempt(2) }
-    }
-
-    /// A failed read must not look like a card without text.
-    private static func report(_ error: Error, attempt: Int, seconds: Double) {
-        logger.error("Reading a crop failed at try \(attempt): \(String(describing: error), privacy: .public)")
-#if DEBUG
-        OfflineRunLog.standard.recordFailedRead(error, attempt: attempt, seconds: seconds)
-#endif
-    }
-
-    /// When loading the text model fails, Vision fails at once for every further request of the same kind, until the
-    /// app restarts. A request with an older revision makes it load the model again, and then the usual one works too.
-    /// The older one's text isn't used, because it may miss small print.
-    private static func read(_ image: CGImage, attempt: Int) throws -> [VNRecognizedTextObservation] {
-        if attempt > 1 { _ = try? read(image, revision: VNRecognizeTextRequestRevision2) }
-        return try read(image, revision: VNRecognizeTextRequestRevision3)
-    }
-
-    private static func read(_ image: CGImage, revision: Int) throws -> [VNRecognizedTextObservation] {
         let request = VNRecognizeTextRequest()
-        request.revision = revision
         request.recognitionLevel = .accurate // The fast level can't tell upside-down text.
         request.usesLanguageCorrection = false
         request.recognitionLanguages = ["en-US"]
         request.automaticallyDetectsLanguage = false
         useCPU(for: request)
-        try VNImageRequestHandler(cgImage: image).perform([request])
+        let start = ContinuousClock.now
+        do {
+            try VNImageRequestHandler(cgImage: image).perform([request])
+        } catch {
+            report(error, seconds: (ContinuousClock.now - start) / .seconds(1))
+            throw error
+        }
         return request.results ?? []
+    }
+
+    /// A failed read must not look like a card without text.
+    private static func report(_ error: Error, seconds: Double) {
+        logger.error("Reading a crop failed: \(String(describing: error), privacy: .public)")
+#if DEBUG
+        OfflineRunLog.standard.recordFailedRead(error, seconds: seconds)
+#endif
     }
 
     /// As in `OfflineVision`: loading the text model for the Neural Engine can take many seconds.

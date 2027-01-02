@@ -40,7 +40,6 @@ import OSLog
 
     private struct FailedReadEntry: Encodable {
       let error: String
-      let attempt: Int
       let seconds: Double
     }
 
@@ -106,10 +105,10 @@ import OSLog
     }
 
     /// Writes `<time>-<id>-failed-read.json` when the text of a crop couldn't be read. A crop without text has no such
-    /// file. A failure at the second try means that the app went on without the text.
-    func recordFailedRead(_ error: Error, attempt: Int, seconds: Double) {
+    /// file.
+    func recordFailedRead(_ error: Error, seconds: Double) {
       write(
-        FailedReadEntry(error: String(describing: error), attempt: attempt, seconds: seconds), jpeg: nil,
+        FailedReadEntry(error: String(describing: error), seconds: seconds), jpeg: nil,
         to: "\(Self.milliseconds)-\(UUID().uuidString.prefix(8))-failed-read")
     }
 

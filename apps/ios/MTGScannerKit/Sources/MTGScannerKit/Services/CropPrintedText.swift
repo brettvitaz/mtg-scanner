@@ -1,12 +1,15 @@
 import CoreGraphics
+import Vision
 
 /// Tells two overlapping cards from one split card by their text, as both can have the same outline.
 enum CropPrintedText {
     /// `image` stands upright like a split card, whose text runs along its long side. An ordinary card that was taken
     /// for a split card has its text across, and is one card. When the text can't be read, it counts as two cards,
     /// because half a split card too many is better than a lost card.
-    static func showsTwoCards(_ image: CGImage) -> Bool {
-        guard let lines = try? CropOrientation.readLines(in: image) else { return true }
+    static func showsTwoCards(
+        _ image: CGImage, read: (CGImage) throws -> [VNRecognizedTextObservation] = CropOrientation.readLines
+    ) -> Bool {
+        guard let lines = try? read(image) else { return true }
         let sideways = lines.filter {
             $0.boundingBox.height * CGFloat(image.height) > $0.boundingBox.width * CGFloat(image.width)
         }

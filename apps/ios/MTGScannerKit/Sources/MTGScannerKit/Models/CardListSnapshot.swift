@@ -26,7 +26,7 @@ struct CardItemSnapshot: Equatable, Identifiable {
     }
 
     func matches(_ other: Self) -> Bool {
-        guard card.foil == other.card.foil else { return false }
+        guard card.foil == other.card.foil, card.isEtched == other.card.isEtched else { return false }
         if let lhs = card.scryfallId?.nonEmpty, let rhs = other.card.scryfallId?.nonEmpty {
             return lhs == rhs
         }
@@ -48,7 +48,7 @@ struct CardItemSnapshot: Equatable, Identifiable {
             && card.scryfallId == other.card.scryfallId && card.title == other.card.title
             && card.edition == other.card.edition && card.setCode == other.card.setCode
             && card.collectorNumber == other.card.collectorNumber
-            && isPrintingUncertain == other.isPrintingUncertain
+            && isPrintingUncertain == other.isPrintingUncertain && card.isEtched == other.card.isEtched
     }
 
     private var printingMetadata: [String?] {
@@ -62,12 +62,12 @@ struct CardItemSnapshot: Equatable, Identifiable {
             && lhs.card.foil == rhs.card.foil && lhs.printingMetadata == rhs.printingMetadata
             && lhs.resultScanJPEG == rhs.resultScanJPEG
             && lhs.isPrintingUncertain == rhs.isPrintingUncertain && lhs.review == rhs.review
-            && lhs.priceRetail == rhs.priceRetail
+            && lhs.card.isEtched == rhs.card.isEtched && lhs.priceRetail == rhs.priceRetail
             && lhs.priceBuy == rhs.priceBuy && lhs.qtyBuying == rhs.qtyBuying
     }
 
     func restoreValues(on item: CollectionItem) {
-        item.apply(printing: CardPrinting(card: card), foil: card.foil ?? false)
+        item.apply(printing: CardPrinting(card: card), finish: card.finish)
         item.setCode = card.setCode
         item.priceRetail = priceRetail
         item.priceBuy = priceBuy

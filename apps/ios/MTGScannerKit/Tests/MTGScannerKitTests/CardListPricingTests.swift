@@ -1,4 +1,6 @@
 import SwiftData
+import SwiftUI
+import ViewInspector
 import XCTest
 @testable import MTGScannerKit
 
@@ -70,6 +72,44 @@ final class CardListPricingTests: XCTestCase {
 
     private func item(retail: String?, buylist: String?, quantity: Int = 1) -> CollectionItem {
         CollectionItem(title: "Card", edition: "Set", priceRetail: retail, priceBuy: buylist, quantity: quantity)
+    }
+}
+
+@MainActor
+final class CardListHeaderTests: XCTestCase {
+    private let priced = CollectionItem(title: "Bolt", edition: "", priceRetail: "$2", priceBuy: "$1", quantity: 2)
+    private let unpriced = CollectionItem(title: "Island", edition: "", priceRetail: "$3.00")
+
+    override func tearDown() async throws {
+        UserDefaults.standard.removeObject(forKey: "showCardListTotals")
+    }
+
+    func testSummaryCountsCopiesAndSaysWhenAPriceIsMissing() throws {
+        let all = try CardListSummaryRow(shown: [priced, unpriced], totalQuantity: 3).inspect()
+        XCTAssertNoThrow(try all.find(text: "3 cards"))
+        XCTAssertNoThrow(try all.find(text: "Some cards have no price"))
+        let filtered = try CardListSummaryRow(shown: [priced], totalQuantity: 3).inspect()
+        XCTAssertNoThrow(try filtered.find(text: "2 of 3 cards"))
+        XCTAssertThrowsError(try filtered.find(text: "Some cards have no price"))
+    }
+
+    func testSummaryShowsOnlyTheCountWithoutTotals() throws {
+        UserDefaults.standard.set(false, forKey: "showCardListTotals")
+        let texts = try CardListSummaryRow(shown: [unpriced], totalQuantity: 1).inspect().findAll(ViewType.Text.self)
+        XCTAssertEqual(try texts.map { try $0.string() }, ["1 cards"])
+    }
+
+    func testResetFiltersIsOfferedOnlyWhileFilteringAndKeepsSearchAndOrder() throws {
+        let filter = CardFilterState()
+        filter.searchText = "bolt"
+        filter.sort.field = .title
+        let menu = CardListSortFilterMenu(filterState: filter, showFilterSheet: .constant(false))
+        XCTAssertThrowsError(try menu.inspect().find(button: "Reset Filters"), "A search is not a filter")
+        filter.foilOnly = true
+        try menu.inspect().find(button: "Reset Filters").tap()
+        XCTAssertFalse(filter.hasFilters)
+        XCTAssertEqual(filter.searchText, "bolt")
+        XCTAssertEqual(filter.sort.field, .title)
     }
 }
 

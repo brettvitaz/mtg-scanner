@@ -31,6 +31,16 @@ final class FoilTreatmentsTests: XCTestCase {
         XCTAssertEqual(treatments.treatment(scryfallId: "b2", isFoil: true), .halo)
     }
 
+    func testEtchedIsAChoiceOnlyForListedPrintings() throws {
+        let treatments = try treatments(from: #"{"foil_or_etched":["a1"],"etched":["b2"]}"#)
+        XCTAssertTrue(treatments.hasEtchedChoice(scryfallId: "A1"))
+        XCTAssertFalse(treatments.hasEtchedChoice(scryfallId: "b2"), "Comes only in etched")
+        XCTAssertFalse(treatments.hasEtchedChoice(scryfallId: nil))
+        XCTAssertEqual(treatments.finishName(scryfallId: "a1", isFoil: true), "Foil")
+        XCTAssertEqual(treatments.finishName(scryfallId: "a1", isFoil: true, isEtched: true), "Etched foil")
+        XCTAssertEqual(treatments.finishName(scryfallId: "a1", isFoil: false, isEtched: true), "Non-foil")
+    }
+
     func testMissingDataLeavesOrdinaryFoil() {
         XCTAssertEqual(FoilTreatments(url: url).finishName(scryfallId: "a1", isFoil: true), "Foil")
     }
@@ -43,6 +53,21 @@ final class FoilTreatmentsTests: XCTestCase {
         XCTAssertEqual(model.finishName, "Surge foil")
         model.editFoil = false
         XCTAssertEqual(model.finishName, "Non-foil")
+    }
+
+    @MainActor
+    func testAnEtchedCardNeverLinksToTheOrdinaryFoil() {
+        let item = CollectionItem(title: "A", edition: "", foil: true, scryfallId: "a1")
+        item.cardKingdomUrl = "https://example.com/foil"
+        var card = item.toRecognizedCard()
+        card.isEtched = true
+        let model = CardDetailViewModel(card: card, cropImage: nil)
+        XCTAssertNil(model.displayCardKingdomUrl)
+        model.cardPrice = CardPrice(priceRetail: nil, qtyRetail: nil, priceBuy: nil, qtyBuying: nil,
+                                    url: "https://example.com/etched")
+        XCTAssertEqual(model.displayCardKingdomUrl?.absoluteString, "https://example.com/etched")
+        model.editFoil = false
+        XCTAssertEqual(model.displayCardKingdomUrl?.absoluteString, "https://example.com/foil")
     }
 
     private func treatments(from json: String) throws -> FoilTreatments {

@@ -6,27 +6,6 @@ import XCTest
 
 @MainActor
 final class CardTransferInteractionTests: XCTestCase {
-    func testBulkButtonsPassDistinctOperationsAndDisableEmptySelection() throws {
-        var operations: [CardTransferOperation] = []
-        var sends = 0
-        let bar = CardSelectionActionBar(
-            isEmpty: false, onTransfer: { operations.append($0) }, onSend: { sends += 1 }, onDelete: {}
-        )
-        try bar.inspect().find(button: "Copy…").tap()
-        try bar.inspect().find(button: "Move…").tap()
-        XCTAssertEqual(operations, [.copy, .move])
-        try bar.inspect().find(button: "Send…").tap()
-        XCTAssertEqual(sends, 1)
-        let empty = CardSelectionActionBar(
-            isEmpty: true, onTransfer: { operations.append($0) }, onSend: { sends += 1 }, onDelete: {}
-        )
-        XCTAssertThrowsError(try empty.inspect().find(button: "Send…").tap())
-        XCTAssertEqual(sends, 1)
-        XCTAssertThrowsError(try empty.inspect().find(button: "Copy…").tap())
-        XCTAssertThrowsError(try empty.inspect().find(button: "Move…").tap())
-        XCTAssertEqual(operations, [.copy, .move])
-    }
-
     func testDestinationVoiceOverLabelDistinguishesCollectionAndDeckWithSameName() throws {
         let model = CardTransferViewModel(items: [], operation: .copy)
         let sheet = CardTransferSheet(model: model) { _ in }

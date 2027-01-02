@@ -47,7 +47,7 @@ final class CardPriceUpdateTests: XCTestCase {
         let item = makeItem()
         let request = PriceFetchRequest(item: item)
         let printing = CardPrinting(card: RecognizedCard(id: UUID(), title: "Forest", edition: "Set"))
-        item.apply(printing: printing, foil: false)
+        item.apply(printing: printing, finish: .nonFoil)
         XCTAssertNil(item.priceRetail)
         XCTAssertNil(item.qtyBuying)
         XCTAssertFalse(item.apply(price: price, matching: request))

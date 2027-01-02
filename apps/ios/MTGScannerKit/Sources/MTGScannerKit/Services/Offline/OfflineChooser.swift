@@ -22,6 +22,8 @@ import Foundation
     var promoStamp: Double?
     /// Nil when no printing of this card has a gold border.
     var goldBorder: OfflineGoldBorder.Reading?
+    /// Nil when the card can't be from Revised, or when its printing was clear without this.
+    var oldFrame: OfflineOldFrame.Reading?
   }
 
   enum OfflineVerdict: String, Codable, Sendable {
@@ -122,11 +124,12 @@ import Foundation
     /// `rules` scores names by the card's rules text and is read only when no title is clear.
     /// `listMark` is read only when the best printing has a List twin, `foilStar` and `promoStamp` only when a
     /// printing of the card may carry them, and `goldBorder` only when a printing of the card has one.
+    /// `oldFrame` is read only for a card from before 1995 that may be from Revised.
     func choose(
       search: OfflineSearchResult, text: OfflineText, rules: () throws -> [String: Double] = { [:] },
       listMark: () throws -> OfflineListMark.Reading?, foilStar: () throws -> Double? = { nil },
       promoStamp: () throws -> Double? = { nil },
-      goldBorder: () -> OfflineGoldBorder.Reading? = { nil }
+      goldBorder: () -> OfflineGoldBorder.Reading? = { nil }, oldFrame: () -> OfflineOldFrame.Reading? = { nil }
     ) throws -> OfflineChoice {
       guard let closest = search.top.first, let bestScore = search.scores[closest.id] else {
         throw OfflineError.noCandidates
@@ -142,16 +145,15 @@ import Foundation
       guard let best = bestName(titleScores, rules: rulesScores, top: search.top, footer: footer, image: image) else {
         throw OfflineError.noCandidates
       }
-      let border = applyGoldBorder(
-        rank(rowsByName[best.name] ?? [], footer: footer, image: image), footer: footer, image: image,
-        goldBorder: goldBorder)
+      let old = applyOldFrame(
+        rank(rowsByName[best.name] ?? [], footer: footer, image: image), footer: footer, oldFrame: oldFrame)
+      let border = applyGoldBorder(old.ranked, footer: footer, image: image, goldBorder: goldBorder)
       let (star, stampScore) = border.isGold ? (StarDecision(ranked: border.ranked), nil) : try applyFoilMarks(
         border.ranked, footer: footer, image: image, foilStar: foilStar, promoStamp: promoStamp,
         isTight: { OfflineFraming.isTight(text.full) { (titles.matches($0)[best.name] ?? 0) >= Self.clearTitle } })
       let list = try applyListMark(star.ranked, showsCorner: footer.showsCorner, listMark: listMark)
       guard let first = list.ranked.first else { throw OfflineError.noCandidates }
-      let lead = list.ranked.count > 1 ? first.score - list.ranked[1].score : 9
-      let margin = border.settled && star.settled ? lead : 0
+      let margin = border.settled && star.settled ? Self.lead(list.ranked) : 0
       let nameScore = titleScores[best.name] ?? 0
       let identified = matchesCode(first.row, footer) || nameScore >= Self.clearTitle
       let confident = list.settled && margin >= Self.clearMargin && identified
@@ -164,7 +166,7 @@ import Foundation
         row: first.row, confident: confident, nameScore: nameScore, nameMargin: best.margin, printingMargin: margin,
         listMark: list.mark, foil: finish, verdict: verdict, isNameSure: identified,
         isFoilAssumed: finish == true && !star.isFoil && footer.foil != true, foilStar: star.score,
-        promoStamp: stampScore, goldBorder: border.reading
+        promoStamp: stampScore, goldBorder: border.reading, oldFrame: old.reading
       )
     }
 
@@ -244,6 +246,23 @@ import Foundation
           + (credited ? 1.5 : 0) - rarePrintingPenalty(row)
         return Ranked(row: row, score: score)
       })
+    }
+
+    /// How far the best printing is ahead of the next one.
+    private static func lead(_ ranked: [Ranked]) -> Double {
+      ranked.count > 1 ? ranked[0].score - ranked[1].score : 9
+    }
+
+    /// Revised was printed from the pictures of older sets, so only its frame and its white border settle it.
+    private func applyOldFrame(
+      _ ranked: [Ranked], footer: OfflineFooter, oldFrame: () -> OfflineOldFrame.Reading?
+    ) -> (ranked: [Ranked], reading: OfflineOldFrame.Reading?) {
+      let revised = ranked.filter { $0.row.set == "3ed" }
+      guard !revised.isEmpty, footer.isFromBeforeYears, Self.lead(ranked) < Self.clearMargin,
+        let reading = oldFrame()
+      else { return (ranked, nil) }
+      let isSettled = ranked.contains { $0.row.set == "2ed" } ? reading.isRevised : reading.isWhiteBordered
+      return (isSettled ? revised : ranked, reading)
     }
 
     private static func sorted(_ rows: [Ranked]) -> [Ranked] {

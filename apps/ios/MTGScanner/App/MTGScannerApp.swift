@@ -57,7 +57,7 @@ struct MTGScannerApp: App {
     #endif
 
     private static func productionContainer() -> ModelContainer {
-        let schema = Schema([CollectionItem.self, CardCollection.self, Deck.self, RecognitionFeedbackEvent.self])
+        let schema = Schema([CollectionItem.self, CardCollection.self, Deck.self])
         let configuration = ModelConfiguration(isStoredInMemoryOnly: false)
         do {
             return try ModelContainer(for: schema, configurations: [configuration])

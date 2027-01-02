@@ -178,7 +178,7 @@ final class CardFinishTests: XCTestCase {
         card.tap()
         XCTAssertTrue(app.buttons["card-detail-edit"].appears(within: 5))
         XCTAssertTrue(app.staticTexts["Card Kingdom Prices"].appears(within: 5),
-                      "The production price request must receive the offline fixture")
+                      "The detail page must show the price from the local list")
     }
 
     private func assertFinish(_ expected: String) {

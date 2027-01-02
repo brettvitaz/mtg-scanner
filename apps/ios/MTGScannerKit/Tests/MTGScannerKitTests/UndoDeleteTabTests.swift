@@ -12,7 +12,7 @@ final class UndoDeleteTabTests: XCTestCase {
 
     func testUndoAppearsInResultsAndRestoresTheCard() async throws {
         let container = try ModelContainer(
-            for: CollectionItem.self, CardCollection.self, Deck.self, RecognitionFeedbackEvent.self,
+            for: CollectionItem.self, CardCollection.self, Deck.self,
             configurations: ModelConfiguration(isStoredInMemoryOnly: true)
         )
         Self.containers.append(container)
@@ -33,10 +33,10 @@ final class UndoDeleteTabTests: XCTestCase {
             .environment(app).environment(library).environment(\.scenePhase, .active).modelContainer(container)
         let window = makeScanCountWindow(view: view)
         defer { closeScanCountWindow(window) }
-        try await waitForFeedback { undoButton(in: window) != nil }
-        try activateFeedbackButton(XCTUnwrap(undoButton(in: window)))
+        try await waitForResult { undoButton(in: window) != nil }
+        try activateToolbarButton(XCTUnwrap(undoButton(in: window)))
         XCTAssertEqual(try context.fetch(FetchDescriptor<CollectionItem>()).map(\.title), ["Lightning Bolt"])
-        try await waitForFeedback { undoButton(in: window) == nil }
+        try await waitForResult { undoButton(in: window) == nil }
     }
 
     func testCollectionsAndDecksUndoInLibrary() {

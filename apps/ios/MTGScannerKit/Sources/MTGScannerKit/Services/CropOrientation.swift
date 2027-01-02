@@ -83,10 +83,16 @@ enum CropOrientation {
     }
 
     /// When loading the text model fails, Vision fails at once for every further request of the same kind, until the
-    /// app restarts. Another revision makes it load the model again, and after that the usual one works too.
+    /// app restarts. A request with an older revision makes it load the model again, and then the usual one works too.
+    /// The older one's text isn't used, because it may miss small print.
     private static func read(_ image: CGImage, attempt: Int) throws -> [VNRecognizedTextObservation] {
+        if attempt > 1 { _ = try? read(image, revision: VNRecognizeTextRequestRevision2) }
+        return try read(image, revision: VNRecognizeTextRequestRevision3)
+    }
+
+    private static func read(_ image: CGImage, revision: Int) throws -> [VNRecognizedTextObservation] {
         let request = VNRecognizeTextRequest()
-        request.revision = attempt == 1 ? VNRecognizeTextRequestRevision3 : VNRecognizeTextRequestRevision2
+        request.revision = revision
         request.recognitionLevel = .accurate // The fast level can't tell upside-down text.
         request.usesLanguageCorrection = false
         request.recognitionLanguages = ["en-US"]

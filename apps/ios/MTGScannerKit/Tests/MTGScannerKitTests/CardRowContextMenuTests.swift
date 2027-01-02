@@ -31,7 +31,8 @@ final class CardRowContextMenuTests: XCTestCase {
         var calls: [String] = []
         let actions = CardRowMenuActions(
             transfer: { calls.append($0.rawValue) }, toggleFoil: { calls.append("foil") },
-            delete: { calls.append("delete") }, navigate: { calls.append("navigate") }
+            delete: { calls.append("delete") }, navigate: { calls.append("navigate") },
+            showDetails: { calls.append("details") }
         )
         for group in actions.menu(isFoil: false).children {
             let menu = try XCTUnwrap(group as? UIMenu)
@@ -42,7 +43,7 @@ final class CardRowContextMenuTests: XCTestCase {
                 button.sendActions(for: .touchUpInside)
             }
         }
-        XCTAssertEqual(calls, ["Copy", "Move", "foil", "delete"])
+        XCTAssertEqual(calls, ["Copy", "Move", "foil", "details", "delete"])
     }
 
     func testPreviewDoesNotNavigateAndCommitNavigatesAfterCompletion() throws {

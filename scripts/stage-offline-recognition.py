@@ -59,6 +59,15 @@ DETAILS = (
 )
 
 
+# Foil processes other than ordinary foil; see FoilTreatment in the app. When a card has two, the first one counts.
+TREATMENTS = (
+    "oilslick", "surgefoil", "galaxyfoil", "silverfoil", "ripplefoil", "rainbowfoil", "doublerainbow", "halofoil",
+    "firstplacefoil", "embossed", "textured", "fracturefoil", "stepandcompleat", "raisedfoil", "manafoil", "gilded",
+    "confettifoil", "neonink", "chocobotrackfoil", "invisibleink", "facetfoil", "dazzlefoil", "glossy",
+    "dragonscalefoil", "cosmicfoil", "singularityfoil",
+)
+
+
 def digest(path: Path) -> str:
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
@@ -113,6 +122,34 @@ def has_foil_star(card: dict) -> bool:
     )
 
 
+def foil_treatment(card: dict) -> str | None:
+    """How this printing's foil copies are made, or None for ordinary foil and for no foil.
+
+    A printing sold both in foil and etched has none, because only the person knows which copy it is.
+    """
+    tags = card.get("promo_types") or []
+    unknown = [tag for tag in tags if tag.endswith("foil") and tag not in TREATMENTS]
+    if unknown:
+        raise ValueError(f"Add the new foil treatment {unknown[0]} here and to FoilTreatment in the app")
+    if "foil" not in card["finishes"]:
+        return "etched" if "etched" in card["finishes"] else None
+    if "etched" in card["finishes"]:
+        return None
+    # The card data doesn't tag these.
+    if card["set_type"] == "from_the_vault":
+        return "fromthevault"
+    return next((treatment for treatment in TREATMENTS if treatment in tags), None)
+
+
+def write_treatments(research: Path, bundle: Path) -> None:
+    """The printings of each foil treatment; see FoilTreatments."""
+    printings: dict[str, list[str]] = {}
+    for card in json.loads((research / CATALOG / "paper-catalog.json").read_text()):
+        if treatment := foil_treatment(card):
+            printings.setdefault(treatment, []).append(card["id"])
+    put_json(bundle / "treatments.json", printings)
+
+
 def write_catalog(research: Path, bundle: Path) -> None:
     """One catalog row per printing, and the row that owns each reference vector."""
     cards = {card["id"]: card for card in json.loads((research / CATALOG / "paper-catalog.json").read_text())}
@@ -160,6 +197,7 @@ def create_bundle(research: Path, scratch: Path) -> Path:
         shutil.copyfile(research / source, bundle / name)
     write_catalog(research, bundle)
     write_details(research, bundle)
+    write_treatments(research, bundle)
     for notice in ("LICENSE.md", "README.ijg"):
         shutil.copyfile(research / UPSTREAM / notice, bundle / f"libjpeg-turbo-{notice}")
     copy_model(research, scratch, bundle)

@@ -22,4 +22,13 @@ final class AccessibilitySummaryTests: XCTestCase {
                 + "retail price 1.25, buylist price 0.50, CK status unknown"
         )
     }
+
+    @MainActor
+    func testCollectionItemRowSummaryNamesTheFoilTreatment() {
+        let item = CollectionItem(title: "Szarekh", edition: "40K", foil: true, scryfallId: "a1")
+        let treatments = FoilTreatments(lists: ["surgefoil": ["a1"]])
+        XCTAssertTrue(CollectionItemRow.accessibilitySummary(for: item, treatments: treatments).contains("surge foil"))
+        item.foil = false
+        XCTAssertFalse(CollectionItemRow.accessibilitySummary(for: item, treatments: treatments).contains("foil"))
+    }
 }

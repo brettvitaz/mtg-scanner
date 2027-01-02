@@ -113,4 +113,31 @@ final class CollectionItemFoilToggleTests: XCTestCase {
         XCTAssertTrue(item.foil)
         XCTAssertTrue(sibling.foil)
     }
+
+    // MARK: - Etched
+
+    func testEtchedAndFoilCopiesStayApart() {
+        let foil = CollectionItem(title: "Brainstorm", edition: "STA", foil: true, scryfallId: "a1")
+        let etched = foil.duplicate()
+        etched.setFinish(.etched)
+        XCTAssertFalse(foil.matches(etched))
+        XCTAssertFalse(CardItemSnapshot(foil).matches(CardItemSnapshot(etched)))
+        XCTAssertTrue(etched.matches(etched.duplicate()))
+        XCTAssertEqual(CardItemSnapshot(etched).makeItem().finish, .etched)
+        XCTAssertEqual(CollectionItem(from: etched.toRecognizedCard()).finish, .etched)
+    }
+
+    func testSwitchingFoilForgetsEtched() {
+        let item = CollectionItem(title: "Brainstorm", edition: "STA", foil: true, scryfallId: "a1")
+        let etched = item.duplicate()
+        etched.setFinish(.etched)
+        let plain = item.duplicate()
+        plain.setFinish(.nonFoil)
+        XCTAssertFalse(plain.hasFoilCollision(in: [etched]), "An etched copy is another card")
+        XCTAssertTrue(plain.hasFoilCollision(in: [item]))
+        etched.toggleFoilUnconditionally()
+        XCTAssertEqual(etched.finish, .nonFoil)
+        etched.toggleFoilUnconditionally()
+        XCTAssertEqual(etched.finish, .foil)
+    }
 }

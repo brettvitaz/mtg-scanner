@@ -28,8 +28,8 @@ struct CollectionDetailView: View {
     private var isDeleted: Bool { collection.isDeleted || collection.modelContext == nil }
 
     private var undoIsBlocked: Bool {
-        selection.transferRequest != nil || selection.sendRequest != nil || showDeleteConfirmation
-        || contextDeleteItem != nil || exportFile != nil || showFilterSheet
+        selection.isSelecting || selection.transferRequest != nil || selection.sendRequest != nil
+        || showDeleteConfirmation || contextDeleteItem != nil || exportFile != nil || showFilterSheet
         || showAddCard || showCSVImport || showListOperation || selectedCard != nil || isDeleted
     }
 
@@ -37,38 +37,37 @@ struct CollectionDetailView: View {
         filterState.apply(to: collection.items)
     }
 
+    private var selectedItems: [CollectionItem] {
+        selection.selected(in: displayedItems)
+    }
+
     var body: some View {
-        VStack(spacing: 0) {
-            CardListTitleHeader(title: isDeleted ? "Collection Removed" : collection.name)
-            Group {
-                if isDeleted {
-                    ContentUnavailableView(
-                        "Collection Removed", systemImage: "folder",
-                        description: Text("Finish the list action to return to Library.")
-                    )
-                } else if collection.items.isEmpty {
-                    emptyState
-                } else {
-                    cardListWithToolbar
-                }
+        Group {
+            if isDeleted {
+                ContentUnavailableView(
+                    "Collection Removed", systemImage: "folder",
+                    description: Text("Finish the list action to return to Library.")
+                )
+            } else if collection.items.isEmpty {
+                emptyState
+            } else {
+                cardListWithToolbar
             }
         }
         .cardDeleteUndo(scope: .collection(collection.id), name: collection.name, blocked: undoIsBlocked)
-        .navigationTitle("")
-        .navigationBarTitleDisplayMode(.inline)
-        .navigationBarBackButtonHidden(selection.isSelecting)
-        .toolbarBackground(Color.dsBackground, for: .navigationBar)
-        .toolbarBackground(.visible, for: .navigationBar)
+        .cardListBars(
+            title: isDeleted ? "Collection Removed" : collection.name, isPushed: true, selection, shown: displayedItems
+        )
         .navigationDestination(item: $selectedCard) { card in
             CardDetailView(card: card)
         }
         .toolbar { if !isDeleted { topToolbar } }
         .sheet(item: $selection.transferRequest) { request in
             CardTransferSheet(items: request.items, operation: request.operation) { _ in
-                if request.isBulk { exitSelecting() }
+                if request.isBulk { selection.finish() }
             }
         }
-        .alert("Delete \(selection.selectedItems.count) card(s)?", isPresented: $showDeleteConfirmation) {
+        .alert("Delete \(selectedItems.count) card(s)?", isPresented: $showDeleteConfirmation) {
             Button("Delete", role: .destructive) { deleteSelectedItems() }
             Button("Cancel", role: .cancel) {}
         } message: {
@@ -121,55 +120,38 @@ struct CollectionDetailView: View {
 
     // MARK: - Top Toolbar
 
+    private var searchButton: ListSearchButton {
+        ListSearchButton(isSearching: $showSearch, text: $filterState.searchText)
+    }
+
     @ToolbarContentBuilder
     private var topToolbar: some ToolbarContent {
-        ToolbarItem(placement: .topBarLeading) {
-            if selection.isSelecting {
-                Button("Select All") { selectAll() }
-            }
-        }
-        ToolbarItemGroup(placement: .topBarTrailing) {
-            if selection.isSelecting {
-                Menu {
-                    ExportMenuContent(items: collection.items, name: collection.name, exportFile: $exportFile)
-                } label: {
-                    Image(systemName: "square.and.arrow.up")
-                }
-                .accessibilityLabel("Export collection")
-                Button { exitSelecting() } label: {
-                    Image(systemName: "xmark")
-                }
-                .accessibilityLabel("Exit selection mode")
-            } else if !collection.items.isEmpty {
-                Button { toggleSearch() } label: {
-                    Image(systemName: showSearch ? "xmark" : "magnifyingglass")
-                }
-                .accessibilityLabel(showSearch ? "Close search" : "Search")
+        if !selection.isSelecting, !collection.items.isEmpty {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                CardListSortFilterMenu(filterState: filterState, showFilterSheet: $showFilterSheet)
+                if !ListSearchButton.isInCardListMenu { searchButton }
                 CardListOverflowMenu(
                     items: collection.items,
                     name: collection.name,
                     exportFile: $exportFile,
-                    onSelect: enterSelecting,
                     onAdd: { showAddCard = true },
                     onImport: { showCSVImport = true },
-                    onListOperation: { showListOperation = true }
+                    onListOperation: { showListOperation = true },
+                    search: searchButton
                 )
             }
         }
+        CardSelectionToolbar(
+            selection: selection, shown: { displayedItems }, canSelect: !collection.items.isEmpty,
+            actions: { bottomActionBar }
+        )
     }
 
     // MARK: - Bottom Action Bar
 
-    var bottomActionBar: some View {
+    var bottomActionBar: CardSelectionActionBar {
         CardSelectionActionBar(
-            isEmpty: selection.selectedItems.isEmpty,
-            onTransfer: {
-                selection.transferRequest = CardTransferRequest(
-                    items: collection.items.filter { selection.selectedItems.contains($0.id) },
-                    operation: $0, isBulk: true
-                )
-            },
-            onSend: { selection.sendSelected(from: collection.items) },
+            selection: selection, shown: displayedItems, exportName: collection.name, exportFile: $exportFile,
             onDelete: { showDeleteConfirmation = true }
         )
     }
@@ -181,6 +163,10 @@ private extension CollectionDetailView {
     var cardListWithToolbar: some View {
         List(selection: $selection.selectedItems) {
             Section {
+                CardListSummaryRow(
+                    shown: displayedItems, totalQuantity: collection.items.totalQuantity,
+                    hidesPrices: selection.isSelecting
+                )
                 ForEach(displayedItems) { cardRowView(for: $0) }
                     .listRowInsets(EdgeInsets())
                     .listRowSeparator(.hidden)
@@ -196,28 +182,11 @@ private extension CollectionDetailView {
         .scrollContentBackground(.hidden)
         .background(Color.dsBackground)
         .environment(\.editMode, selection.isSelecting ? .constant(.active) : .constant(.inactive))
-        .safeAreaInset(edge: .top, spacing: 0) { cardListHeader }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if selection.isSelecting { bottomActionBar }
-        }
-    }
-
-    @ViewBuilder
-    var cardListHeader: some View {
-        if !selection.isSelecting {
-            VStack(spacing: 0) {
-                if showSearch {
-                    ListSearchField(text: $filterState.searchText)
-                        .transition(.move(edge: .top).combined(with: .opacity))
-                }
-                SortFilterChipRow(
-                    filterState: filterState,
-                    showFilterSheet: $showFilterSheet,
-                    displayedItems: displayedItems,
-                    totalQuantity: collection.items.totalQuantity
-                )
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if showSearch {
+                ListSearchField(text: $filterState.searchText)
+                    .transition(.move(edge: .top).combined(with: .opacity))
             }
-            .background(Color.dsBackground)
         }
     }
 
@@ -236,13 +205,6 @@ private extension CollectionDetailView {
                 onSwipeToggleFoil: { toggleFoil(item) },
                 onNavigate: { selectedCard = item.toRecognizedCard() }
             )
-        }
-    }
-
-    func toggleSearch() {
-        withAnimation(.smooth(duration: 0.2)) {
-            showSearch.toggle()
-            if !showSearch { filterState.searchText = "" }
         }
     }
 
@@ -268,27 +230,11 @@ private extension CollectionDetailView {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    func enterSelecting() {
-        showSearch = false
-        filterState.searchText = ""
-        selection.selectedItems = []
-        selection.isSelecting = true
-    }
-
-    func exitSelecting() {
-        selection.isSelecting = false
-        selection.selectedItems = []
-    }
-
-    func selectAll() {
-        selection.selectedItems = Set(displayedItems.map(\.id))
-    }
-
     func deleteSelectedItems() {
-        let items = collection.items.filter { selection.selectedItems.contains($0.id) }
+        let items = selectedItems
         registerUndo(for: items)
         CardListReference.collection(collection).deleteItems(items, in: modelContext)
-        exitSelecting()
+        selection.finish()
     }
 
     func deleteItem(_ item: CollectionItem) {

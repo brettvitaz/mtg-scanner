@@ -24,8 +24,7 @@ final class ResultsFinishIntegrationTests: ResultIntegrationTestCase {
             closeScanCountWindow(window)
             selectionBar = nil
         }
-        try await waitForResult { selectionBar != nil }
-        XCTAssertFalse(try XCTUnwrap(selectionBar).isEmpty)
+        try await waitForResult { selectionBar?.shown.count == 2 }
         try XCTUnwrap(XCTUnwrap(selectionBar).onToggleFoil)()
         try await waitForResult { first.foil && second.foil }
         XCTAssertEqual(try savedFinishes(context), [true, true])
@@ -64,6 +63,17 @@ final class ResultsFinishIntegrationTests: ResultIntegrationTestCase {
         ))
         XCTAssertFalse(item.foil)
         XCTAssertEqual(try savedFinishes(context), [false])
+    }
+
+    func testAFinishThatCouldNotBeSavedIsTakenBack() throws {
+        let (context, item) = try resultFixture()
+        try ResultCorrectionSave.setFinish(.etched, of: item, context: context)
+        XCTAssertThrowsError(try ResultCorrectionSave.setFinish(
+            .foil, of: item, context: context, commit: { throw URLError(.cannotWriteToFile) }
+        ))
+        XCTAssertEqual(item.finish, .etched)
+        let saved = try ModelContext(context.container).fetch(FetchDescriptor<CollectionItem>())
+        XCTAssertEqual(saved.map(\.finish), [.etched])
     }
 
     /// Read through a second context, which sees only what was saved.

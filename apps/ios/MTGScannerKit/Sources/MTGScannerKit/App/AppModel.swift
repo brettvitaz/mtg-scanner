@@ -202,10 +202,10 @@ extension AppModel {
 
     /// Nil until a price list is on the phone. Only the exact printing counts, never another one of the same name.
     /// A card that isn't listed gets an empty price, so an old one is cleared.
-    func fetchPrice(scryfallId: String?, isFoil: Bool) async throws -> CardPrice? {
+    func fetchPrice(scryfallId: String?, finish: CardFinish) async throws -> CardPrice? {
         guard let priceStore, await priceStore.hasPrices else { return nil }
         guard let scryfallId else { return .unlisted }
-        return try await priceStore.price(scryfallId: scryfallId, isFoil: isFoil) ?? .unlisted
+        return try await priceStore.price(scryfallId: scryfallId, finish: finish) ?? .unlisted
     }
 
     /// Changes when a list's saved prices need another look: other cards, or a newer price list.
@@ -223,7 +223,7 @@ extension AppModel {
     func refreshPrice(for item: CollectionItem) async {
         let request = PriceFetchRequest(item: item)
         do {
-            guard let price = try await fetchPrice(scryfallId: request.scryfallId, isFoil: request.isFoil),
+            guard let price = try await fetchPrice(scryfallId: request.scryfallId, finish: request.finish),
                   !Task.isCancelled else { return }
             item.apply(price: price, matching: request)
         } catch {

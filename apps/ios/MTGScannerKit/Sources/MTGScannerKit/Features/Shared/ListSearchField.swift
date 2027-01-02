@@ -6,6 +6,7 @@ struct ListSearchField: View {
     var focusesOnAppear = true
 
     @FocusState private var focused: Bool
+    @State private var hasAppeared = false
 
     var body: some View {
         HStack(spacing: Spacing.sm) {
@@ -40,6 +41,30 @@ struct ListSearchField: View {
         .overlay(alignment: .bottom) {
             Rectangle().fill(Color.dsBorder).frame(height: 0.5)
         }
-        .onAppear { if focusesOnAppear { focused = true } }
+        .onAppear {
+            // Coming back from a pushed page is not a new search, so the keyboard stays down.
+            if focusesOnAppear, !hasAppeared { focused = true }
+            hasAppeared = true
+        }
+    }
+}
+
+/// Opens the search field of a list, and closes it again with an empty search.
+struct ListSearchButton: View {
+    /// Before iOS 27 the title of a card list doesn't shrink, so there is no room beside it for this button.
+    static var isInCardListMenu: Bool {
+        if #available(iOS 27, *) { false } else { true }
+    }
+
+    @Binding var isSearching: Bool
+    @Binding var text: String
+
+    var body: some View {
+        Button(isSearching ? "Close search" : "Search", systemImage: isSearching ? "xmark" : "magnifyingglass") {
+            withAnimation(.smooth(duration: 0.2)) {
+                isSearching.toggle()
+                if !isSearching { text = "" }
+            }
+        }
     }
 }

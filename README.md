@@ -43,7 +43,7 @@ Run the `MTGScanner` scheme in Xcode. The app flow is:
 1. Capture an image with the camera (live detection overlays) or pick from the photo library
 2. On-device card detection and perspective-corrected cropping
 3. Each card is recognized on the phone, without the backend
-4. View results list with card thumbnails; tap a card for full detail view with metadata, edition picker, and purchase links
+4. View results list with card thumbnails; tap a card to verify it, and from there open its details with metadata, edition picker, and purchase links
 
 The five native tabs are **Table**, **Station**, **Results**, **Library**, and **Settings**.
 Table opens first and captures one or more cards on a table, binder page, or in hand;

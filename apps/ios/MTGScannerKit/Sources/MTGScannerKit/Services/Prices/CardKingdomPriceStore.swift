@@ -2,7 +2,7 @@ import Foundation
 import OSLog
 
 /// Keeps Card Kingdom's public price list on the phone, so prices work without a signal.
-/// The list is checked about once a day on Wi-Fi and downloaded only when it has changed.
+/// The list is checked about once a day and downloaded only when it has changed.
 actor CardKingdomPriceStore {
     typealias Fetch = @Sendable (URLRequest) async throws -> (URL, URLResponse)
 
@@ -17,6 +17,9 @@ actor CardKingdomPriceStore {
     private var database: CardKingdomPriceDatabase?
     private var version: CardKingdomPriceDatabase.Version?
     private var nextAttempt = Date.distantPast
+    private var failedOnlyOnWiFi = false
+    /// When a list arrived that couldn't be read. Saved, so a restart doesn't download it again.
+    private var unreadableAt: Date?
     private var isUpdating = false
     /// Goes up with each new list, even when the file's date is missing or unchanged.
     private(set) var installCount = 0
@@ -27,6 +30,8 @@ actor CardKingdomPriceStore {
     ) {
         self.directory = directory
         self.fetch = fetch
+        unreadableAt = (try? String(contentsOf: Self.unreadableFile(in: directory), encoding: .utf8))
+            .flatMap(TimeInterval.init).map(Date.init(timeIntervalSince1970:))
         if FileManager.default.fileExists(atPath: Self.file(in: directory).path),
            let saved = try? CardKingdomPriceDatabase(url: Self.file(in: directory)), let version = saved.version {
             database = saved
@@ -62,22 +67,29 @@ actor CardKingdomPriceStore {
     }
 
     /// A failed update keeps the last copy and is tried again later.
-    func updateIfNeeded(now: Date = .now) async {
-        let due = version.map { $0.checkedAt.addingTimeInterval(Self.checkInterval) } ?? .distantPast
+    func updateIfNeeded(onlyOnWiFi: Bool = false, now: Date = .now) async {
+        // The setting was turned off, so a download that had no Wi-Fi can run right away.
+        if failedOnlyOnWiFi, !onlyOnWiFi { nextAttempt = .distantPast }
+        let lastCheck = [version?.checkedAt, unreadableAt].compactMap { $0 }.max()
+        let due = lastCheck?.addingTimeInterval(Self.checkInterval) ?? .distantPast
         guard !isUpdating, now >= due, now >= nextAttempt else { return }
         isUpdating = true
         defer { isUpdating = false }
         do {
-            try await update(now: now)
+            try await update(onlyOnWiFi: onlyOnWiFi, now: now)
         } catch {
             nextAttempt = now.addingTimeInterval(Self.retryInterval)
+            failedOnlyOnWiFi = onlyOnWiFi
             log.info("Price update skipped: \(String(describing: error), privacy: .public)")
         }
     }
 
-    private func update(now: Date) async throws {
+    private func update(onlyOnWiFi: Bool, now: Date) async throws {
         var request = URLRequest(url: Self.source, cachePolicy: .reloadIgnoringLocalCacheData)
-        request.allowsExpensiveNetworkAccess = false
+        request.allowsCellularAccess = !onlyOnWiFi
+        // Hotspots, which are Wi-Fi to the phone but use another phone's mobile data.
+        request.allowsExpensiveNetworkAccess = !onlyOnWiFi
+        // Low Data Mode.
         request.allowsConstrainedNetworkAccess = false
         if let etag = version?.etag { request.setValue(etag, forHTTPHeaderField: "If-None-Match") }
         let (download, response) = try await fetch(request)
@@ -92,7 +104,14 @@ actor CardKingdomPriceStore {
         let latest = CardKingdomPriceDatabase.Version(
             etag: response.value(forHTTPHeaderField: "Etag"),
             updatedAt: response.value(forHTTPHeaderField: "Last-Modified").flatMap(Self.date), checkedAt: now)
-        try await install(download, version: latest)
+        do {
+            try await install(download, version: latest)
+        } catch {
+            unreadableAt = now
+            try? String(now.timeIntervalSince1970)
+                .write(to: Self.unreadableFile(in: directory), atomically: true, encoding: .utf8)
+            throw error
+        }
     }
 
     /// Builds the new list beside the old one, which stays in use until the new one is complete.
@@ -115,6 +134,8 @@ actor CardKingdomPriceStore {
     }
 
     private static func file(in directory: URL) -> URL { directory.appending(path: "prices.sqlite") }
+
+    private static func unreadableFile(in directory: URL) -> URL { directory.appending(path: "unreadable-at.txt") }
 
     private static func date(_ header: String) -> Date? {
         let formatter = DateFormatter()

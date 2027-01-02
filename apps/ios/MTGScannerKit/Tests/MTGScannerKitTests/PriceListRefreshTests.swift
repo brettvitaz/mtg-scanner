@@ -15,31 +15,26 @@ final class PriceListRefreshTests: XCTestCase {
         UserDefaults.standard.removePersistentDomain(forName: suiteName)
     }
 
-    func testNoDownloadStartsWhileACameraTabIsOpen() async throws {
-        let (model, site) = try await makeModel()
+    func testADueListIsDownloadedWhileACameraTabIsOpen() async throws {
         for tab in [AppTab.table, .station] {
+            try? FileManager.default.removeItem(at: directory)
+            let (model, site) = try await makeModel()
             model.selectTab(tab)
             await model.updatePrices()
             let requests = await site.requests.count
-            XCTAssertEqual(requests, 1, "\(tab)")
-            XCTAssertNotNil(model.pricesUpdatedAt, "The saved list's age still shows")
+            XCTAssertEqual(requests, 2, "\(tab)")
+            XCTAssertEqual(model.priceListInstallCount, 2, "\(tab)")
         }
-        model.selectTab(.library)
-        await model.updatePrices()
-        let requests = await site.requests.count
-        XCTAssertEqual(requests, 2)
     }
 
-    func testLeavingTheCameraStartsTheDownload() async throws {
+    func testOpeningTheAppAtTheCameraStartsTheDownload() async throws {
         let (model, site) = try await makeModel()
+        XCTAssertEqual(model.selectedTab, .table)
         let context = try makeScanCountContext()
         let root = RootTabView { _, _ in AnyView(EmptyView()) }
         let window = show(root, model: model, context: context)
         defer { closeScanCountWindow(window) }
-        try await waitForScanCount { model.pricesUpdatedAt != nil }
-        let saved = model.pricesUpdatedAt
-        model.selectTab(.settings)
-        try await waitForScanCount { model.pricesUpdatedAt != saved }
+        try await waitForScanCount { model.priceListInstallCount == 2 }
         let requests = await site.requests.count
         XCTAssertEqual(requests, 2)
     }
@@ -79,9 +74,10 @@ final class PriceListRefreshTests: XCTestCase {
         try? FileManager.default.removeItem(at: directory)
         let (model, site) = try await makeModel()
         await site.answer(newList)
-        // The camera tab holds back the download, so the model learns only the saved list's date.
-        model.selectTab(.table)
-        await model.updatePrices()
+        // The download waits until the list shows its old prices.
+        await site.hold(true)
+        let download = Task { await model.updatePrices() }
+        try await waitForScanCount { model.pricesUpdatedAt != nil }
         model.selectTab(.results)
         let context = try makeScanCountContext()
         let item = CollectionItem(title: "Lightning Bolt", edition: "Magic 2010", scryfallId: bolt)
@@ -91,7 +87,8 @@ final class PriceListRefreshTests: XCTestCase {
         let window = show(view, model: model, context: context)
         defer { closeScanCountWindow(window) }
         try await waitForScanCount { item.priceRetail == "1.50" }
-        await model.updatePrices()
+        await site.hold(false)
+        await download.value
         try await waitForScanCount { item.priceRetail == "2.50" }
     }
 

@@ -199,7 +199,7 @@ with the reference image of its pick (pick visible, so not blind).
 - **Foil treatments:** `treatments.json` lists the printings of each special foil, such as surge or etched, from the
   tags in the card data. `FoilTreatments` looks a saved card up when it is shown, so nothing extra is saved. The tag
   belongs to the printing, so only foil copies show it. A printing sold both in foil and etched (222) shows ordinary
-  foil, because nothing says which copy it is. Secret Lair foils without a tag (2,271) also show as ordinary foil.
+  foil until etched is chosen in Verify or the card editor, which is saved on the card (`isEtched`). Secret Lair foils without a tag (2,271) also show as ordinary foil.
   Staging stops when it finds a new tag that ends in "foil", which has to be added to the script and to
   `FoilTreatment`. A new treatment with another kind of name, such as "gilded", is staged as ordinary foil without
   a message, so look through the tags when the card data is renewed.

@@ -66,6 +66,17 @@ final class ResultsFinishIntegrationTests: ResultIntegrationTestCase {
         XCTAssertEqual(try savedFinishes(context), [false])
     }
 
+    func testAFinishThatCouldNotBeSavedIsTakenBack() throws {
+        let (context, item) = try resultFixture()
+        try ResultCorrectionSave.setFinish(.etched, of: item, context: context)
+        XCTAssertThrowsError(try ResultCorrectionSave.setFinish(
+            .foil, of: item, context: context, commit: { throw URLError(.cannotWriteToFile) }
+        ))
+        XCTAssertEqual(item.finish, .etched)
+        let saved = try ModelContext(context.container).fetch(FetchDescriptor<CollectionItem>())
+        XCTAssertEqual(saved.map(\.finish), [.etched])
+    }
+
     /// Read through a second context, which sees only what was saved.
     private func savedFinishes(_ context: ModelContext) throws -> [Bool] {
         try ModelContext(context.container).fetch(FetchDescriptor<CollectionItem>()).map(\.foil)

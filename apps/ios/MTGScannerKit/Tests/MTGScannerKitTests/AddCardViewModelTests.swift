@@ -43,7 +43,7 @@ final class AddCardViewModelTests: XCTestCase {
         let printing = makePrinting()
         var picked: [CardPrinting] = []
         var added: [String] = []
-        try await confirm(AddCardView(initialFoil: false) { card, _ in picked.append(card) }, printing,
+        try await confirm(AddCardView(initialFinish: .nonFoil) { card, _ in picked.append(card) }, printing,
                           title: "Change Card", button: "Use Card")
         try await confirm(AddCardView { added.append($0.title) }, printing, title: "Add to Collection", button: "Add")
         try await confirm(AddCardView(confirmTitle: "Add to Deck") { added.append($0.title) }, printing,
@@ -210,5 +210,21 @@ final class AddCardViewModelTests: XCTestCase {
         XCTAssertTrue(printing.hasNonFoil)
         XCTAssertFalse(printing.isFoilOnly)
         XCTAssertFalse(printing.isNonFoilOnly)
+    }
+
+    // MARK: - Etched
+
+    @MainActor
+    func testAnEtchedCopyIsAddedApartFromFoil() {
+        let model = AddCardViewModel()
+        model.treatments = FoilTreatments(lists: [FoilTreatments.etchedChoiceKey: ["abc-123"]])
+        model.isEtched = true
+        XCTAssertFalse(model.hasEtchedChoice(for: makePrinting()), "Non-foil has no choice")
+        XCTAssertEqual(model.buildCollectionItem(from: makePrinting()).finish, .nonFoil)
+        model.isFoil = true
+        XCTAssertTrue(model.hasEtchedChoice(for: makePrinting()))
+        XCTAssertEqual(model.buildCollectionItem(from: makePrinting()).finish, .etched)
+        model.treatments = FoilTreatments(lists: [:])
+        XCTAssertEqual(model.buildCollectionItem(from: makePrinting()).finish, .foil, "Not sold etched")
     }
 }

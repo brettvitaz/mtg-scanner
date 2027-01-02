@@ -43,6 +43,21 @@ final class FoilMarkTests: XCTestCase {
         }
     }
 
+    func testAPrintingSoldFoilAndEtchedOffersEveryFinishItHas() throws {
+        let treatments = FoilTreatments(lists: [FoilTreatments.etchedChoiceKey: ["a1"]])
+        for (onlyFinishIsFoil, count) in [(nil, 3), (true, 2)] as [(Bool?, Int)] {
+            var chosen: CardFinish?
+            let card = CollectionItem(title: "Brainstorm", edition: "STA", foil: true, scryfallId: "a1")
+            let bar = VerifyBar(card: card, onlyFinishIsFoil: onlyFinishIsFoil, treatments: treatments,
+                                onDecide: { _ in }, onToggleFoil: {}, onSelectFinish: { chosen = $0 },
+                                onChangeCard: {}, onChoosePrinting: {})
+            let picker = try bar.inspect().find(ViewType.Picker.self)
+            XCTAssertEqual(try picker.forEach(0).count, count)
+            try picker.select(value: CardFinish.etched)
+            XCTAssertEqual(chosen, .etched)
+        }
+    }
+
     func testTheMarkSwitchesOnlyAFinishThatHasAnAlternative() throws {
         for (onlyFinishIsFoil, expected) in [(nil, 1), (false, 1), (true, 0)] as [(Bool?, Int)] {
             var toggles = 0

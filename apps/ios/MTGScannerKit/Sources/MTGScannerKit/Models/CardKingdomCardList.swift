@@ -37,7 +37,7 @@ enum CardKingdomListFormat: String, CaseIterable, Identifiable {
         if let number = item.collectorNumber?.trimmingCharacters(in: .whitespaces), !number.isEmpty {
             parts.append(number)
         }
-        if item.foil { parts.append("*F*") }
+        if item.foil { parts.append(item.foilTreatment == .etched ? "*E*" : "*F*") }
         return parts.joined(separator: " ")
     }
 }

@@ -18,10 +18,13 @@ import Foundation
 
     // MARK: - Date
 
-    /// `year` is the year of the ordinary printing. Prereleases are held in the same year, or late in the one before.
+    /// `year` is the year of the ordinary printing, and of its prerelease.
     static func date(in lines: [OfflineTextLine], year: Int) -> Reading? {
-      let texts = lines.map(\.text)
-      if texts.contains(where: { isDate($0, year: year) }) { return .prerelease }
+      // A card lying above this one can show its small print here.
+      let texts = lines.map(\.text).filter { !$0.lowercased().contains(/wizards|coast|[©™&]/) }
+      let numbers = texts.flatMap { $0.matches(of: /\d+/).compactMap { Int($0.output) } }
+      let years = Set(numbers.filter((1990...2099).contains))
+      if years == [year] || years.isEmpty && texts.contains(where: showsDays) { return .prerelease }
       // Foil can make the date hard to read. Art seldom shows this many digits.
       return texts.contains { $0.filter(\.isNumber).count >= 4 } ? .unclear : nil
     }
@@ -35,11 +38,21 @@ import Foundation
       }
     }
 
-    /// Such as "21-22 April 2018". One half is enough, because the other is often misread.
-    private static func isDate(_ text: String, year: Int) -> Bool {
-      text.contains(String(year)) || text.contains(String(year - 1))
-        || text.contains(/\d\s?[-–]\s?\d{1,2}\s+\p{Lu}\p{Ll}{2,}/)
+    /// Such as "21-22 April" before a misread year. The month is often misread too.
+    private static func showsDays(_ text: String) -> Bool {
+      guard let match = text.firstMatch(of: /(\d+)\s?[-–]\s?(\d+)\s+(\p{L}{3,})/),
+        let first = Int(match.1), let last = Int(match.2), (1...31).contains(first), (1...31).contains(last)
+      else { return false }
+      let word = match.3.lowercased().unicodeScalars.map { $0.value }
+      return months.contains { month in
+        OfflineTitleIndex.distance(word, month, limit: month.count < 4 ? 0 : month.count / 3) != nil
+      }
     }
+
+    private static let months = [
+      "january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november",
+      "december"
+    ].map { $0.unicodeScalars.map(\.value) }
 
     // MARK: - Planeswalker symbol
 

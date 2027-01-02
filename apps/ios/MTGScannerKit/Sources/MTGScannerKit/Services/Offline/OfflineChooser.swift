@@ -361,17 +361,22 @@ import Foundation
       dateStamp: () throws -> [OfflineTextLine], planeswalkerStamp: () throws -> Double?
     ) -> ArtStampDecision {
       let ranked = border.ranked
-      guard !border.isGold, let best = ranked.first else { return ArtStampDecision(ranked: ranked) }
+      // The List copies the ordinary card, and its picture can be the closest one.
+      guard !border.isGold, let best = ranked.first(where: { $0.row.set != "plst" }) else {
+        return ArtStampDecision(ranked: ranked)
+      }
       let comicCon = ranked.filter(\.row.isComicConPromo)
       if !comicCon.isEmpty, footer.text.contains("sdcc") { return ArtStampDecision(ranked: comicCon) }
       let promo = { (suffix: String) in ranked.first { $0.row.isStampedPromo(suffix, of: best.row) }?.row }
       var reading: OfflineArtStamp.Reading?
       if let prerelease = promo("s") {
         reading = readDate(year: best.row.year, footer: footer, lines: lines, dateStamp: dateStamp)
-        if reading == .prerelease { return stamped(ranked, as: prerelease, reading: .prerelease) }
+        // A release promo, which says "Launch", carries a date too. Every prerelease card is a foil.
+        if reading == .prerelease, footer.foil == false || footer.text.contains("launch") { reading = .unclear }
+        if reading == .prerelease { return stamped(ranked, as: prerelease, of: best, reading: .prerelease) }
       }
       if let pack = promo("p"), let score = optional(planeswalkerStamp) ?? nil, score >= OfflineArtStamp.seen {
-        guard score < OfflineArtStamp.clear else { return stamped(ranked, as: pack, reading: .promoPack) }
+        guard score < OfflineArtStamp.clear else { return stamped(ranked, as: pack, of: best, reading: .promoPack) }
         reading = .unclear
       }
       return ArtStampDecision(ranked: ranked, reading: reading)
@@ -388,10 +393,9 @@ import Foundation
 
     /// The promo takes the place of the ordinary printing. It was never reprinted on The List.
     private func stamped(
-      _ ranked: [Ranked], as promo: OfflineCatalogRow, reading: OfflineArtStamp.Reading
+      _ ranked: [Ranked], as promo: OfflineCatalogRow, of best: Ranked, reading: OfflineArtStamp.Reading
     ) -> ArtStampDecision {
-      guard let best = ranked.first else { return ArtStampDecision(ranked: ranked) }
-      let others = ranked.dropFirst().filter { $0.row.id != promo.id && $0.row.set != "plst" }
+      let others = ranked.filter { ![promo.id, best.row.id].contains($0.row.id) && $0.row.set != "plst" }
       return ArtStampDecision(
         ranked: [Ranked(row: promo, score: best.score)] + others, reading: reading, ordinary: best.row)
     }

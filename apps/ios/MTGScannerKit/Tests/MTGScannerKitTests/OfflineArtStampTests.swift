@@ -9,15 +9,28 @@
       for text in ["21-22 April 2018", "- 29-30 Seplember 20183", "2018", "7 8 July 2018", "29-30 Sumember ?"] {
         XCTAssertEqual(OfflineArtStamp.date(in: [line(text)], year: 2018), .prerelease, text)
       }
-      XCTAssertEqual(OfflineArtStamp.date(in: [line("28-29 December 2018")], year: 2019), .prerelease)
     }
 
     func testManyDigitsLeaveTheDateUnclear() {
-      XCTAssertEqual(OfflineArtStamp.date(in: [line("0 91 B no 7021")], year: 2021), .unclear)
+      for text in ["0 91 B no 7021", "12018", "98-99 April"] {
+        XCTAssertEqual(OfflineArtStamp.date(in: [line(text)], year: 2018), .unclear, text)
+      }
+    }
+
+    func testAnotherYearLeavesTheDateUnclear() {
+      for text in ["21-22 April 2016", "21-22 April 2019", "2017"] {
+        XCTAssertEqual(OfflineArtStamp.date(in: [line(text)], year: 2018), .unclear, text)
+      }
+    }
+
+    func testTheSmallPrintOfACardAboveIsNotADate() {
+      for text in ["™ & © 2018 Wizards of the Coast", "TM & 2018 Wizards", "© 2018", "2018 of the Coast, Inc."] {
+        XCTAssertNil(OfflineArtStamp.date(in: [line(text)], year: 2018), text)
+      }
     }
 
     func testOtherTextIsNotADate() {
-      for text in ["re - Sphinx", "4 20", "Creature — Human", ""] {
+      for text in ["re - Sphinx", "4 20", "1-2 Goblin tokens", "Creature — Human", ""] {
         XCTAssertNil(OfflineArtStamp.date(in: [line(text)], year: 2018), text)
       }
       XCTAssertNil(OfflineArtStamp.date(in: [], year: 2018))
@@ -117,11 +130,33 @@
       XCTAssertTrue(choice.confident)
     }
 
-    func testAStampedCardIsNotTakenForItsListReprint() throws {
-      let list = row("plst", "DOM-86", promo: false)
-      let choice = try choose([ordinary, list, prerelease], lines: [line("21-22 April 2018")])
-      XCTAssertEqual(choice.row.collectorNumber, "86s")
+    /// The List copies the ordinary small print, and its picture can be the closest one.
+    func testTheStampIsFoundWhenTheListReprintRanksFirst() throws {
+      let rows = [row("plst", "DOM-86", promo: false), ordinary, prerelease, pack]
+      let date = [line("21-22 April 2018")]
+      for choice in [
+        try choose(rows, scores: [0.96, 0.9, 0.9, 0.9], lines: date),
+        try choose(rows, scores: [0.96, 0.9, 0.9, 0.9], dateStamp: { date })
+      ] {
+        XCTAssertEqual(choice.row.collectorNumber, "86s")
+        XCTAssertTrue(choice.confident)
+      }
+      let choice = try choose(rows, scores: [0.96, 0.9, 0.9, 0.9], symbol: 0.5)
+      XCTAssertEqual(choice.row.collectorNumber, "86p")
       XCTAssertTrue(choice.confident)
+    }
+
+    /// The release promo has a date too, and no suffix in its number.
+    func testTheDateOfAReleasePromoLeavesThePrintingUnsure() throws {
+      let rows = [ordinary, prerelease, row("pdom", "86", promo: true, foil: true)]
+      let choice = try choose(rows, number: "086/269 P launch", lines: [line("27 April 2018")])
+      XCTAssertFalse(choice.confident)
+      XCTAssertNotEqual(choice.row.collectorNumber, "86s")
+    }
+
+    func testADateOnANonfoilCardLeavesThePrintingUnsure() throws {
+      let choice = try choose([ordinary, prerelease], lines: [line("21-22 April 2018")], code: "DOM • EN")
+      XCTAssertFalse(choice.confident)
     }
 
     func testComicConPrintSelectsThePromo() throws {
@@ -150,16 +185,17 @@
     }
 
     private func choose(
-      _ rows: [OfflineCatalogRow], lines: [OfflineTextLine] = [], code: String = "DOM EN",
-      number: String = "086/269 R", symbol: Double? = nil,
+      _ rows: [OfflineCatalogRow], scores: [Float]? = nil, number: String = "086/269 R",
+      lines: [OfflineTextLine] = [], code: String = "DOM EN", symbol: Double? = nil,
       dateStamp: () throws -> [OfflineTextLine] = { [] }, planeswalkerStamp: (() throws -> Double?)? = nil
     ) throws -> OfflineChoice {
       let print = [number, code, "2018 Wizards"].enumerated().map { index, text in
         OfflineTextLine(text: text, confidence: 1, x: 0.08, y: 0.07 - 0.02 * Double(index), width: 0.3, height: 0.02)
       }
       let title = OfflineTextLine(text: "Fire", confidence: 1, x: 0.1, y: 0.92, width: 0.3, height: 0.04)
+      let pictures = Dictionary(uniqueKeysWithValues: zip(rows.map(\.id), scores ?? rows.map { _ in 0.9 }))
       return try OfflineChooser(catalog: rows, normalizer: OfflineTestSupport.normalizer()).choose(
-        search: OfflineSearchResult(top: rows, scores: Dictionary(uniqueKeysWithValues: rows.map { ($0.id, 0.9) })),
+        search: OfflineSearchResult(top: rows, scores: pictures),
         text: OfflineText(full: [title] + lines + print), listMark: { nil }, dateStamp: dateStamp,
         planeswalkerStamp: planeswalkerStamp ?? { symbol })
     }

@@ -118,7 +118,7 @@ struct CardListOperationReview: View {
                 Text("\(plan.unavailableQuantity) requested copies were unavailable.")
             }
         } footer: {
-            Text("Undo is available until you leave this screen.")
+            if !viewModel.wasUndone { Text("Undo is available until you leave this screen.") }
         }
     }
 }

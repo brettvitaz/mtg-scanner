@@ -24,7 +24,7 @@ final class ListOperationDoneTests: XCTestCase {
         XCTAssertEqual(buttons(in: window).leading, [])
     }
 
-    func testAppliedImportHasDoneAndNoWayBackToItsRows() async throws {
+    func testAppliedImportHasDoneAndNoWayBackToItsRowsUntilUndone() async throws {
         let context = try Fixture.context()
         let model = try csvModel(in: context)
         var finished = false
@@ -43,6 +43,22 @@ final class ListOperationDoneTests: XCTestCase {
         XCTAssertEqual(bar(in: window)?.topItem?.hidesBackButton, true)
         try activateFeedbackButton(XCTUnwrap(trailingItems(in: window).first))
         XCTAssertTrue(finished)
+
+        model.undo(context: context, commit: context.save)
+        try await waitForFeedback { bar(in: window)?.topItem?.hidesBackButton == false }
+    }
+
+    func testUndoIsOfferedOnlyUntilItIsUsed() throws {
+        let context = try Fixture.context()
+        let model = try listModel(in: context)
+        let note = "Undo is available until you leave this screen."
+        model.apply(context: context, commit: context.save)
+        XCTAssertNoThrow(try CardListOperationReview(viewModel: model).inspect().find(text: note))
+
+        model.undo(context: context, commit: context.save)
+        let review = try CardListOperationReview(viewModel: model).inspect()
+        XCTAssertNoThrow(try review.find(text: "Operation Undone"))
+        XCTAssertThrowsError(try review.find(text: note))
     }
 
     func testFooterKeepsUndoWithoutDone() throws {

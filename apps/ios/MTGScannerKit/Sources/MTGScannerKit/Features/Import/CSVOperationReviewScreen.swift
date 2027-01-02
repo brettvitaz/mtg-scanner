@@ -27,8 +27,8 @@ struct CSVOperationReviewScreen: View {
         .modifier(CSVImportListStyle())
         .navigationTitle("Review Changes")
         .navigationBarTitleDisplayMode(.inline)
-        // Going back would offer the rows that were just applied again.
-        .navigationBarBackButtonHidden(viewModel.receipt != nil)
+        // Until Undo, going back would offer the rows that were just applied again.
+        .navigationBarBackButtonHidden(viewModel.receipt != nil && !viewModel.wasUndone)
         .toolbar {
             if viewModel.receipt != nil {
                 SheetCheckmark(title: "Done", identifier: "list-operation-done", action: onDone)

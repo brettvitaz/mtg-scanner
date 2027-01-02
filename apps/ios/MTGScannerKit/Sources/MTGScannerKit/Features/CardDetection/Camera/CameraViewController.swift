@@ -302,7 +302,7 @@ final class CameraViewController: UIViewController {
     private func wireComponents() {
         engine.onDetection = { [weak self] cards in
             guard let self, !self.isZoomMoving, let previewLayer = self.previewLayer else { return }
-            // Only show green detection overlay in scan mode, not auto mode (which uses YOLO)
+            // Outlines found just before a switch to Station must not show up there.
             if self.engine.currentDetectionMode == .scan {
                 self.renderer?.update(detections: cards, previewLayer: previewLayer)
             }

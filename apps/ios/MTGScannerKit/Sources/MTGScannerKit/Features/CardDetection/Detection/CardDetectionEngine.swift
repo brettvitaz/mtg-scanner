@@ -10,9 +10,9 @@ import Vision
 /// - Frame dropping: while a frame is in progress, incoming frames are discarded instead of queued.
 /// - Results are dispatched to the main queue via `onDetection`.
 ///
-/// Detection paths:
-/// - Scan mode: LiveRectangleSearch filtered by RectangleFilter and validated by YOLO.
-/// - Auto mode: YOLO card detection for the scanning-station flow.
+/// Scan mode: LiveRectangleSearch filtered by RectangleFilter and validated by YOLO.
+/// Auto mode: frames are ignored to save power, because Station shows no outlines. `CardPresenceTracker` watches
+/// for cards there.
 public final class CardDetectionEngine: @unchecked Sendable {
 
     // MARK: - Properties
@@ -23,7 +23,7 @@ public final class CardDetectionEngine: @unchecked Sendable {
     /// Guarded by `visionQueue`; reset in the same critical section as scan validation state.
     private var isLandscape: Bool = false
 
-    // Loaded lazily so start-up time is not impacted if Auto Scan is not used.
+    // Loaded lazily, because Station never uses this one.
     private lazy var yoloDetector: YOLOCardDetector? = YOLOCardDetector()
 
     /// Called on the main queue with the latest detected cards after each processed frame.
@@ -35,7 +35,7 @@ public final class CardDetectionEngine: @unchecked Sendable {
     /// Taken before a frame is queued and given back when it is done.
     private let frameSlot = DispatchSemaphore(value: 1)
     /// Guarded by visionQueue — stabilizes detections with EMA smoothing + hysteresis.
-    private var tracker = CardDetectionEngine.tracker(for: .scan)
+    private var tracker = CardDetectionEngine.makeTracker()
     /// Guarded by visionQueue — caches throttled YOLO validation for scan mode.
     private var scanYOLOValidationState = ScanYOLOValidationState()
     /// Guarded by visionQueue — remembers the cards found in parts of recent frames.
@@ -74,11 +74,12 @@ public final class CardDetectionEngine: @unchecked Sendable {
     }
 
     private func processNow(_ pixelBuffer: CVPixelBuffer, timestamp: TimeInterval, arrival: ContinuousClock.Instant) {
+        guard detectionMode == .scan else { return }
         #if DEBUG
         timings.record(.wait, since: arrival)
         let start = ContinuousClock.now
         #endif
-        let raw = detect(in: pixelBuffer, timestamp: timestamp, mode: detectionMode, isLandscape: isLandscape)
+        let raw = detectScanCards(pixelBuffer: pixelBuffer, timestamp: timestamp, isLandscape: isLandscape)
         let cards = tracker.update(detections: raw)
         #if DEBUG
         timings.record(.frame, since: start)
@@ -95,18 +96,16 @@ public final class CardDetectionEngine: @unchecked Sendable {
             detectionMode = mode
             scanYOLOValidationState.reset()
             rectangleSearch = LiveRectangleSearch()
-            tracker = Self.tracker(for: mode)
+            tracker = Self.makeTracker()
         }
     }
 
-    /// In Table mode a small card may show in only one part of the picture, which is searched every few frames.
-    /// Its outline has to outlast two missed looks. Station looks at the whole picture in every frame.
-    private static func tracker(for mode: DetectionMode) -> CardTracker {
+    /// A small card may show in only one part of the picture, which is searched every few frames.
+    /// Its outline has to outlast two missed looks.
+    private static func makeTracker() -> CardTracker {
         let tracker = CardTracker()
-        if mode == .scan {
-            tracker.gracePeriod = LiveRectangleSearch.parts.count * 2
-            tracker.dropFrames = tracker.gracePeriod
-        }
+        tracker.gracePeriod = LiveRectangleSearch.parts.count * 2
+        tracker.dropFrames = tracker.gracePeriod
         return tracker
     }
 
@@ -121,22 +120,6 @@ public final class CardDetectionEngine: @unchecked Sendable {
     /// Current detection mode (scan or auto).
     var currentDetectionMode: DetectionMode {
         syncOnVisionQueue { detectionMode }
-    }
-
-    // MARK: - Private Detection
-
-    private func detect(
-        in pixelBuffer: CVPixelBuffer,
-        timestamp: TimeInterval,
-        mode: DetectionMode,
-        isLandscape: Bool
-    ) -> [DetectedCard] {
-        switch mode {
-        case .scan:
-            return detectScanCards(pixelBuffer: pixelBuffer, timestamp: timestamp, isLandscape: isLandscape)
-        case .auto:
-            return detectAutoScanCard(pixelBuffer: pixelBuffer, timestamp: timestamp)
-        }
     }
 
     private func syncOnVisionQueue<T>(_ work: () -> T) -> T {
@@ -183,37 +166,6 @@ public final class CardDetectionEngine: @unchecked Sendable {
             }
         }
     }
-
-    // MARK: - Auto Scan YOLO Detection
-
-    /// Detects cards using the bundled YOLO model for Auto Scan mode.
-    ///
-    /// Converts YOLO top-left-origin boxes to Vision bottom-left-origin coordinates
-    /// so the existing overlay renderer can draw them without modification.
-    private func detectAutoScanCard(
-        pixelBuffer: CVPixelBuffer,
-        timestamp: TimeInterval
-    ) -> [DetectedCard] {
-        guard let boxes = runYOLODetection(in: pixelBuffer) else { return [] }
-        return boxes.map { box in
-            // Flip Y: Vision uses bottom-left origin; YOLO uses top-left origin.
-            let visionBox = CGRect(
-                x: box.rect.minX,
-                y: 1.0 - box.rect.maxY,
-                width: box.rect.width,
-                height: box.rect.height
-            )
-            return DetectedCard(
-                boundingBox: visionBox,
-                topLeft: CGPoint(x: visionBox.minX, y: visionBox.maxY),
-                topRight: CGPoint(x: visionBox.maxX, y: visionBox.maxY),
-                bottomRight: CGPoint(x: visionBox.maxX, y: visionBox.minY),
-                bottomLeft: CGPoint(x: visionBox.minX, y: visionBox.minY),
-                confidence: box.confidence,
-                timestamp: timestamp
-            )
-        }
-    }
 }
 
 // MARK: - YOLO validation helpers
@@ -246,11 +198,6 @@ private extension CardDetectionEngine {
             refreshScanYOLOBoxes(pixelBuffer: pixelBuffer, timestamp: timestamp, generation: decision.generation)
         }
         return decision.cachedBoxes
-    }
-
-    func runYOLODetection(in pixelBuffer: CVPixelBuffer) -> [CardBoundingBox]? {
-        guard let detector = yoloDetector else { return nil }
-        return yoloQueue.sync { detector.detect(in: pixelBuffer) }
     }
 
     func refreshScanYOLOBoxes(pixelBuffer: CVPixelBuffer, timestamp: TimeInterval, generation: Int) {

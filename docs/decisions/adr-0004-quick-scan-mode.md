@@ -97,5 +97,6 @@ The existing model (`tmp/mtg.mlpackage`, ~5.9 MB) was used without modification.
 - **Positive:** No backend changes required; fully additive feature.
 - **Positive:** Confidence threshold and settle delay are user-configurable via Settings.
 - **Neutral:** Runs two Vision requests per frame in Quick Scan mode (YOLO in `CardDetectionEngine` for the overlay + YOLO in `CardPresenceTracker` for the state machine).  On A-series chips this is well within frame budget.
+  Replaced 2027-01-02: Station has no overlay, so `CardDetectionEngine` ignores its frames to save power. Only `CardPresenceTracker` runs the model, after motion.
 - **Negative:** Requires the bundled `MTGCardDetector.mlmodelc` (~5.9 MB) in the app bundle; this increases app size.
 - **Future:** If detection accuracy is insufficient for different lighting or card back styles, a new YOLOv8n model trained specifically on top-down bin images should replace the current model.

@@ -119,6 +119,24 @@ final class CardDetectionEngineTests: XCTestCase {
         XCTAssertEqual(try feed.outlines(of: empty).count, 0)
     }
 
+    func testStationFramesAreNotSearched() throws {
+        let engine = CardDetectionEngine()
+        let frame = try LiveFrame.make(showing: [CGRect(x: 610, y: 290, width: 700, height: 500)])
+        var searched = 0
+        engine.onDetection = { _ in searched += 1 }
+
+        engine.updateDetectionMode(.auto)
+        for index in 0..<5 {
+            engine.process(frame, timestamp: Double(index) / 30)
+            _ = engine.currentDetectionMode // Waits for the frame in progress.
+        }
+        RunLoop.main.run(until: Date() + 0.2)
+        XCTAssertEqual(searched, 0)
+
+        engine.updateDetectionMode(.scan)
+        XCTAssertNoThrow(try FrameFeed(engine: engine).outlines(of: frame), "Table must still search afterwards")
+    }
+
     func testFramesThatArriveDuringWorkAreSkipped() throws {
         let engine = CardDetectionEngine()
         let frame = try LiveFrame.make(showing: [])

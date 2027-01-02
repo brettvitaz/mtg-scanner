@@ -14,9 +14,10 @@ import Foundation
       /// The brightness of the darkest of the four borders, up to 255.
       let border: Double
 
-      /// Among the cards from before 1995, only Unlimited and Revised have a white border. Unlimited fits Revised
-      /// badly, and the border of a black-bordered card that fits this well was always found dark.
-      var isWhiteBordered: Bool { fit >= 0.6 && lead >= 0 && border >= 110 }
+      /// Of the older cards that print no year, only Unlimited and Revised have a white border, and Unlimited fits
+      /// Revised badly. On a light table the border of a black-bordered card can be measured beside the card and
+      /// look light, but then its lines fit Unlimited better too.
+      var isWhiteBordered: Bool { fit >= 0.65 && lead >= 0 && border >= 110 }
       var isRevised: Bool { isWhiteBordered && lead >= 0.05 }
     }
 

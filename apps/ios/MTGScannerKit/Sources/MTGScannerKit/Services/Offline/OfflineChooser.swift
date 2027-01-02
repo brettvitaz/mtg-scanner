@@ -146,7 +146,8 @@ import Foundation
         throw OfflineError.noCandidates
       }
       let old = applyOldFrame(
-        rank(rowsByName[best.name] ?? [], footer: footer, image: image), footer: footer, oldFrame: oldFrame)
+        rank(rowsByName[best.name] ?? [], footer: footer, image: image), footer: footer, pictures: search.scores,
+        oldFrame: oldFrame)
       let border = applyGoldBorder(old.ranked, footer: footer, image: image, goldBorder: goldBorder)
       let (star, stampScore) = border.isGold ? (StarDecision(ranked: border.ranked), nil) : try applyFoilMarks(
         border.ranked, footer: footer, image: image, foilStar: foilStar, promoStamp: promoStamp,
@@ -253,13 +254,18 @@ import Foundation
       ranked.count > 1 ? ranked[0].score - ranked[1].score : 9
     }
 
-    /// Revised was printed from the pictures of older sets, so only its frame and its white border settle it.
+    /// Most Revised cards share picture and small print with older sets, so only the frame and the white border
+    /// settle them. New art, a collector number or a picture unlike any printing speaks against Revised, and then
+    /// the frame isn't read.
     private func applyOldFrame(
-      _ ranked: [Ranked], footer: OfflineFooter, oldFrame: () -> OfflineOldFrame.Reading?
+      _ ranked: [Ranked], footer: OfflineFooter, pictures: [String: Float],
+      oldFrame: () -> OfflineOldFrame.Reading?
     ) -> (ranked: [Ranked], reading: OfflineOldFrame.Reading?) {
       let revised = ranked.filter { $0.row.set == "3ed" }
-      guard !revised.isEmpty, footer.isFromBeforeYears, Self.lead(ranked) < Self.clearMargin,
-        let reading = oldFrame()
+      guard let best = ranked.first, let bestRevised = revised.first, footer.isFromBeforeYears,
+        footer.numbers.isEmpty, Self.lead(ranked) < Self.clearMargin,
+        best.score - bestRevised.score < Self.clearMargin,
+        (pictures[bestRevised.row.id] ?? 0) >= Self.listedSimilarity, let reading = oldFrame()
       else { return (ranked, nil) }
       let isSettled = ranked.contains { $0.row.set == "2ed" } ? reading.isRevised : reading.isWhiteBordered
       return (isSettled ? revised : ranked, reading)

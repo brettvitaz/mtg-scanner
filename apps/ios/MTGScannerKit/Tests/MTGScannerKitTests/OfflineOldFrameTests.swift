@@ -40,7 +40,7 @@
     func testAnUnclearFrameLeavesTheCardUnsure() throws {
       let rows = [row("2ed", 1993), row("3ed", 1994)]
       for reading in [
-        nil, reading(lead: 0.04), reading(lead: -0.2), reading(fit: 0.55), reading(border: 100)
+        nil, reading(lead: 0.04), reading(lead: -0.2), reading(fit: 0.64), reading(border: 100)
       ] as [OfflineOldFrame.Reading?] {
         XCTAssertFalse(try choose(rows, reading).confident)
       }
@@ -53,6 +53,20 @@
       XCTAssertEqual(choice.row.set, "3ed")
       XCTAssertTrue(choice.confident)
       XCTAssertFalse(try choose(rows, reading(lead: 0.1, border: 60)).confident)
+    }
+
+    /// Some cards got new art in Revised. Then the picture and the artist show which printing it isn't.
+    func testTheFrameDoesNotOutweighOtherEvidence() throws {
+      let old = [row("leb", 1993), row("2ed", 1993)]
+      let newArt = try choose(old + [row("3ed", 1994, artist: "dan frazier")], revised, pictures: ["3ed": 0.6])
+      XCTAssertEqual(newArt.row.set, "2ed")
+      XCTAssertFalse(newArt.confident)
+      let rows = old + [row("3ed", 1994)]
+      // Revised prints no collector number.
+      XCTAssertFalse(try choose(rows, revised, print: ["illus. © mark tedin", "123/350"]).confident)
+      let unlike = try choose(rows, revised, pictures: ["leb": 0.5, "2ed": 0.5, "3ed": 0.5])
+      XCTAssertFalse(unlike.confident)
+      XCTAssertEqual(unlike.verdict, .unlisted)
     }
 
     /// From 4th Edition on, a year is printed, and the © before the artist's name is gone.
@@ -73,20 +87,21 @@
       OfflineOldFrame.Reading(fit: fit, lead: lead, border: border)
     }
 
-    private func row(_ set: String, _ year: Int) -> OfflineCatalogRow {
+    private func row(_ set: String, _ year: Int, artist: String = "mark tedin") -> OfflineCatalogRow {
       OfflineCatalogRow(
-        id: set, name: "howling mine", set: set, collectorNumber: "248", artist: "mark tedin", year: year,
+        id: set, name: "howling mine", set: set, collectorNumber: "248", artist: artist, year: year,
         promo: false, odd: false, foil: false)
     }
 
     private func choose(
-      _ rows: [OfflineCatalogRow], _ reading: OfflineOldFrame.Reading?, print: [String] = ["illus. © mark tedin"]
+      _ rows: [OfflineCatalogRow], _ reading: OfflineOldFrame.Reading?, print: [String] = ["illus. © mark tedin"],
+      pictures: [String: Float] = [:]
     ) throws -> OfflineChoice {
       let title = OfflineTextLine(text: "howling mine", confidence: 1, x: 0.1, y: 0.92, width: 0.3, height: 0.04)
       let lines = print.enumerated().map { index, line in
         OfflineTextLine(text: line, confidence: 1, x: 0.1, y: 0.08 - 0.03 * Double(index), width: 0.3, height: 0.02)
       }
-      let scores = Dictionary(uniqueKeysWithValues: rows.map { ($0.id, Float(0.9)) })
+      let scores = Dictionary(uniqueKeysWithValues: rows.map { ($0.id, pictures[$0.id] ?? 0.9) })
       return try OfflineChooser(catalog: rows, normalizer: OfflineTestSupport.normalizer()).choose(
         search: OfflineSearchResult(top: rows, scores: scores), text: OfflineText(full: [title] + lines),
         listMark: { nil }, oldFrame: { reading })

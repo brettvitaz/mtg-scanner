@@ -1,3 +1,4 @@
+import Observation
 import XCTest
 @testable import MTGScannerKit
 
@@ -21,6 +22,38 @@ final class CardPriceRefreshTests: XCTestCase {
         XCTAssertEqual(item.priceRetail, "1.50")
         XCTAssertEqual(item.priceBuy, "0.50")
         XCTAssertEqual(item.qtyBuying, 4)
+    }
+
+    func testAListGetsItsNewPricesInOneStep() async throws {
+        let model = try makeModel()
+        await model.updatePrices()
+        let items = (0..<20).map { _ in
+            CollectionItem(title: "Lightning Bolt", edition: "Set", scryfallId: bolt, priceRetail: "9.00")
+        }
+        let list = PriceWatcher(items: items)
+        await model.refreshPrices(for: items)
+        try await waitForScanCount { list.pricesAtFirstRedraw != nil }
+        XCTAssertEqual(list.pricesAtFirstRedraw, Array(repeating: "1.50", count: items.count))
+    }
+
+    func testEachCardInAListGetsItsOwnPrice() async throws {
+        let model = try makeModel()
+        await model.updatePrices()
+        func item(_ scryfallId: String?, foil: Bool = false) -> CollectionItem {
+            CollectionItem(title: "Card", edition: "Set", foil: foil, scryfallId: scryfallId, priceRetail: "9.00")
+        }
+        let items = [item(bolt), item(bolt, foil: true), item("not-listed"), item(nil)]
+        await model.refreshPrices(for: items)
+        XCTAssertEqual(items.map(\.priceRetail), ["1.50", "3.00", nil, nil])
+    }
+
+    func testAFailedLookupKeepsTheSavedPrice() async throws {
+        let model = try makeModel()
+        await model.updatePrices()
+        try SQLiteFile(url: directory.appending(path: "prices.sqlite")).run("DROP TABLE prices")
+        let item = CollectionItem(title: "Lightning Bolt", edition: "Set", scryfallId: bolt, priceRetail: "9.00")
+        await model.refreshPrices(for: [item])
+        XCTAssertEqual(item.priceRetail, "9.00")
     }
 
     func testWithoutAPriceListSavedPricesStayAndOthersAreUnknown() async throws {
@@ -54,5 +87,21 @@ final class CardPriceRefreshTests: XCTestCase {
         let model = AppModel(preferences: defaults, priceStore: store)
         model.selectTab(.results)
         return model
+    }
+}
+
+/// Notes the prices that a list would show when it first redraws.
+@MainActor
+private final class PriceWatcher {
+    private(set) var pricesAtFirstRedraw: [String?]?
+    private let items: [CollectionItem]
+
+    init(items: [CollectionItem]) {
+        self.items = items
+        withObservationTracking {
+            for item in items { _ = item.priceRetail }
+        } onChange: {
+            Task { @MainActor in self.pricesAtFirstRedraw = self.items.map(\.priceRetail) }
+        }
     }
 }

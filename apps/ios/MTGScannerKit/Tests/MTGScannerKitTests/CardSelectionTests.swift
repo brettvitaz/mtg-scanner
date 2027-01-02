@@ -28,10 +28,13 @@ final class CardSelectionTests: XCTestCase {
         XCTAssertFalse(selecting([bolt]).hasSelectedAll(of: []))
     }
 
-    func testDeselectAllAlsoClearsHiddenCards() {
-        let selection = selecting([bolt, ring])
+    func testSelectAllKeepsCardsPickedUnderAnotherSearch() {
+        let selection = selecting([])
         selection.toggleAll(of: [bolt])
-        XCTAssertEqual(selection.selected(in: [bolt, ring]).map(\.title), [])
+        selection.toggleAll(of: [ring])
+        XCTAssertEqual(selection.selectedItems, [bolt.id, ring.id])
+        selection.toggleAll(of: [ring])
+        XCTAssertEqual(selection.selectedItems, [bolt.id], "Deselect All removes only the cards shown")
     }
 
     // MARK: - Hidden cards

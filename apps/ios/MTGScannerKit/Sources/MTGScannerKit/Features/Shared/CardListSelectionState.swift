@@ -31,10 +31,14 @@ final class CardListSelectionState {
         !shown.isEmpty && shown.allSatisfy { selectedItems.contains($0.id) }
     }
 
-    /// Selecting replaces the selection with the cards shown. Deselecting clears hidden cards too, so none
-    /// comes back later.
+    /// Adds or removes the cards shown. Cards picked under another search keep their state.
     func toggleAll(of shown: [CollectionItem]) {
-        selectedItems = hasSelectedAll(of: shown) ? [] : Set(shown.map(\.id))
+        let ids = shown.map(\.id)
+        if hasSelectedAll(of: shown) {
+            selectedItems.subtract(ids)
+        } else {
+            selectedItems.formUnion(ids)
+        }
     }
 
     /// Empty outside select mode, where the lists show their own large title.

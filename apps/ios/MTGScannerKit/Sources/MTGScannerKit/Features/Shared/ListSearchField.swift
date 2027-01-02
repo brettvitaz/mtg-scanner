@@ -6,6 +6,7 @@ struct ListSearchField: View {
     var focusesOnAppear = true
 
     @FocusState private var focused: Bool
+    @State private var hasAppeared = false
 
     var body: some View {
         HStack(spacing: Spacing.sm) {
@@ -40,6 +41,10 @@ struct ListSearchField: View {
         .overlay(alignment: .bottom) {
             Rectangle().fill(Color.dsBorder).frame(height: 0.5)
         }
-        .onAppear { if focusesOnAppear { focused = true } }
+        .onAppear {
+            // Coming back from a pushed page is not a new search, so the keyboard stays down.
+            if focusesOnAppear, !hasAppeared { focused = true }
+            hasAppeared = true
+        }
     }
 }

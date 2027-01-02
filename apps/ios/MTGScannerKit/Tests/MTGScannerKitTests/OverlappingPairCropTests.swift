@@ -25,6 +25,22 @@ final class OverlappingPairCropTests: MultiCardCropTestCase {
         try assertNames(["Witness", "Squee"], in: crops)
     }
 
+    /// A split card that lies sideways and fills much of the photo. The model only sees its halves, each as a card.
+    func testSplitCardThatIsFoundAsTwoCardsStaysWhole() async throws {
+        let url = try XCTUnwrap(Bundle.module.url(forResource: "IMG_1973", withExtension: "jpeg"))
+        let photo = try XCTUnwrap(UIImage(contentsOfFile: url.path))
+        let card = cut(CGRect(x: 480, y: 975, width: 1245, height: 1665), from: photo)
+        let picture = drawnTable(
+            [PlacedCard(image: card, center: CGPoint(x: 1200, y: 900), degrees: 90)], cardWidth: 900, size: table
+        )
+        let service = CardCropService { { DrawnPair.boxes(in: $0) } }
+
+        let crops = await service.detectAndCrop(image: picture).crops
+
+        XCTAssertEqual(crops.count, 1)
+        try assertCardShaped(crops)
+    }
+
     /// The card that the model misses is cut out here.
     func testOtherHalfIsAtTheOtherEnd() {
         let pair = CGRect(x: 100, y: 200, width: 590, height: 800)

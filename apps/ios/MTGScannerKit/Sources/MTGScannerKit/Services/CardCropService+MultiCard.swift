@@ -72,6 +72,9 @@ extension CardCropService {
         /// Halves of an upright split card look like cards from the side.
         var isSideways: Bool { degrees == 90 || degrees == 270 }
 
+        /// Halves of a split card that lies sideways look like cards from here.
+        var isUpright: Bool { degrees == 0 || degrees == 180 }
+
         /// True when this view is sure of a card that is exactly one half of the split card at `whole`, in the photo,
         /// and smaller than the cards of `areas`. Close-ups of a split card often show nothing.
         func showsHalf(of whole: CGRect, among areas: [CGFloat]) -> Bool {
@@ -235,24 +238,42 @@ extension CardCropService {
             photo.isInsidePhoto($0)
                 && isConfirmed($0, in: photo, confidence: MultiCardSearch.strictConfidence, detect: detect)
         }
+        let cards = tilt == 0
+            ? cutOut(boxesOfCards, in: photo, of: view, among: views, from: cgImage)
+            : boxesOfCards.reduce(into: []) { add(foundCard($1, in: photo, from: cgImage), to: &$0) }
+        return cards.isEmpty ? nil : cards
+    }
+
+    /// Cuts out the cards of a view that needed no further turn. Boxes that are halves of one split card give one crop.
+    private func cutOut(
+        _ boxes: [CGRect], in photo: TurnedPhoto, of view: SearchedView, among views: [SearchedView],
+        from cgImage: CGImage
+    ) -> [FoundCard] {
         var cards: [FoundCard] = []
         var boxesUnderneath: [CGRect] = []
-        for box in boxesOfCards {
-            let mayBeHalf = tilt == 0 && (view.isSideways && boxesOfCards.count <= 2
-                || views.contains { $0.showsWholeCard(forHalf: photo.convert(box, to: view.photo), in: view) })
-            let tolerance = boxesOfCards.contains { MultiCardSearch.isSplitCard($0.union(box), withHalf: box) }
+        for box in boxes {
+            let mayBeHalf = view.isSideways && boxes.count <= 2
+                || views.contains { $0.showsWholeCard(forHalf: photo.convert(box, to: view.photo), in: view) }
+            // When a split card fills much of the photo, often no view shows it whole.
+            let needsProof = !mayBeHalf && view.isUpright && boxes.count <= 2
+            let tolerance = boxes.contains { MultiCardSearch.isSplitCard($0.union(box), withHalf: box) }
                 ? Self.splitShapeTolerance : Self.shapeTolerance
-            var whole = mayBeHalf ? splitCard(around: photo.photoRect(box), in: cgImage, tolerance: tolerance) : nil
-            if let pair = whole, pair.image.cgImage.map(CropPrintedText.showsTwoCards) == true {
+            guard mayBeHalf || needsProof,
+                  let pair = splitCard(around: photo.photoRect(box), in: cgImage, tolerance: tolerance) else {
+                add(foundCard(box, in: photo, from: cgImage), to: &cards)
+                continue
+            }
+            let content = pair.image.cgImage.map(CropPrintedText.content) ?? .unclear
+            if content == .twoCards, mayBeHalf {
                 let other = MultiCardSearch.otherHalf(of: pair.box, besides: photo.photoRect(box))
                 boxesUnderneath.append(photo.turnedRect(other))
-                whole = nil
             }
-            add(whole ?? foundCard(box, in: photo, from: cgImage), to: &cards)
+            let isWhole = content == .splitCard || content == .unclear && mayBeHalf
+            add(isWhole ? pair : foundCard(box, in: photo, from: cgImage), to: &cards)
         }
         // The model often sees only one of two overlapping cards.
         for box in boxesUnderneath { add(foundCard(box, in: photo, from: cgImage), to: &cards) }
-        return cards.isEmpty ? nil : cards
+        return cards
     }
 
     private func add(_ card: FoundCard?, to cards: inout [FoundCard]) {

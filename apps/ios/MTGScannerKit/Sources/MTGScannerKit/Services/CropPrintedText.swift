@@ -1,15 +1,32 @@
 import CoreGraphics
+import Vision
 
 /// Tells two overlapping cards from one split card by their text, as both can have the same outline.
 enum CropPrintedText {
+    enum Content { case twoCards, splitCard, unclear }
+
     /// `image` stands upright like a split card, whose text runs along its long side. An ordinary card that was taken
     /// for a split card has its text across, and is one card.
-    static func showsTwoCards(_ image: CGImage) -> Bool {
+    static func content(of image: CGImage) -> Content {
         let lines = (try? CropOrientation.readLines(in: image)) ?? []
         let sideways = lines.filter {
             $0.boundingBox.height * CGFloat(image.height) > $0.boundingBox.width * CGFloat(image.width)
         }
-        return showsTwoCards(sideways.compactMap { $0.topCandidates(1).first?.string })
+        func text(_ lines: [VNRecognizedTextObservation]) -> [String] {
+            lines.compactMap { $0.topCandidates(1).first?.string }
+        }
+        return content(
+            text(sideways.filter { $0.boundingBox.midY < 0.5 }), text(sideways.filter { $0.boundingBox.midY >= 0.5 })
+        )
+    }
+
+    /// Two instants side by side look much like a split card, so only what no pair of cards has proves one.
+    static func content(_ half: [String], _ otherHalf: [String]) -> Content {
+        let lines = half + otherHalf
+        if showsTwoCards(lines) { return .twoCards }
+        let isSplitCard = lines.contains(where: isOnlyOnSplitCards)
+            || haveSameNumber(half, otherHalf) && !areCopies(half, otherHalf)
+        return isSplitCard ? .splitCard : .unclear
     }
 
     static func showsTwoCards(_ lines: [String]) -> Bool {
@@ -20,6 +37,30 @@ enum CropPrintedText {
             || !numbersOfTotal.isEmpty && !numbersAfterRarity.isEmpty
             || showDifferentNumbers(numbersOfTotal)
             || showDifferentNumbers(numbersAfterRarity)
+    }
+
+    /// As in "Fuse (You may cast one or both halves of this card from your hand.)" and "Enchantment — Room".
+    private static func isOnlyOnSplitCards(_ line: String) -> Bool {
+        line.firstMatch(of: #/one or both halves|cast either half|^Enchantment ?[-–—•] ?Room\b/#) != nil
+    }
+
+    /// As in "135/156" under both halves of an older split card.
+    private static func haveSameNumber(_ half: [String], _ otherHalf: [String]) -> Bool {
+        func numbers(_ lines: [String]) -> Set<Substring> {
+            Set(lines.compactMap { $0.firstMatch(of: #/\b[0-9]{2,3}/[0-9]{3}\b/#)?.output })
+        }
+        return !numbers(half).isDisjoint(with: numbers(otherHalf))
+    }
+
+    /// Two copies of one card have the same number too, but also the same name and text. Halves of a split card share
+    /// no more than the artist.
+    private static func areCopies(_ half: [String], _ otherHalf: [String]) -> Bool {
+        func text(_ lines: [String]) -> Set<String> {
+            let starts = lines.filter { !$0.contains(where: \.isNumber) }
+                .map { String($0.lowercased().filter(\.isLetter).prefix(8)) }
+            return Set(starts).subtracting(["instant", "sorcery", ""])
+        }
+        return text(half).intersection(text(otherHalf)).count > 1
     }
 
     /// Every split card is an instant, a sorcery or a Room. The card on top can cover the start of the other's type,
@@ -38,10 +79,17 @@ enum CropPrintedText {
     }
 
     /// Both halves of an older split card have the same number, but one digit is often misread or missing, as in
-    /// "133/150" or "35/150" for "135/150". So two numbers differ only when two of their digits do.
+    /// "133/150", "35/150" or "13/150" for "135/150". So two numbers differ only when one digit doesn't explain it.
     private static func showDifferentNumbers(_ numbers: [Int]) -> Bool {
         func differ(_ one: Int, _ other: Int) -> Bool {
-            [1, 10, 100, 1000].filter { one / $0 % 10 != other / $0 % 10 }.count > 1
+            let digits = [Array(String(one)), Array(String(other))].sorted { $0.count < $1.count }
+            let (short, long) = (digits[0], digits[1])
+            guard long.count > short.count else { return zip(short, long).filter { $0 != $1 }.count > 1 }
+            return !long.indices.contains { index in
+                var rest = long
+                rest.remove(at: index)
+                return rest == short
+            }
         }
         return numbers.contains { number in numbers.contains { differ(number, $0) } }
     }

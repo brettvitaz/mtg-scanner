@@ -27,8 +27,7 @@ import Foundation
 
     /// Nil for a sideways or tiny crop.
     static func read(_ card: OfflinePixels) -> Reading? {
-      guard card.width >= columns, card.height >= rows, card.width <= card.height else { return nil }
-      let sides = Side.allCases.map { side in (0...11).map { line(of: card, side: side, depth: $0) } }
+      guard let sides = sides(of: card) else { return nil }
       if share(sides, starts: edgeStarts) >= seen { return .gold }
       if share(sides, starts: deepStarts) >= possible { return .deep }
       return share(sides, starts: deepStarts, allowsEnclosed: true) >= possible ? .enclosed : .other
@@ -36,13 +35,34 @@ import Foundation
 
     // MARK: - Bands
 
+    private static func sides(of card: OfflinePixels) -> [[Line]]? {
+      cells(of: card)?.map { $0.map(Line.init) }
+    }
+
+    /// The average colors in the twelve outermost lines of each side, from the edge inward, without the corners.
+    /// Nil for a sideways or tiny crop.
+    static func cells(of card: OfflinePixels) -> [[[[Double]]]]? {
+      guard card.width >= columns, card.height >= rows, card.width <= card.height else { return nil }
+      return Side.allCases.map { side in (0...11).map { line(of: card, side: side, depth: $0) } }
+    }
+
     private enum Side: CaseIterable { case left, right, top, bottom }
 
     /// How much of one line along a side has each color.
     private struct Line {
-      var gold = 0.0
-      var dark = 0.0
-      var white = 0.0
+      let gold: Double
+      let dark: Double
+      let white: Double
+
+      init(_ colors: [[Double]]) {
+        gold = share(of: colors, where: isGold)
+        dark = share(of: colors, where: isDark)
+        white = share(of: colors, where: isWhite)
+      }
+    }
+
+    static func share(of colors: [[Double]], where matches: ([Double]) -> Bool) -> Double {
+      Double(colors.count(where: matches)) / Double(colors.count)
     }
 
     /// The best band of the second weakest side, because glare or a loose crop can spoil one side.
@@ -58,22 +78,14 @@ import Foundation
       }.sorted()[1]
     }
 
-    private static func line(of card: OfflinePixels, side: Side, depth: Int) -> Line {
+    private static func line(of card: OfflinePixels, side: Side, depth: Int) -> [[Double]] {
       let cells: [(column: Int, row: Int)] = switch side {
       case .left: (14..<126).map { (depth, $0) }
       case .right: (14..<126).map { (columns - 1 - depth, $0) }
       case .top: (10..<90).map { ($0, depth) }
       case .bottom: (10..<90).map { ($0, rows - 1 - depth) }
       }
-      var line = Line()
-      for cell in cells {
-        let color = average(of: card, column: cell.column, row: cell.row)
-        if isGold(color) { line.gold += 1 }
-        if isDark(color) { line.dark += 1 }
-        if isWhite(color) { line.white += 1 }
-      }
-      let count = Double(cells.count)
-      return Line(gold: line.gold / count, dark: line.dark / count, white: line.white / count)
+      return cells.map { average(of: card, column: $0.column, row: $0.row) }
     }
 
     private static func average(of card: OfflinePixels, column: Int, row: Int) -> [Double] {
@@ -99,7 +111,7 @@ import Foundation
 
     private static func isDark(_ color: [Double]) -> Bool { (color.max() ?? 0) < 75 }
 
-    private static func isWhite(_ color: [Double]) -> Bool {
+    static func isWhite(_ color: [Double]) -> Bool {
       (color.max() ?? 0) > 130 && saturation(color) < 0.2
     }
 

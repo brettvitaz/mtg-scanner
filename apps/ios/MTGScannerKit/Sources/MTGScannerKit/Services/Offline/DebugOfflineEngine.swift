@@ -90,7 +90,7 @@ import Foundation
           listMark: { try reading.split.map { try $0.listMark(resources.listMark) } ?? listMark(resources, reading) },
           foilStar: { try reading.split == nil ? OfflineFoilStar.score(card) : nil },
           promoStamp: { try reading.split.map { try $0.promoStamp() } ?? OfflinePromoStamp.score(card) },
-          goldBorder: { OfflineGoldBorder.read(card) })
+          goldBorder: { OfflineGoldBorder.read(card) }, whiteBorder: { OfflineWhiteBorder.isSeen(card) })
       }
       let scan = timer.measure("shrink") { try? OfflineSameScan(pixels) }
       let match = timer.measure("compare") { lastScan.match(name: choice.row.name, scan: scan) }

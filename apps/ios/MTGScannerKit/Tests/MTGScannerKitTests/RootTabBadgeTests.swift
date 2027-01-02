@@ -27,7 +27,6 @@ final class RootTabBadgeTests: XCTestCase {
         XCTAssertEqual(controller.tabBar.items?.map(\.title), ["Table", "Station", "Results", "Library", "Settings"])
         XCTAssertEqual(controller.selectedIndex, 0)
         try await waitForScanCount { app.modelContext != nil }
-        await app.retryRecognitionFeedback()
     }
 
     func testNativeResultsSelectionClearsBadgeAndSuppressesLateCards() async throws {

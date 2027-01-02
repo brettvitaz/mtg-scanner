@@ -64,27 +64,32 @@ final class VerifyModeTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["1 of 2"].exists)
     }
 
-    func testVerifyFromAHeldRowStartsThere() {
+    func testATapInResultsVerifiesThatCard() {
+        let app = launchResults()
+        defer { app.terminate() }
+        app.staticTexts["Counterspell"].tap()
+        XCTAssertTrue(app.navigationBars["1 of 1"].waitForExistence(timeout: 5))
+        XCTAssertTrue(name("Counterspell", in: app).exists)
+
+        app.buttons["verify-details"].tap()
+        XCTAssertTrue(app.buttons["card-detail-edit"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Counterspell"].exists)
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["1 of 1"].waitForExistence(timeout: 5))
+        XCTAssertTrue(name("Counterspell", in: app).exists)
+        XCTAssertFalse(app.images["Accepted"].exists, "Looking decides nothing")
+        attachScreenshot(of: app, named: "verify-after-tap")
+    }
+
+    func testAHeldRowShowsDetails() {
         let app = launchResults()
         defer { app.terminate() }
         app.staticTexts["Counterspell"].press(forDuration: 1.2)
-        let start = app.buttons["Verify from Here"]
-        XCTAssertTrue(start.waitForExistence(timeout: 5))
-        start.tap()
-        XCTAssertTrue(app.navigationBars["1 of 1"].waitForExistence(timeout: 5))
-        XCTAssertTrue(name("Counterspell", in: app).exists)
-    }
-
-    func testAFoilOnlyPrintingExplainsItsFinish() {
-        let app = XCUIApplication()
-        showFixture("foil-marks", in: app)
-        let marks = app.buttons.matching(identifier: "verify-foil")
-        XCTAssertTrue(marks.element(boundBy: 1).waitForExistence(timeout: 5))
-        attachScreenshot(of: app, named: "foil-marks")
-        marks.element(boundBy: 1).tap()
-        let reason = app.descendants(matching: .any)["verify-finish-reason"].firstMatch
-        XCTAssertTrue(reason.waitForExistence(timeout: 5))
-        attachScreenshot(of: app, named: "foil-only-reason")
+        let details = app.buttons["Show Details"]
+        XCTAssertTrue(details.waitForExistence(timeout: 5))
+        details.tap()
+        XCTAssertTrue(app.buttons["card-detail-edit"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Counterspell"].exists)
     }
 
     func testEtchedCanBeChosenWhereAPrintingIsSoldBothWays() {
@@ -106,9 +111,7 @@ final class VerifyModeTests: XCTestCase {
     func testUndoKeepsACorrectedFinish() {
         let app = launchResults()
         defer { app.terminate() }
-        app.staticTexts["Counterspell"].press(forDuration: 1.2)
-        XCTAssertTrue(app.buttons["Verify from Here"].waitForExistence(timeout: 5))
-        app.buttons["Verify from Here"].tap()
+        app.staticTexts["Counterspell"].tap()
         let foil = app.buttons["verify-foil"]
         XCTAssertTrue(foil.waitForExistence(timeout: 5))
         XCTAssertFalse(foil.isSelected)

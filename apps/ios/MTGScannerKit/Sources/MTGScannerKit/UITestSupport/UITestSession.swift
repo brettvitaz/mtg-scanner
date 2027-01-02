@@ -32,7 +32,6 @@ public final class UITestSession {
         self.preferences = preferences
         appModel = AppModel(
             preferences: preferences, priceStore: UITestPrices.store(in: directory.appending(path: "prices")))
-        // Prices are not updated while a camera tab is open.
         appModel.selectTab(.results)
         let schema = Schema([CollectionItem.self, CardCollection.self, Deck.self])
         let configuration = mode == .cleanup

@@ -254,8 +254,9 @@ with the reference image of its pick (pick visible, so not blind).
   uncertain ones from the run log. On a copy of a real library it completed all 104 such cards and
   changed no other card.
 - **Pictures and prices without the API:** pictures come from Scryfall by card ID. Card Kingdom's
-  price list is checked daily on Wi-Fi and kept for offline use, with its age shown. A card missing
-  from the list loses its saved price, so an old price never sits under a newer date.
+  price list is checked daily, also while the camera is on, and kept for offline use, with its
+  age shown. A card missing from the list loses its saved price, so an old price never sits under a
+  newer date.
 
 Open: printings in other languages, and border color as evidence.
 

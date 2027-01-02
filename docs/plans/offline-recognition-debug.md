@@ -222,13 +222,15 @@ with the reference image of its pick (pick visible, so not blind).
 - **White borders:** the foils of Seventh to Ninth Edition (1,050 in the card data) have a black border and the
   ordinary cards a white one. Their small print is otherwise the same, so these cards were nearly always unsure.
   `OfflineWhiteBorder` looks for white along at least three sides, only when such a foil comes close to the best
-  printing. Seen clearly, it rules the foils out. Anything else changes nothing, so a black border still leaves the
-  card unsure: no real scan of such a foil exists to check it. A white border around a black frame also stays
-  unsure, because it looks like a black border on a light station.
-  *Saved scans:* of the 297 station scans of a card with such a foil, 75 went from unsure to sure, all with the
-  printing the old server gave and with a white border. No other answer changed. *Altered pictures:* none of 1,050
-  published pictures of the foils, made lighter and darker and put on a light background with even
-  margins up to 20 mm or uneven ones up to 12 mm, passed for white. That check used a copy of the rule in Python.
+  printing. A dark band on the way inward along two sides rules white out, also when it runs at an angle, as in the
+  crop of a tilted card. Dark is relative to the white beside it, because haze makes black lighter.
+  A clear white border only settles the ordinary card against its own foil. With a foil star seen too, the card
+  stays unsure. Anything else changes nothing, so a black border still leaves the card unsure: no real scan of such
+  a foil exists to check it. A white border around a dark frame, or on a tilted card, often stays unsure too.
+  *Saved scans:* of the 297 station scans of a card with such a foil, 52 went from unsure to sure, all with the
+  printing the old server gave and with a white border. No other answer changed. Of 6,321 sure scans of any
+  black-bordered card, 1 passed for white: it lies in a deep white box. *Drawn photos:* none of 3,600 pictures of 100
+  foils passed. They were tilted by 0 to 10 degrees on white to light gray, with black lifted by up to 60 of 255.
 - **Split cards:** they print sideways in an upright crop. `OfflineSplitCard` recognizes that from the
   direction of the text, turns both halves upright and reads the small print and the FNM stamp on each,
   plus the List mark under the left one. Since 2015 split cards carry their small print and List mark

@@ -70,6 +70,13 @@ import Foundation
       var settled = true
     }
 
+    private struct WhiteDecision {
+      let ranked: [Ranked]
+      var isWhite: Bool?
+      /// False when a foil star is seen too.
+      var settled = true
+    }
+
     private struct StarDecision {
       let ranked: [Ranked]
       var score: Double?
@@ -148,14 +155,14 @@ import Foundation
       let border = applyGoldBorder(
         rank(rowsByName[best.name] ?? [], footer: footer, image: image), footer: footer, image: image,
         goldBorder: goldBorder)
-      let (ranked, isWhite) = applyWhiteBorder(border.ranked, whiteBorder: whiteBorder)
-      let (star, stampScore) = border.isGold ? (StarDecision(ranked: ranked), nil) : try applyFoilMarks(
-        ranked, footer: footer, image: image, foilStar: foilStar, promoStamp: promoStamp,
+      let white = try applyWhiteBorder(border.ranked, foilStar: foilStar, whiteBorder: whiteBorder)
+      let (star, stampScore) = border.isGold ? (StarDecision(ranked: white.ranked), nil) : try applyFoilMarks(
+        white.ranked, footer: footer, image: image, foilStar: foilStar, promoStamp: promoStamp,
         isTight: { OfflineFraming.isTight(text.full) { (titles.matches($0)[best.name] ?? 0) >= Self.clearTitle } })
       let list = try applyListMark(star.ranked, showsCorner: footer.showsCorner, listMark: listMark)
       guard let first = list.ranked.first else { throw OfflineError.noCandidates }
       let lead = list.ranked.count > 1 ? first.score - list.ranked[1].score : 9
-      let margin = border.settled && star.settled ? lead : 0
+      let margin = border.settled && white.settled && star.settled ? lead : 0
       let nameScore = titleScores[best.name] ?? 0
       let identified = matchesCode(first.row, footer) || nameScore >= Self.clearTitle
       let confident = list.settled && margin >= Self.clearMargin && identified
@@ -168,7 +175,7 @@ import Foundation
         row: first.row, confident: confident, nameScore: nameScore, nameMargin: best.margin, printingMargin: margin,
         listMark: list.mark, foil: finish, verdict: verdict, isNameSure: identified,
         isFoilAssumed: finish == true && !star.isFoil && footer.foil != true, foilStar: star.score,
-        promoStamp: stampScore, goldBorder: border.reading, whiteBorder: isWhite
+        promoStamp: stampScore, goldBorder: border.reading, whiteBorder: white.isWhite
       )
     }
 
@@ -390,16 +397,25 @@ import Foundation
 
     // MARK: - White border
 
-    /// Any other border proves nothing: a white one around a black frame can't be told from a light table.
+    /// A white border settles only the ordinary card against its own foil. Any other border proves nothing: a white
+    /// one around a dark frame can't be told from a light table.
     private func applyWhiteBorder(
-      _ ranked: [Ranked], whiteBorder: () -> Bool?
-    ) -> (ranked: [Ranked], isWhite: Bool?) {
+      _ ranked: [Ranked], foilStar: () throws -> Double?, whiteBorder: () -> Bool?
+    ) throws -> WhiteDecision {
       guard let best = ranked.first, ranked.contains(where: {
         $0.row.isBlackBorderedFoil && best.score - $0.score < Self.clearMargin
-      }) else { return (ranked, nil) }
+      }) else { return WhiteDecision(ranked: ranked) }
       let isWhite = whiteBorder()
+      let foils = ranked.filter(\.row.isBlackBorderedFoil)
       let others = ranked.filter { !$0.row.isBlackBorderedFoil }
-      return (isWhite == true && !others.isEmpty ? others : ranked, isWhite)
+      guard isWhite == true, let first = others.first?.row,
+        foils.contains(where: { $0.row.isBlackBorderedFoil(of: first) })
+      else { return WhiteDecision(ranked: ranked, isWhite: isWhite) }
+      // One of the two was misread.
+      if foils.contains(where: { Self.canHaveStar($0.row) }), (try foilStar() ?? 0) >= OfflineFoilStar.seen {
+        return WhiteDecision(ranked: ranked, isWhite: isWhite, settled: false)
+      }
+      return WhiteDecision(ranked: others, isWhite: isWhite)
     }
 
     // MARK: - Old foils

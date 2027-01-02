@@ -45,6 +45,25 @@ final class VerifyModeTests: XCTestCase {
         XCTAssertFalse(app.images["Rejected"].exists, "Undo takes the decision back")
     }
 
+    func testSwipingBesideThePictureDecidesToo() {
+        let app = launchResults()
+        defer { app.terminate() }
+        openVerify(in: app)
+        XCTAssertTrue(app.navigationBars["1 of 2"].waitForExistence(timeout: 5))
+        let bar = app.buttons["verify-accept"].frame
+        let page = app.frame
+        // Over the buttons and prices, between them and the picture, and at the bottom of the screen.
+        for height in [bar.midY, bar.minY - 12, page.maxY - 30] {
+            swipe(in: app, from: CGPoint(x: 110, y: height), by: CGVector(dx: 230, dy: 0))
+            XCTAssertTrue(app.navigationBars["2 of 2"].waitForExistence(timeout: 5), "Swiped at \(height)")
+            app.buttons["verify-undo"].tap()
+            XCTAssertTrue(app.navigationBars["1 of 2"].waitForExistence(timeout: 5))
+        }
+        swipe(in: app, from: CGPoint(x: page.midX, y: bar.midY), by: CGVector(dx: 0, dy: -300))
+        XCTAssertFalse(app.navigationBars["2 of 2"].waitForExistence(timeout: 2), "Only the picture can be thrown away")
+        XCTAssertTrue(app.navigationBars["1 of 2"].exists)
+    }
+
     func testVerifyFromAHeldRowStartsThere() {
         let app = launchResults()
         defer { app.terminate() }
@@ -288,6 +307,13 @@ final class VerifyModeTests: XCTestCase {
 
     private func name(_ title: String, in app: XCUIApplication) -> XCUIElement {
         app.buttons.matching(identifier: "verify-name").matching(NSPredicate(format: "label == %@", title)).firstMatch
+    }
+
+    private func swipe(in app: XCUIApplication, from start: CGPoint, by distance: CGVector) {
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: start.x, dy: start.y))
+        origin.press(forDuration: 0, thenDragTo: origin.withOffset(distance),
+                     withVelocity: .fast, thenHoldForDuration: 0)
     }
 
     private func openVerify(in app: XCUIApplication) {

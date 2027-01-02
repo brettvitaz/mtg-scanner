@@ -125,6 +125,9 @@ extension CardCropService {
         var turn: CGFloat
 
         var area: CGFloat { size.width * size.height }
+        var box: CGRect {
+            CGRect(x: center.x - size.width / 2, y: center.y - size.height / 2, width: size.width, height: size.height)
+        }
 
         /// True for the whole split card that `other` is one half of.
         func isWhole(ofHalf other: FoundCard) -> Bool {
@@ -233,16 +236,28 @@ extension CardCropService {
                 && isConfirmed($0, in: photo, confidence: MultiCardSearch.strictConfidence, detect: detect)
         }
         var cards: [FoundCard] = []
+        var boxesUnderneath: [CGRect] = []
         for box in boxesOfCards {
             let mayBeHalf = tilt == 0 && (view.isSideways && boxesOfCards.count <= 2
                 || views.contains { $0.showsWholeCard(forHalf: photo.convert(box, to: view.photo), in: view) })
             let tolerance = boxesOfCards.contains { MultiCardSearch.isSplitCard($0.union(box), withHalf: box) }
                 ? Self.splitShapeTolerance : Self.shapeTolerance
-            guard let card = foundCard(box, in: photo, from: cgImage, splitTolerance: mayBeHalf ? tolerance : nil),
-                  !cards.contains(where: { $0.covers(card.center) }) else { continue }
-            cards.append(card)
+            var whole = mayBeHalf ? splitCard(around: photo.photoRect(box), in: cgImage, tolerance: tolerance) : nil
+            if let pair = whole, pair.image.cgImage.map(CropPrintedText.showsTwoCards) == true {
+                let other = MultiCardSearch.otherHalf(of: pair.box, besides: photo.photoRect(box))
+                boxesUnderneath.append(photo.turnedRect(other))
+                whole = nil
+            }
+            add(whole ?? foundCard(box, in: photo, from: cgImage), to: &cards)
         }
+        // The model often sees only one of two overlapping cards.
+        for box in boxesUnderneath { add(foundCard(box, in: photo, from: cgImage), to: &cards) }
         return cards.isEmpty ? nil : cards
+    }
+
+    private func add(_ card: FoundCard?, to cards: inout [FoundCard]) {
+        guard let card, !cards.contains(where: { $0.covers(card.center) }) else { return }
+        cards.append(card)
     }
 
     /// Searches the reduced photo at each turn, best first.
@@ -368,14 +383,7 @@ extension CardCropService {
         return foundCard(box, in: photo, from: cgImage)
     }
 
-    /// `splitTolerance` is given when `box` may be half of a split card.
-    private func foundCard(
-        _ box: CGRect, in photo: TurnedPhoto, from cgImage: CGImage, splitTolerance: CGFloat? = nil
-    ) -> FoundCard? {
-        if let splitTolerance,
-           let whole = splitCard(around: photo.photoRect(box), in: cgImage, tolerance: splitTolerance) {
-            return whole
-        }
+    private func foundCard(_ box: CGRect, in photo: TurnedPhoto, from cgImage: CGImage) -> FoundCard? {
         guard let crop = crop(box: box, from: photo.image, photo: photo.size) else { return nil }
         let shape = crop.outline ?? box.size
         return FoundCard(

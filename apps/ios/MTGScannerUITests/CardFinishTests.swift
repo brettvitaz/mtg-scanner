@@ -28,6 +28,11 @@ final class CardFinishTests: XCTestCase {
         openSavedCard()
         assertFinish("Non-foil")
         capture("initial-detail")
+        discardAFinishChange()
+        app.terminate()
+        launch(mode: "resume")
+        openSavedCard()
+        assertFinish("Non-foil")
 
         app.buttons["card-detail-edit"].tap()
         XCTAssertTrue(app.buttons["card-edit-save"].appears(within: 5))
@@ -109,6 +114,16 @@ final class CardFinishTests: XCTestCase {
         XCTAssertTrue(foil.appears(within: 5))
         foil.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
         XCTAssertTrue(foil.waitUntil("value == '1'", timeout: 5))
+    }
+
+    private func discardAFinishChange() {
+        openEditor()
+        switchFoil()
+        closeButton.tap()
+        XCTAssertTrue(app.buttons["Discard Changes"].appears(within: 5))
+        app.buttons["Discard Changes"].tap()
+        XCTAssertTrue(saveButton.disappears(within: 5))
+        assertFinish("Non-foil")
     }
 
     private func swipeEditorDown() {

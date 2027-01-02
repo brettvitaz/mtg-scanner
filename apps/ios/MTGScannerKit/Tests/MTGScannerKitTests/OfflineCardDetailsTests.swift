@@ -22,7 +22,7 @@
 
     override func tearDown() { try? FileManager.default.removeItem(at: file) }
 
-    func testALocalMatchCarriesTheSameDetailsAsAServerMatch() throws {
+    func testAMatchCarriesItsDetailsFromTheCardData() throws {
       let details = try XCTUnwrap(try OfflineCardDetails.Table(url: file).details(id: flail))
       let item = CollectionItem(from: row.recognizedCard(confident: true, foil: false, details: details))
       XCTAssertEqual(item.edition, "Double Masters 2022")
@@ -137,7 +137,7 @@
 
     private func makeContext() throws -> ModelContext {
       let container = try ModelContainer(
-        for: CollectionItem.self, RecognitionFeedbackEvent.self,
+        for: CollectionItem.self,
         configurations: ModelConfiguration(isStoredInMemoryOnly: true))
       retained = container
       return container.mainContext

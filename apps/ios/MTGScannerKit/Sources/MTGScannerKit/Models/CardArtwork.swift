@@ -1,7 +1,7 @@
 import Foundation
 
 /// Where a card's picture comes from. Cards recognized on the phone carry only a Scryfall ID,
-/// so their link is built from it instead of coming from the server.
+/// so their link is built from it.
 enum CardArtwork {
     static func url(saved: String?, scryfallId: String?) -> URL? {
         if let saved, !saved.isEmpty { return URL(string: saved) }

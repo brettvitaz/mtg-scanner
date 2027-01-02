@@ -5,94 +5,40 @@ import XCTest
 
 @MainActor
 final class ResultScanEvidenceTests: XCTestCase {
-    func testSingleEndpointResponsePersistsScanAndCapturesCorrectionAfterRestart() throws {
-        let resource = try XCTUnwrap(Bundle.module.url(forResource: "hand-held-single-response", withExtension: "json"))
-        let response = try JSONDecoder().decode(RecognitionResult.self, from: Data(contentsOf: resource))
-        let card = try XCTUnwrap(response.cards.first)
-        let directory = try temporaryDirectory()
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let url = directory.appending(path: "single-result.store")
-        do {
-            let container = try store(url)
-            let app = AppModel()
-            app.modelContext = container.mainContext
-            app.latestResult = response
-            app.persistRecognizedCards()
-            try container.mainContext.save()
-        }
-        let container = try store(url)
-        let context = container.mainContext
-        let items = try context.fetch(FetchDescriptor<CollectionItem>())
-        XCTAssertEqual(items.count, 1)
-        let item = try XCTUnwrap(items.first)
-        XCTAssertNotNil(item.resultScanImage)
-        XCTAssertEqual(item.resultScanJPEG, ResultScanEvidence.prepare(base64: card.cropImageData))
-        let original = try JSONDecoder().decode(RecognizedCard.self, from: XCTUnwrap(item.originalRecognition))
-        XCTAssertEqual(original.title, card.title)
-        XCTAssertNil(original.cropImageData)
-        let draft = CardEditDraft(card: item.toRecognizedCard())
-        draft.isFoil = !item.foil
-        XCTAssertTrue(draft.save(item: item, context: context, merge: false,
-                                feedbackBaseURL: "https://feedback.example"))
-        let events = try context.fetch(FetchDescriptor<RecognitionFeedbackEvent>())
-        XCTAssertEqual(events.count, 1)
-        let payload = try XCTUnwrap(events.first).payload()
-        XCTAssertEqual(payload.scanJPEG, item.resultScanJPEG)
-        XCTAssertEqual(payload.originalRecognition.title, card.title)
-        XCTAssertNotEqual(payload.previousIdentification.foil, payload.correctedIdentification.foil)
-    }
-
-    func testManualPersistenceReopensWithEachResponseCrop() throws {
+    func testEachCardReopensWithItsOwnPicture() async throws {
         let directory = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let url = directory.appending(path: "results.store")
-        let cards = [card("First", color: .red), card("Second", color: .blue)]
+        let pictures = [try jpeg(.red), try jpeg(.blue)]
         do {
             let container = try store(url)
-            let app = AppModel()
-            app.modelContext = container.mainContext
-            app.latestResult = RecognitionResult(cards: cards)
-            // Positional client crops must never override response-owned evidence.
-            app.lastDetectedCrops = [image(.green)]
-            app.persistRecognizedCards()
-            try container.mainContext.save()
-        }
-        let container = try store(url)
-        let items = try container.mainContext.fetch(FetchDescriptor<CollectionItem>())
-        XCTAssertEqual(items.count, 2)
-        for item in items {
-            let jpeg = try XCTUnwrap(item.resultScanJPEG)
-            let pixel = try XCTUnwrap(UIImage(data: jpeg)?.cgImage?.dataProvider?.data)
-            XCTAssertGreaterThan(CFDataGetLength(pixel), 0)
-            let original = try JSONDecoder().decode(RecognizedCard.self, from: XCTUnwrap(item.originalRecognition))
-            XCTAssertEqual(original.title, item.title)
-            XCTAssertNil(original.cropImageData)
-            let expected = item.title == "First" ? cards[0] : cards[1]
-            XCTAssertEqual(jpeg, ResultScanEvidence.prepare(base64: expected.cropImageData))
-        }
-    }
-
-    func testAutoScanPersistenceReopensWithEachResponseCrop() async throws {
-        let directory = try temporaryDirectory()
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let url = directory.appending(path: "results.store")
-        let cards = [card("First", color: .red), card("Second", color: .blue)]
-        do {
-            let container = try store(url)
-            let queue = RecognitionQueue(recognize: { _, _, _, _ in RecognitionResult(cards: cards) })
-            queue.enqueue(image: image(.green), apiBaseURL: "https://example.com", modelContext: container.mainContext)
+            let queue = RecognitionQueue(recognize: { data, _ in
+                OfflineScan(card: RecognizedCard(title: data == pictures[0].uploadData ? "First" : "Second"))
+            })
+            for picture in pictures {
+                queue.enqueue(payload: picture, isCropped: true, modelContext: container.mainContext)
+            }
             for _ in 0..<200 where queue.pendingCount > 0 { try await Task.sleep(for: .milliseconds(10)) }
-            XCTAssertEqual(queue.completedCount, 1)
+            XCTAssertEqual(queue.completedCount, 2)
             try container.mainContext.save()
         }
         let container = try store(url)
         let items = try container.mainContext.fetch(FetchDescriptor<CollectionItem>())
-        XCTAssertEqual(items.count, 2)
+        XCTAssertEqual(Set(items.map(\.title)), ["First", "Second"])
         for item in items {
-            let expected = item.title == "First" ? cards[0] : cards[1]
-            XCTAssertEqual(item.resultScanJPEG, ResultScanEvidence.prepare(base64: expected.cropImageData))
-            XCTAssertNotNil(item.originalRecognition)
+            let expected = item.title == "First" ? pictures[0] : pictures[1]
+            XCTAssertEqual(item.resultScanJPEG, expected.uploadData)
+            XCTAssertNotNil(item.resultScanImage)
         }
+    }
+
+    func testAPictureThatIsNotAJPEGIsSavedAsOne() throws {
+        let picture = image(.red)
+        let item = CollectionItem(title: "Island", edition: "Test")
+        item.attachResultEvidence(payload: RecognitionImagePayload(
+            displayImage: picture, uploadData: try XCTUnwrap(picture.pngData()), contentType: "image/png"))
+        XCTAssertEqual(item.resultScanJPEG, ResultScanEvidence.prepare(image: picture))
+        XCTAssertNotNil(item.resultScanImage)
     }
 
     func testPreparationPreservesBoundsNormalizesOrientationAndNeverUpscales() throws {
@@ -116,7 +62,7 @@ final class ResultScanEvidenceTests: XCTestCase {
         XCTAssertGreaterThan(bytes[2], bytes[0], "Bottom card boundary must remain blue after rotation")
         let small = try XCTUnwrap(ResultScanEvidence.prepare(image: image(.green)))
         XCTAssertEqual(UIImage(data: small)?.size, CGSize(width: 100, height: 140))
-        XCTAssertNil(ResultScanEvidence.prepare(base64: "invalid"))
+        XCTAssertNil(ResultScanEvidence.prepare(image: UIImage()))
     }
 
     func testRealCropsRetainCollectorAreaForVisualReview() throws {
@@ -144,13 +90,12 @@ final class ResultScanEvidenceTests: XCTestCase {
     }
 
     private func store(_ url: URL) throws -> ModelContainer {
-        try ModelContainer(for: CollectionItem.self, CardCollection.self, Deck.self, RecognitionFeedbackEvent.self,
+        try ModelContainer(for: CollectionItem.self, CardCollection.self, Deck.self,
                            configurations: ModelConfiguration(url: url))
     }
 
-    private func card(_ title: String, color: UIColor) -> RecognizedCard {
-        RecognizedCard(title: title, edition: "Test", collectorNumber: "123", confidence: 0.4,
-                       cropImageData: image(color).jpegData(compressionQuality: 1)?.base64EncodedString())
+    private func jpeg(_ color: UIColor) throws -> RecognitionImagePayload {
+        try XCTUnwrap(RecognitionImagePayload.generatedJPEG(from: image(color)))
     }
 
     private func image(_ color: UIColor) -> UIImage {

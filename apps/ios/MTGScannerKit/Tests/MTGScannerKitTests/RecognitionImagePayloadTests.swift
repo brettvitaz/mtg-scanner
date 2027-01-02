@@ -18,7 +18,6 @@ final class RecognitionImagePayloadTests: XCTestCase {
 
         XCTAssertEqual(payload.uploadData, data)
         XCTAssertEqual(payload.contentType, "image/jpeg")
-        XCTAssertEqual(payload.preferredFilenameExtension, "jpg")
     }
 
     func testImportedPNGPreservesOriginalBytes() throws {
@@ -35,7 +34,6 @@ final class RecognitionImagePayloadTests: XCTestCase {
 
         XCTAssertEqual(payload.uploadData, data)
         XCTAssertEqual(payload.contentType, "image/png")
-        XCTAssertEqual(payload.preferredFilenameExtension, "png")
     }
 
     func testUnsupportedImportedTypeTranscodesOnceToJPEG() throws {
@@ -50,7 +48,6 @@ final class RecognitionImagePayloadTests: XCTestCase {
         )
 
         XCTAssertEqual(payload.contentType, "image/jpeg")
-        XCTAssertEqual(payload.preferredFilenameExtension, "jpg")
         XCTAssertNotEqual(payload.uploadData, Data("pretend-heic".utf8))
     }
 

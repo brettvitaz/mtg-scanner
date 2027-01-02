@@ -23,7 +23,9 @@ final class ConfidenceFilterTests: XCTestCase {
         attachScreenshot(of: app, named: "confidence-filtered-list")
 
         openFilter(in: app)
-        app.buttons["price-filter-reset"].tap()
+        let reset = app.buttons["price-filter-reset"]
+        for _ in 0..<8 where !reset.isOnScreen { app.swipeUp() }
+        reset.tap()
         closeFilter(in: app)
         XCTAssertTrue(settled.appears(within: 5))
     }

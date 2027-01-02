@@ -182,4 +182,37 @@ final class PriceFilterEditorTests: XCTestCase {
         editor.drafts[.minRetail] = "."
         XCTAssertTrue(editor.canReset, "Reset must remain available for uncommitted drafts")
     }
+
+    func testAbandoningAnInvalidPriceStoresNothingAndLetsGoOfTheKeyboard() {
+        let state = CardFilterState()
+        let editor = PriceFilterEditor(filterState: state)
+        editor.move(to: .minRetail)
+        editor.drafts[.minRetail] = "1.2.3"
+        editor.abandon()
+        XCTAssertNil(editor.focusedField)
+        XCTAssertTrue(editor.move(to: nil), "Losing focus must not ask for it back")
+        XCTAssertNil(state.priceRetailMin)
+    }
+
+    func testRestoringFiltersUndoesPricesAndResetEvenWithAnInvalidDraft() {
+        let state = CardFilterState()
+        state.foilOnly = true
+        state.priceRetailMin = 7
+        let opened = state.filters
+        let editor = PriceFilterEditor(filterState: state)
+        editor.drafts[.maxRetail] = "9"
+        XCTAssertTrue(editor.commit(.maxRetail))
+        editor.drafts[.minRetail] = "1.2.3"
+        XCTAssertFalse(editor.commit(.minRetail))
+        XCTAssertNotEqual(state.filters, opened)
+        state.filters = opened
+        XCTAssertEqual(state.priceRetailMin, 7)
+        XCTAssertNil(state.priceRetailMax)
+
+        editor.reset()
+        XCTAssertFalse(state.isActive)
+        state.filters = opened
+        XCTAssertTrue(state.foilOnly)
+        XCTAssertEqual(state.priceRetailMin, 7)
+    }
 }

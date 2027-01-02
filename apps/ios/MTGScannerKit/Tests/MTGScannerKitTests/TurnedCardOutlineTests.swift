@@ -70,7 +70,7 @@ final class TurnedCardOutlineTests: XCTestCase {
         let pair = CGSize(width: cardSize.width * 2 + 12, height: cardSize.height)
         for isLandscape in [false, true] {
             for angle in stride(from: -40.0, through: 40, by: 10) {
-                for size in [cardSize, CGSize(width: cardSize.width * 0.93, height: cardSize.height * 0.79)] {
+                for size in [cardSize, CGSize(width: cardSize.width * 0.96, height: cardSize.height * 0.88)] {
                     let both = turnedOutline(pair, by: angle, isLandscape: isLandscape)
                     let first = turnedOutline(
                         size, aside: -(cardSize.width + 12) / 2, by: angle, isLandscape: isLandscape)
@@ -81,6 +81,24 @@ final class TurnedCardOutlineTests: XCTestCase {
                     XCTAssertEqual(found.count, 1, message)
                     XCTAssertTrue(found.first === first, message)
                 }
+            }
+        }
+    }
+
+    /// Vision's find of the art and the name together fills nearly half of the card.
+    func testACardIsNoPairBecauseOfItsArtAndName() {
+        let artAndName = CGSize(width: cardSize.width * 0.83, height: cardSize.height * 0.47)
+        for isLandscape in [false, true] {
+            for angle in [60.0, 70, 90] {
+                let card = turnedOutline(cardSize, by: angle, isLandscape: isLandscape)
+                let inside = turnedOutline(
+                    artAndName, above: cardSize.height * 0.23, by: angle, isLandscape: isLandscape)
+                let art = turnedOutline(artSize, above: 64, by: angle, isLandscape: isLandscape)
+
+                let found = filter.filter([inside, art, card], isLandscape: isLandscape)
+
+                XCTAssertTrue(found.first === card, "\(angle) degrees, landscape \(isLandscape)")
+                XCTAssertEqual(found.count, 1, "\(angle) degrees, landscape \(isLandscape)")
             }
         }
     }

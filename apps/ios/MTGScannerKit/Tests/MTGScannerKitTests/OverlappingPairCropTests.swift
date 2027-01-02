@@ -25,6 +25,43 @@ final class OverlappingPairCropTests: MultiCardCropTestCase {
         try assertNames(["Witness", "Squee"], in: crops)
     }
 
+    /// A split card that lies sideways and fills much of the photo. The model only sees its halves, each as a card.
+    func testSplitCardThatIsFoundAsTwoCardsStaysWhole() async throws {
+        let url = try XCTUnwrap(Bundle.module.url(forResource: "IMG_1973", withExtension: "jpeg"))
+        let photo = try XCTUnwrap(UIImage(contentsOfFile: url.path))
+        let card = cut(CGRect(x: 480, y: 975, width: 1245, height: 1665), from: photo)
+        let picture = drawnTable(
+            [PlacedCard(image: card, center: CGPoint(x: 1200, y: 900), degrees: 90)], cardWidth: 900, size: table
+        )
+        let service = CardCropService { { DrawnPair.boxes(in: $0) } }
+
+        let crops = await service.detectAndCrop(image: picture).crops
+
+        XCTAssertEqual(crops.count, 1)
+        let sideways = try XCTUnwrap(crops.first?.cgImage.flatMap { TurnedPhoto($0, degrees: 90) })
+        let text = try readText(in: sideways.image)
+        XCTAssertTrue(text.contains("Wear") && text.contains("Tear"), text)
+    }
+
+    /// Two upright cards that touch look like such a split card, and nothing that can be read proves one.
+    func testTouchingUprightCardsWithoutReadableTextStayApart() async throws {
+        let page = try loadSample("binder_page_1.jpg")
+        let places = [
+            CGRect(x: 1983, y: 409, width: 747, height: 1040), CGRect(x: 1127, y: 2608, width: 766, height: 1082)
+        ]
+        let cards = places.enumerated().map { index, place in
+            PlacedCard(
+                image: cut(place, from: page).withHorizontallyFlippedOrientation(),
+                center: CGPoint(x: 850 + CGFloat(index) * 700, y: 900)
+            )
+        }
+        let service = CardCropService { { DrawnPair.boxes(in: $0) } }
+
+        let crops = await service.detectAndCrop(image: drawnTable(cards, cardWidth: 700, size: table)).crops
+
+        XCTAssertEqual(crops.count, 2)
+    }
+
     /// The card that the model misses is cut out here.
     func testOtherHalfIsAtTheOtherEnd() {
         let pair = CGRect(x: 100, y: 200, width: 590, height: 800)

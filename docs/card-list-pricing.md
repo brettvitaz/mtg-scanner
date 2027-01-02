@@ -62,9 +62,8 @@ Wi-Fi only, not cellular, hotspots or Low Data Mode. A failed update keeps the l
 and is tried again after 30 minutes at the earliest.
 
 Checks happen when the app opens, when it returns to the foreground, and on switching
-tabs, but never while Table or Station is open, so an update can’t start while the camera
-is in use. An update that is already running continues if the user goes back to the camera.
-Someone who only ever opens the capture tabs gets no new prices until they open another tab.
+tabs, also to Table or Station. An update that is already running continues when the user
+switches tabs.
 
 Lists refresh prices and buying quantities on entry, after printing or foil identity
 changes, and when a new price list arrives while they are open. So does an open card. The

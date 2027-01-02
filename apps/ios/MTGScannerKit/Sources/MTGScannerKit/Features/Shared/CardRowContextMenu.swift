@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// Hosts the row so UIKit owns preview presentation and preview-to-detail commits.
+/// Hosts the row so UIKit owns preview presentation and opening a card from its preview.
 struct CardRowContextMenu<Content: View>: UIViewControllerRepresentable {
     let content: Content
     let item: CollectionItem
@@ -83,7 +83,7 @@ struct CardRowMenuActions {
     var toggleFoil: (() -> Void)?
     var delete: (() -> Void)?
     var navigate: (() -> Void)?
-    var verify: (() -> Void)?
+    var showDetails: (() -> Void)?
 
     var isAvailable: Bool { transfer != nil || toggleFoil != nil || delete != nil }
 
@@ -100,10 +100,10 @@ struct CardRowMenuActions {
         }
         var groups: [UIMenuElement] = []
         if !primary.isEmpty { groups.append(UIMenu(options: .displayInline, children: primary)) }
-        if let verify {
-            let action = UIAction(
-                title: "Verify from Here", image: UIImage(systemName: "checkmark.rectangle.stack")
-            ) { _ in verify() }
+        if let showDetails {
+            let action = UIAction(title: "Show Details", image: UIImage(systemName: "info.circle")) { _ in
+                showDetails()
+            }
             groups.append(UIMenu(options: .displayInline, children: [action]))
         }
         if let delete {

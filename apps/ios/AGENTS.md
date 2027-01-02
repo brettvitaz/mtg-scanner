@@ -164,7 +164,7 @@ Set `IOS_SNAPSHOT_SIMULATOR_ID=<udid>` to target a specific simulator.
 | `confidence-filter` | `CardListPricingFixtureView` | Filter page with **Show low-confidence matches** on |
 | `confidence-results` | `CardListPricingFixtureView` | Results with two low-confidence cards out of four, unfiltered |
 | `verify` | `VerifyFixtureView` | Verify mode on the first of two undecided cards, with a scan |
-| `verify-results` | `VerifyFixtureView` | Results with accepted and rejected cards; Verify in the "..." menu, Verify from Here on a held row |
+| `verify-results` | `VerifyFixtureView` | Results with accepted and rejected cards; a tap verifies that card, a held row offers Show Details, and the "..." menu has Verify |
 | `verify-printings` | `VerifyFixtureView` | Printing pictures; needs the staged card data and a network connection |
 | `verify-summary` | `VerifyFixtureView` | End of a pass with one rejected card |
 | `foil-marks` | `FoilMarkFixtureView` | Every foil treatment symbol, and the verify bar for foil only and non-foil only printings |

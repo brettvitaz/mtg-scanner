@@ -87,6 +87,18 @@ enum CardListReference {
         }
     }
 
+    /// Deletes cards of this list. They are also taken out of `items` by hand: when a card is only deleted,
+    /// iOS 18 updates `items` without telling the views that show it, so the row stays on screen.
+    func deleteItems(_ removed: [CollectionItem], in context: ModelContext) {
+        let ids = Set(removed.map(\.id))
+        switch self {
+        case .collection(let list): list.items.removeAll { ids.contains($0.id) }
+        case .deck(let list): list.items.removeAll { ids.contains($0.id) }
+        }
+        for item in removed { context.delete(item) }
+        updatedAt = Date()
+    }
+
     func insert(in context: ModelContext) {
         switch self {
         case .collection(let list): context.insert(list)

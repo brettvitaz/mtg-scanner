@@ -1,5 +1,4 @@
-#if DEBUG
-  import Foundation
+import Foundation
 
   /// Notices when a card came to rest over another one instead of flat on top of it. The crop then
   /// spans both cards, so the back card's title starts further right than usual, or both titles show.
@@ -24,4 +23,3 @@
       return showsSecondTitle || (isIndented && !confident && similarity < goodSimilarity)
     }
   }
-#endif

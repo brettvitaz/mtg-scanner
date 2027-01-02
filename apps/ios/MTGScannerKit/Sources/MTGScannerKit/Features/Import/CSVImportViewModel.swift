@@ -123,8 +123,7 @@ final class CSVImportViewModel {
         } catch is CancellationError {
             return
         } catch {
-            rows[index].issue = "Could not load card information. "
-                + "Check the server connection in Settings, then reopen this import."
+            rows[index].issue = error.localizedDescription
         }
     }
 }

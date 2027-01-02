@@ -1,6 +1,5 @@
-#if DEBUG
-  import CoreML
-  import Foundation
+import CoreML
+import Foundation
 
   actor DebugOfflineEngine {
     private let worker: OfflineWorker
@@ -8,7 +7,7 @@
     private let queue = DispatchQueue(
       label: "com.mtgscanner.debug-offline-recognition", qos: .userInitiated)
 
-    init(bundle: Bundle = .main, log: OfflineRunLog? = .standard) {
+    init(bundle: Bundle = .main, log: OfflineRunLog? = OfflineRunLog.ofThisBuild) {
       worker = OfflineWorker(root: bundle.resourceURL?.appendingPathComponent("OfflineRecognition"))
       self.log = log
     }
@@ -88,7 +87,7 @@
       let choice = try timer.measure("choose") {
         try resources.chooser.choose(
           search: reading.search, text: text, rules: { try resources.rules().matches(text.topToBottom) },
-          listMark: { try reading.split.map { try $0.listMark(resources.listMark) } ?? resources.listMark.score(card) },
+          listMark: { try reading.split.map { try $0.listMark(resources.listMark) } ?? listMark(resources, reading) },
           foilStar: { try reading.split == nil ? OfflineFoilStar.score(card) : nil },
           promoStamp: { try reading.split.map { try $0.promoStamp() } ?? OfflinePromoStamp.score(card) },
           goldBorder: { OfflineGoldBorder.read(card) })
@@ -108,6 +107,10 @@
         lastScan.protect()
       }
       return result
+    }
+
+    private func listMark(_ resources: OfflineResources, _ reading: Reading) throws -> OfflineListMark.Reading? {
+      try resources.listMark.reading(reading.card, around: reading.text.full + reading.text.footer)
     }
 
     private struct Reading {
@@ -235,4 +238,3 @@
       return query
     }
   }
-#endif

@@ -118,7 +118,7 @@ struct CardDetailView: View {
         .accessibilityElement(children: .contain)
     }
 
-    private var finishLabel: String { viewModel.editFoil ? "Foil" : "Non-foil" }
+    private var finishLabel: String { viewModel.finishName }
 
     private var editionRow: some View {
         HStack(spacing: 6) {

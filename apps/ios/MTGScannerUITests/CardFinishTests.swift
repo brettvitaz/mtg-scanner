@@ -53,46 +53,6 @@ final class CardFinishTests: XCTestCase {
         capture("relaunched-detail")
     }
 
-    func testOfflineStationToggleStartsOffAndPersistsAfterRelaunch() {
-        closeAppAtEnd()
-        addTeardownBlock { @MainActor [app, runID] in
-            app.terminate()
-            app.launchEnvironment["UI_TEST_RUN_ID"] = runID
-            app.launchEnvironment["UI_TEST_MODE"] = "cleanup"
-            app.launch()
-            XCTAssertTrue(app.staticTexts["ui-test-cleanup"].appears(within: 10))
-        }
-        launch(mode: "fresh")
-        let toggle = openOfflineRecognitionToggle()
-        XCTAssertEqual(toggle.value as? String, "0")
-        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
-        XCTAssertTrue(toggle.waitUntil("value == '1'", timeout: 5))
-        capture("offline-station-recognition-opt-in")
-
-        app.terminate()
-        launch(mode: "resume")
-        XCTAssertEqual(openOfflineRecognitionToggle().value as? String, "1")
-        capture("offline-station-recognition-relaunched")
-    }
-
-    private func openOfflineRecognitionToggle() -> XCUIElement {
-        let settings = app.buttons["ui-test-settings"]
-        XCTAssertTrue(settings.appears(within: 10))
-        settings.tap()
-        let toggle = app.switches["debug-offline-station-recognition"]
-        // A switch is hittable with only its top edge on screen, where taps would miss it.
-        let window = app.windows.firstMatch.frame
-        for _ in 0..<8 where !toggle.isOnScreen || !window.contains(toggle.frame) {
-            // Drag in the margin: a slider under the finger would keep the page from scrolling.
-            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.75))
-            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.35))
-            start.press(forDuration: 0.05, thenDragTo: end)
-        }
-        XCTAssertTrue(toggle.isHittable)
-        XCTAssertTrue(window.contains(toggle.frame), "The whole switch must be on screen")
-        return toggle
-    }
-
     /// Call before adding other teardown blocks: the first one added runs last, and it runs even when a check in
     /// another one fails. The next test would take an app left open for the one that shows fixtures.
     private func closeAppAtEnd() {

@@ -521,7 +521,7 @@
 				A00000000000000000000007 /* Sources */,
 				A00000000000000000000008 /* Frameworks */,
 				A0000000000000000000000C /* Resources */,
-				F40000000000000000000001 /* Stage Offline Debug Assets */,
+				F40000000000000000000001 /* Copy Card Data */,
 			);
 			buildRules = (
 			);
@@ -635,17 +635,17 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
-		F40000000000000000000001 /* Stage Offline Debug Assets */ = {
+		F40000000000000000000001 /* Copy Card Data */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
 			files = ();
 			inputPaths = ();
-			name = "Stage Offline Debug Assets";
+			name = "Copy Card Data";
 			outputPaths = ();
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/bash;
-			shellScript = "set -eu\nif [ \"$CONFIGURATION\" != Debug ]; then exit 0; fi\nsource=\"$SRCROOT/../../tmp/offline-recognition/OfflineRecognition\"\ndestination=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/OfflineRecognition\"\nif [ -d \"$destination\" ]; then /bin/rm -rf \"$destination\"; fi\nif [ -f \"$source/manifest.json\" ]; then /usr/bin/ditto \"$source\" \"$destination\"; fi\n";
+			shellScript = "set -eu\nsource=\"$SRCROOT/../../tmp/offline-recognition/OfflineRecognition\"\ndecoder=\"$SRCROOT/MTGScannerKit/.offline-assets/TurboJPEG.xcframework/Info.plist\"\n# Without these files the app can't recognize a card. Only Debug builds may go without them.\nif [ ! -f \"$source/manifest.json\" ] || [ ! -f \"$decoder\" ]; then\n  message=\"The card data is missing. Run scripts/stage-offline-recognition.py first.\"\n  if [ \"$CONFIGURATION\" != Debug ]; then echo \"error: $message\"; exit 1; fi\n  echo \"warning: $message\"\nelif ! problem=$(/usr/bin/python3 \"$SRCROOT/../../scripts/check_card_data.py\" \"$source\" 2>&1); then\n  message=\"The card data is damaged or outdated ($problem). Delete tmp/offline-recognition/OfflineRecognition and run scripts/stage-offline-recognition.py again.\"\n  if [ \"$CONFIGURATION\" != Debug ]; then echo \"error: $message\"; exit 1; fi\n  echo \"warning: $message\"\nfi\ndestination=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/OfflineRecognition\"\nif [ -d \"$destination\" ]; then /bin/rm -rf \"$destination\"; fi\nif [ -f \"$source/manifest.json\" ]; then /usr/bin/ditto \"$source\" \"$destination\"; fi\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 

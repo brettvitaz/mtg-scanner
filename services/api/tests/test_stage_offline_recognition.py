@@ -1,6 +1,7 @@
-"""Checks which printings the offline card data marks as carrying the foil star."""
+"""Checks what the offline card data says about each printing's foils."""
 
 import importlib.util
+import json
 from pathlib import Path
 
 import pytest
@@ -45,3 +46,33 @@ def test_foil_star_needs_an_old_frame_foil_that_shows_it(change: dict, expected:
 def test_old_frame_foils_from_other_years_may_have_the_star(change: dict, expected: bool) -> None:
     row = stage.catalog_row(PROMO | change)
     assert row.get("may_have_foil_star", False) is expected
+
+
+@pytest.mark.parametrize(("change", "expected"), [
+    ({}, None),
+    ({"promo_types": ["surgefoil", "universesbeyond"]}, "surgefoil"),
+    ({"promo_types": ["silverfoil"], "finishes": ["nonfoil", "foil"]}, "silverfoil"),
+    ({"promo_types": ["raisedfoil", "oilslick"]}, "oilslick"),
+    ({"promo_types": ["serialized", "doublerainbow"]}, "doublerainbow"),
+    ({"promo_types": ["serialized"]}, None),
+    ({"promo_types": ["ripplefoil"], "finishes": ["nonfoil"]}, None),
+    ({"promo_types": ["ripplefoil"], "finishes": ["etched"]}, "etched"),
+    ({"finishes": ["nonfoil", "etched"]}, "etched"),
+    ({"finishes": ["nonfoil", "foil", "etched"]}, None),
+    ({"set_type": "from_the_vault"}, "fromthevault"),
+])
+def test_foil_treatment(change: dict, expected: str | None) -> None:
+    assert stage.foil_treatment(PROMO | change) == expected
+
+
+def test_a_new_foil_treatment_is_not_staged_as_ordinary_foil() -> None:
+    with pytest.raises(ValueError, match="sparklefoil"):
+        stage.foil_treatment(PROMO | {"promo_types": ["sparklefoil"]})
+
+
+def test_treatments_are_listed_by_printing(tmp_path: Path) -> None:
+    (tmp_path / stage.CATALOG).mkdir()
+    cards = [PROMO, PROMO | {"id": "a", "promo_types": ["halofoil"]}, PROMO | {"id": "b", "finishes": ["etched"]}]
+    (tmp_path / stage.CATALOG / "paper-catalog.json").write_text(json.dumps(cards))
+    stage.write_treatments(tmp_path, tmp_path)
+    assert json.loads((tmp_path / "treatments.json").read_text()) == {"etched": ["b"], "halofoil": ["a"]}

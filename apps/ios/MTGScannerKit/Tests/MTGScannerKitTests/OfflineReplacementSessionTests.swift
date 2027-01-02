@@ -31,7 +31,6 @@ final class OfflineReplacementSessionTests: XCTestCase {
         let name = "offline-session-tests-\(UUID())"
         let model = AppModel(preferences: try XCTUnwrap(UserDefaults(suiteName: name)))
         addTeardownBlock { UserDefaults.standard.removePersistentDomain(forName: name) }
-        model.debugOfflineStationRecognition = true
         let container = try ModelContainer(
             for: CollectionItem.self, CardCollection.self, Deck.self, RecognitionFeedbackEvent.self,
             configurations: ModelConfiguration(isStoredInMemoryOnly: true))

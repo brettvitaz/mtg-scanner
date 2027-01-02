@@ -1,5 +1,4 @@
-#if DEBUG
-  import Foundation
+import Foundation
 
   /// Finds cards by the words in their text box, for cards whose title can't be read: foils in dim
   /// light often hide the title but not the rules text. Rare words count more than common ones.
@@ -107,4 +106,3 @@
       })
     }
   }
-#endif

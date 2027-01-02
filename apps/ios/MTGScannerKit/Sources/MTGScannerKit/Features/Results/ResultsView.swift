@@ -200,8 +200,8 @@ public struct ResultsView: View {
                 onSwipeDelete: { deleteItem(item) },
                 onToggleFoil: { toggleFoil(item) },
                 onSwipeToggleFoil: { toggleFoil(item) },
-                onNavigate: { appModel.resultsNavigationPath.append(item.toRecognizedCard()) },
-                onVerify: { verify(from: item) }
+                onNavigate: { verify(from: item) },
+                onShowDetails: { appModel.resultsNavigationPath.append(item.toRecognizedCard()) }
             )
             .simultaneousGesture(TapGesture(count: 2).onEnded { toggleFoil(item) })
         }

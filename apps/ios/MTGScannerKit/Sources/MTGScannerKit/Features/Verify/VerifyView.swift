@@ -19,6 +19,7 @@ struct VerifyView: View {
     @State private var showingScan = false
     @State private var showPrintings = false
     @State private var showCardSearch = false
+    @State private var detailCard: RecognizedCard?
 
     var body: some View {
         Group {
@@ -33,6 +34,9 @@ struct VerifyView: View {
         // Without this, iOS goes back when a swipe to the right starts beside the picture.
         .highPriorityGesture(swipe, including: session.current == nil ? .subviews : .all)
         .onChange(of: isDragging) { if !isDragging { dragStopped() } }
+        // Here rather than on the page, which goes away when its card is moved out of Results.
+        .navigationDestination(item: $detailCard) { CardDetailView(card: $0, resultScope: true) }
+        .onChange(of: detailCard) { if detailCard == nil { session.skipMissingCards() } }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
@@ -108,12 +112,14 @@ struct VerifyView: View {
             Button("Undo Last Step", systemImage: "arrow.uturn.backward", action: undo)
                 .disabled(!session.canUndo)
                 .accessibilityIdentifier("verify-undo")
-            if session.current != nil {
+            if let card = session.current {
                 if canSwitchPicture {
                     Button(showingScan ? "Show Artwork" : "Show Scan",
-                           systemImage: showingScan ? "photo" : "camera.viewfinder") { showingScan.toggle() }
+                           systemImage: "rectangle.2.swap") { showingScan.toggle() }
                         .accessibilityIdentifier("verify-show-scan")
                 }
+                Button("Show Details", systemImage: "info.circle") { detailCard = card.toRecognizedCard() }
+                    .accessibilityIdentifier("verify-details")
                 if hasSideToolbar {
                     otherActions
                 } else {

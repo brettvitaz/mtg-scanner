@@ -1,4 +1,8 @@
-# Debug-only offline Station recognition
+# On-phone card recognition
+
+> Since January 1, 2027, this is the app's only recognizer, in Debug and Release. There is no switch, and no
+> request goes to the recognition API. A Release build fails without the staged files; a Debug build only warns.
+> Notes below about the Diagnostics toggle or about keeping it out of Release describe earlier states.
 
 ## Current design (December 29, 2026)
 
@@ -331,22 +335,19 @@ anything. The stage contains about 563 MB of model, vectors and metadata, a 38 M
 card details database, plus the ignored arm64 device/simulator decoder XCFramework. No scan photos or
 derived query fixtures are packaged. Start a fresh Xcode build after staging,
 using Debug and an arm64 simulator or device build destination. A clean checkout
-can still build without staging; opting in there produces an unresolved result
-rather than contacting the server. No signing or device provisioning is
+can still make a Debug build without staging; recognition there produces an unresolved result. No signing or device provisioning is
 configured by this spike.
 
-In Debug, use **Settings > Diagnostics > On-Device Recognition**. This
-affects new Station and Table captures and imported photos. In a Table or imported photo,
+In a Table or imported photo,
 every card the card model finds is cropped and recognized by itself; if it finds none, no
 card was found. When a scan fails, the capture screen says why in a small message for 4
 seconds, or until a later photo succeeds; another card in the same photo doesn't clear it.
-Turning it off restores the normal
-path for new captures without changing jobs already queued. CoreML, vectors and
+CoreML, vectors and
 metadata load lazily on first local recognition and stay cached for the queue's
 lifetime. Results retain the cropped JPEG, or the source frame when cropping
 produced nothing. A local failure becomes an Unknown result, not an upload. The captured image
-remains visible in Results editing. Offline results cannot enqueue correction-feedback uploads,
-and the printings search still uses the API. Results look like any other card.
+remains visible in Results editing. Offline results cannot enqueue correction-feedback uploads.
+Results look like any other card.
 
 ## Boundaries
 

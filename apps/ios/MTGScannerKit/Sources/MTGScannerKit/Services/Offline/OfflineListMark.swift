@@ -1,5 +1,4 @@
-#if DEBUG
-  import Foundation
+import Foundation
 
   /// Finds the small planeswalker mark that List reprints carry in the lower left corner.
   final class OfflineListMark {
@@ -104,4 +103,3 @@
       guard left > 0 || below > 0 else { return nil }
     }
   }
-#endif

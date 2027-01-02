@@ -165,7 +165,7 @@ Set `IOS_SNAPSHOT_SIMULATOR_ID=<udid>` to target a specific simulator.
 | `confidence-results` | `CardListPricingFixtureView` | Results with two low-confidence cards out of four, unfiltered |
 | `verify` | `VerifyFixtureView` | Verify mode on the first of two undecided cards, with a scan |
 | `verify-results` | `VerifyFixtureView` | Results with accepted and rejected cards; Verify in the "..." menu, Verify from Here on a held row |
-| `verify-printings` | `VerifyFixtureView` | Printing pictures; needs the staged offline card data or the API, and a network connection |
+| `verify-printings` | `VerifyFixtureView` | Printing pictures; needs the staged card data and a network connection |
 | `verify-summary` | `VerifyFixtureView` | End of a pass with one rejected card |
 | `pricing-large` | `CardListPricingFixtureView` | Large monetary totals for layout checks |
 | `result-scan-artwork` | `ResultScanFixtureView` | Persisted result, artwork first; cached sample artwork |

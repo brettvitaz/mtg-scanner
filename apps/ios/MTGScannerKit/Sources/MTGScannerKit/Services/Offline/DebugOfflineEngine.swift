@@ -1,6 +1,5 @@
-#if DEBUG
-  import CoreML
-  import Foundation
+import CoreML
+import Foundation
 
   actor DebugOfflineEngine {
     private let worker: OfflineWorker
@@ -8,7 +7,7 @@
     private let queue = DispatchQueue(
       label: "com.mtgscanner.debug-offline-recognition", qos: .userInitiated)
 
-    init(bundle: Bundle = .main, log: OfflineRunLog? = .standard) {
+    init(bundle: Bundle = .main, log: OfflineRunLog? = OfflineRunLog.ofThisBuild) {
       worker = OfflineWorker(root: bundle.resourceURL?.appendingPathComponent("OfflineRecognition"))
       self.log = log
     }
@@ -239,4 +238,3 @@
       return query
     }
   }
-#endif

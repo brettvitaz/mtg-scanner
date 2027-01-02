@@ -6,12 +6,12 @@ import XCTest
 
 @MainActor
 final class OfflineTableRecognitionTests: XCTestCase {
-    func testTablePhotosUseOptInForEveryCard() async throws {
+    func testEveryCardInATablePhotoIsRecognized() async throws {
         let table = try makeTable(crops: 2) { _, automatic in
             XCTAssertFalse(automatic, "A photo taken by hand is never dropped")
             return RecognizedCard(title: "Lightning Bolt", confidence: 0.98)
         }
-        await table.scan.enqueueCapturedImage(try makePayload(), cropEnabled: true)
+        await table.scan.enqueueCapturedImage(try makePayload())
         let titles = try await table.titles()
         XCTAssertEqual(titles, ["Lightning Bolt", "Lightning Bolt"])
         XCTAssertNil(table.queue.problem)
@@ -19,7 +19,7 @@ final class OfflineTableRecognitionTests: XCTestCase {
 
     func testOnDeviceRecognitionAlwaysSeparatesCards() async throws {
         let table = try makeTable(crops: 4) { _, _ in RecognizedCard(title: "Lightning Bolt", confidence: 0.98) }
-        await table.scan.enqueueCapturedImage(try makePayload(), cropEnabled: false)
+        await table.scan.enqueueCapturedImage(try makePayload())
         let titles = try await table.titles()
         XCTAssertEqual(titles.count, 4)
     }
@@ -29,7 +29,7 @@ final class OfflineTableRecognitionTests: XCTestCase {
             XCTFail("There is no card to recognize")
             return RecognizedCard()
         }
-        await table.scan.enqueueCapturedImage(try makePayload(), cropEnabled: true)
+        await table.scan.enqueueCapturedImage(try makePayload())
         let titles = try await table.titles()
         XCTAssertEqual(titles, ["Unknown"])
         XCTAssertTrue(try XCTUnwrap(table.queue.problem).contains("No card found"))
@@ -39,7 +39,7 @@ final class OfflineTableRecognitionTests: XCTestCase {
 
     func testACardThatWasFoundButNotRecognizedIsStillAnnounced() async throws {
         let table = try makeTable(crops: 1) { _, _ in RecognizedCard(notes: "Not in the card data. Check the card.") }
-        await table.scan.enqueueCapturedImage(try makePayload(), cropEnabled: true)
+        await table.scan.enqueueCapturedImage(try makePayload())
         _ = try await table.titles()
         XCTAssertEqual(table.scan.identifiedCardsViewModel.recentCards.map(\.title), ["Unknown Card"])
         XCTAssertEqual(table.model.newlyScannedCardCount, 1)
@@ -47,7 +47,7 @@ final class OfflineTableRecognitionTests: XCTestCase {
 
     func testLocalFailureSaysWhy() async throws {
         let table = try makeTable(crops: 1) { _, _ in throw OfflineError.missingAssets }
-        await table.scan.enqueueCapturedImage(try makePayload(), cropEnabled: true)
+        await table.scan.enqueueCapturedImage(try makePayload())
         let titles = try await table.titles()
         XCTAssertEqual(titles, ["Unknown"])
         let reason = try XCTUnwrap(OfflineError.missingAssets.errorDescription)
@@ -61,12 +61,12 @@ final class OfflineTableRecognitionTests: XCTestCase {
             return RecognizedCard(title: "Lightning Bolt", confidence: 0.98)
         }
         table.queue.maxConcurrent = 1
-        await table.scan.enqueueCapturedImage(try makePayload(), cropEnabled: true)
+        await table.scan.enqueueCapturedImage(try makePayload())
         let titles = try await table.titles()
         XCTAssertEqual(Set(titles), ["Unknown", "Lightning Bolt"])
         XCTAssertNotNil(table.queue.problem, "The Unknown card in Results is still explained")
 
-        await table.scan.enqueueCapturedImage(try makePayload(), cropEnabled: true)
+        await table.scan.enqueueCapturedImage(try makePayload())
         _ = try await table.titles()
         XCTAssertNil(table.queue.problem, "A later photo that works clears it")
     }
@@ -76,7 +76,7 @@ final class OfflineTableRecognitionTests: XCTestCase {
         table.queue.problemDuration = .milliseconds(300)
         var wasShown = false
         table.queue.onProblem = { [unowned queue = table.queue] _ in wasShown = queue.showsProblem }
-        await table.scan.enqueueCapturedImage(try makePayload(), cropEnabled: true)
+        await table.scan.enqueueCapturedImage(try makePayload())
         for _ in 0..<500 where !wasShown || table.queue.showsProblem { try await Task.sleep(for: .milliseconds(10)) }
         XCTAssertTrue(wasShown)
         XCTAssertFalse(table.queue.showsProblem)
@@ -107,7 +107,7 @@ final class OfflineTableRecognitionTests: XCTestCase {
         }
     }
 
-    /// A Table scanner with on-device recognition turned on. `crops` is how many cards the photo splits into.
+    /// A Table scanner. `crops` is how many cards the photo splits into.
     private func makeTable(
         crops: Int,
         recognize: @escaping @Sendable (Data, Bool) async throws -> RecognizedCard
@@ -116,7 +116,6 @@ final class OfflineTableRecognitionTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
         addTeardownBlock { UserDefaults.standard.removePersistentDomain(forName: name) }
         let model = AppModel(preferences: defaults)
-        model.debugOfflineStationRecognition = true
         let queue = makeQueue(offline: recognize)
         let scan = AutoScanViewModel(
             recognitionQueue: queue,

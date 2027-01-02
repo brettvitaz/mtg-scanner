@@ -1,6 +1,5 @@
-#if DEBUG
-  import CryptoKit
-  import Foundation
+import CryptoKit
+import Foundation
 
   /// Which printing each row of the vector matrix belongs to, as positions in the catalog.
   struct OfflineIndex: Decodable {
@@ -78,4 +77,3 @@
       guard actual == Set(entries.keys) else { throw OfflineError.invalidAssets }
     }
   }
-#endif

@@ -219,6 +219,17 @@ with the reference image of its pick (pick visible, so not blind).
   quarter of gold-framed cards become unsure. None of 530 saved scans changed. Cards that only exist with a gold
   border, such as bios and decklists, are unsure when it isn't seen. So is every card with such a copy when the
   border can't be read. No real gold-bordered card was scanned yet.
+- **Stamped promos:** prerelease and promo pack cards carry the small print of the ordinary card, so they were
+  taken for it and marked sure. `OfflineArtStamp` reads the date at the lower right of the art, and finds the
+  planeswalker symbol there by comparing it with the average of 2,597 published ones. Each runs only when the best
+  printing has such a promo. Reading the art again is skipped when the small print marks a nonfoil card. Something
+  that only may be a stamp leaves the card unsure. "SDCC" in the small print selects the Comic-Con planeswalkers.
+  *Saved scans:* of the 2,488 that the change could affect, 17 went from wrong and sure to right and sure: 10 dates,
+  1 symbol and 6 Comic-Con cards. Six more Comic-Con scans went from unsure to right and sure. No right answer became
+  wrong. A dated release promo, which says "Launch" in its small print, was wrong and unsure and still is. Two dated scans are still wrong and sure,
+  because foil glare hides the date. *Limits:* only one real card with the symbol was scanned, and about 5% of the
+  published symbols stand elsewhere because the card has another layout.
+  *Time on a Mac:* 0.03 to 0.05 seconds for a card whose art is read again.
 - **Split cards:** they print sideways in an upright crop. `OfflineSplitCard` recognizes that from the
   direction of the text, turns both halves upright and reads the small print and the FNM stamp on each,
   plus the List mark under the left one. Since 2015 split cards carry their small print and List mark

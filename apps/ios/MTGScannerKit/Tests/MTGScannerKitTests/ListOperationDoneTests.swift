@@ -55,7 +55,9 @@ final class ListOperationDoneTests: XCTestCase {
         model.apply(context: context, commit: context.save)
         XCTAssertNoThrow(try CardListOperationReview(viewModel: model).inspect().find(text: note))
 
+        XCTAssertTrue(model.isApplied)
         model.undo(context: context, commit: context.save)
+        XCTAssertFalse(model.isApplied)
         let review = try CardListOperationReview(viewModel: model).inspect()
         XCTAssertNoThrow(try review.find(text: "Operation Undone"))
         XCTAssertThrowsError(try review.find(text: note))

@@ -107,4 +107,44 @@ final class CSVImportViewModelTests: XCTestCase {
         XCTAssertNil(model.totalQuantity)
         XCTAssertFalse(model.canImport)
     }
+
+    @MainActor
+    func testOnlyChoicesMadeByHandCountAsSomethingToLose() async throws {
+        let model = CSVImportViewModel()
+        model.rows = [
+            CSVImportRow(id: 2, title: "Bolt", record: CSVImportTestFixtures.record()),
+            CSVImportRow(id: 3, title: "Invalid", record: nil, issue: "Invalid quantity")
+        ]
+        let printing = try CSVImportTestFixtures.printing()
+        await model.resolve { _ in [printing] }
+        XCTAssertNotNil(model.rows[0].printing)
+        XCTAssertFalse(model.hasManualChoices, "The app picked that printing")
+        model.choose(printing, for: 2)
+        XCTAssertFalse(model.hasManualChoices, "The same printing again")
+
+        model.skipAllUnmatched()
+        XCTAssertTrue(model.hasManualChoices)
+        model.undoSkipAllUnmatched()
+        XCTAssertFalse(model.hasManualChoices)
+
+        model.toggleSkip(2)
+        XCTAssertTrue(model.hasManualChoices)
+        model.toggleSkip(2)
+        XCTAssertFalse(model.hasManualChoices)
+    }
+
+    @MainActor
+    func testAPickedPrintingIsSomethingToLoseUntilAnotherFileIsChosen() async throws {
+        let model = CSVImportViewModel()
+        model.rows = [CSVImportRow(id: 2, title: "Bolt", record: CSVImportTestFixtures.record())]
+        model.choose(try CSVImportTestFixtures.printing(), for: 2)
+        XCTAssertTrue(model.hasManualChoices)
+
+        let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).csv")
+        try Data("title,edition,quantity,foil\nLightning Bolt,Magic 2010,4,false\n".utf8).write(to: file)
+        defer { try? FileManager.default.removeItem(at: file) }
+        await model.load(url: file) { _ in [] }
+        XCTAssertEqual(model.rows.map(\.id), [2])
+        XCTAssertFalse(model.hasManualChoices)
+    }
 }

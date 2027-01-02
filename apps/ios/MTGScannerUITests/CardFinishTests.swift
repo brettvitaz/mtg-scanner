@@ -61,6 +61,7 @@ final class CardFinishTests: XCTestCase {
         XCTAssertTrue(app.buttons["Discard Changes"].appears(within: 5))
         capture("discard-question-button")
         keepEditing()
+        XCTAssertTrue(saveButton.exists)
         XCTAssertEqual(app.switches["card-edit-foil"].value as? String, "1", "Keep Editing must keep the change")
 
         closeButton.tap()
@@ -73,19 +74,50 @@ final class CardFinishTests: XCTestCase {
         showFixture("card-detail", in: app)
         openEditor()
         capture("edit-card")
-        swipeEditorDown()
+        swipeSheetDown("Edit Card")
         XCTAssertTrue(saveButton.disappears(within: 5), "Nothing changed, so the editor closes without asking")
 
         openEditor()
         switchFoil()
-        swipeEditorDown()
+        swipeSheetDown("Edit Card")
         XCTAssertTrue(app.buttons["Discard Changes"].appears(within: 5))
         capture("discard-question-swipe")
         keepEditing()
-        swipeEditorDown()
+        XCTAssertTrue(saveButton.exists)
+        swipeSheetDown("Edit Card")
         app.buttons["Discard Changes"].tap()
         XCTAssertTrue(saveButton.disappears(within: 5))
         assertFinish("Non-foil")
+    }
+
+    func testClosingAnImportAsksOnlyWhenChoicesWouldBeLost() {
+        let discard = app.buttons["Discard Import"]
+        showFixture("csv-import", in: app)
+        let skipAll = app.buttons["Skip All Unmatched (2)"]
+        XCTAssertTrue(skipAll.waitUntil("hittable == true", timeout: 5))
+        swipeSheetDown("Import CSV")
+        XCTAssertTrue(skipAll.disappears(within: 5), "Nothing was chosen by hand, so it closes without asking")
+
+        showFixture("csv-import", in: app)
+        XCTAssertTrue(skipAll.waitUntil("hittable == true", timeout: 5))
+        skipAll.tap()
+        app.navigationBars["Import CSV"].buttons["Cancel"].tap()
+        XCTAssertTrue(discard.appears(within: 5))
+        capture("discard-import-button")
+        keepEditing(discard: discard)
+
+        app.buttons["Review Changes"].tap()
+        XCTAssertTrue(app.navigationBars["Review Changes"].appears(within: 5))
+        swipeSheetDown("Review Changes")
+        XCTAssertTrue(discard.appears(within: 5), "A page without the X asks too")
+        capture("discard-import-second-page")
+        keepEditing(discard: discard)
+
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Add 4'")).firstMatch.tap()
+        XCTAssertTrue(app.buttons["Undo"].appears(within: 5))
+        swipeSheetDown("Review Changes")
+        XCTAssertTrue(app.navigationBars["Review Changes"].disappears(within: 5), "The import is saved")
+        XCTAssertFalse(discard.exists)
     }
 
     private var saveButton: XCUIElement { app.buttons["card-edit-save"] }
@@ -121,12 +153,12 @@ final class CardFinishTests: XCTestCase {
         assertFinish("Non-foil")
     }
 
-    private func swipeEditorDown() {
-        let bar = app.navigationBars["Edit Card"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+    private func swipeSheetDown(_ title: String) {
+        let bar = app.navigationBars[title].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         bar.press(forDuration: 0.05, thenDragTo: bar.withOffset(CGVector(dx: 0, dy: 600)))
     }
 
-    private func keepEditing() {
+    private func keepEditing(discard: XCUIElement? = nil) {
         let keep = app.buttons["Keep Editing"]
         if keep.exists {
             keep.tap()
@@ -134,8 +166,7 @@ final class CardFinishTests: XCTestCase {
             // A question shown as a popover has no cancel button; tapping outside it answers the same.
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)).tap()
         }
-        XCTAssertTrue(app.buttons["Discard Changes"].disappears(within: 5))
-        XCTAssertTrue(saveButton.exists)
+        XCTAssertTrue((discard ?? app.buttons["Discard Changes"]).disappears(within: 5))
     }
 
     func testAFoilOnlyPrintingExplainsItsFinish() {

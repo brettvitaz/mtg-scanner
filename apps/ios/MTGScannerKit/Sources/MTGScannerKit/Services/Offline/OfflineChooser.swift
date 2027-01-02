@@ -22,6 +22,8 @@ import Foundation
     var promoStamp: Double?
     /// Nil when no printing of this card has a gold border.
     var goldBorder: OfflineGoldBorder.Reading?
+    /// Nil when no printing in question differs by a white border.
+    var whiteBorder: Bool?
   }
 
   enum OfflineVerdict: String, Codable, Sendable {
@@ -122,11 +124,12 @@ import Foundation
     /// `rules` scores names by the card's rules text and is read only when no title is clear.
     /// `listMark` is read only when the best printing has a List twin, `foilStar` and `promoStamp` only when a
     /// printing of the card may carry them, and `goldBorder` only when a printing of the card has one.
+    /// `whiteBorder` is read only when a black-bordered foil comes close to the best printing.
     func choose(
       search: OfflineSearchResult, text: OfflineText, rules: () throws -> [String: Double] = { [:] },
       listMark: () throws -> OfflineListMark.Reading?, foilStar: () throws -> Double? = { nil },
       promoStamp: () throws -> Double? = { nil },
-      goldBorder: () -> OfflineGoldBorder.Reading? = { nil }
+      goldBorder: () -> OfflineGoldBorder.Reading? = { nil }, whiteBorder: () -> Bool? = { nil }
     ) throws -> OfflineChoice {
       guard let closest = search.top.first, let bestScore = search.scores[closest.id] else {
         throw OfflineError.noCandidates
@@ -145,8 +148,9 @@ import Foundation
       let border = applyGoldBorder(
         rank(rowsByName[best.name] ?? [], footer: footer, image: image), footer: footer, image: image,
         goldBorder: goldBorder)
-      let (star, stampScore) = border.isGold ? (StarDecision(ranked: border.ranked), nil) : try applyFoilMarks(
-        border.ranked, footer: footer, image: image, foilStar: foilStar, promoStamp: promoStamp,
+      let (ranked, isWhite) = applyWhiteBorder(border.ranked, whiteBorder: whiteBorder)
+      let (star, stampScore) = border.isGold ? (StarDecision(ranked: ranked), nil) : try applyFoilMarks(
+        ranked, footer: footer, image: image, foilStar: foilStar, promoStamp: promoStamp,
         isTight: { OfflineFraming.isTight(text.full) { (titles.matches($0)[best.name] ?? 0) >= Self.clearTitle } })
       let list = try applyListMark(star.ranked, showsCorner: footer.showsCorner, listMark: listMark)
       guard let first = list.ranked.first else { throw OfflineError.noCandidates }
@@ -164,7 +168,7 @@ import Foundation
         row: first.row, confident: confident, nameScore: nameScore, nameMargin: best.margin, printingMargin: margin,
         listMark: list.mark, foil: finish, verdict: verdict, isNameSure: identified,
         isFoilAssumed: finish == true && !star.isFoil && footer.foil != true, foilStar: star.score,
-        promoStamp: stampScore, goldBorder: border.reading
+        promoStamp: stampScore, goldBorder: border.reading, whiteBorder: isWhite
       )
     }
 
@@ -382,6 +386,20 @@ import Foundation
 
     private func closestPicture(_ ranked: [Ranked], _ image: (OfflineCatalogRow) -> Double) -> Double {
       ranked.map { image($0.row) }.max() ?? -.infinity
+    }
+
+    // MARK: - White border
+
+    /// Any other border proves nothing: a white one around a black frame can't be told from a light table.
+    private func applyWhiteBorder(
+      _ ranked: [Ranked], whiteBorder: () -> Bool?
+    ) -> (ranked: [Ranked], isWhite: Bool?) {
+      guard let best = ranked.first, ranked.contains(where: {
+        $0.row.isBlackBorderedFoil && best.score - $0.score < Self.clearMargin
+      }) else { return (ranked, nil) }
+      let isWhite = whiteBorder()
+      let others = ranked.filter { !$0.row.isBlackBorderedFoil }
+      return (isWhite == true && !others.isEmpty ? others : ranked, isWhite)
     }
 
     // MARK: - Old foils

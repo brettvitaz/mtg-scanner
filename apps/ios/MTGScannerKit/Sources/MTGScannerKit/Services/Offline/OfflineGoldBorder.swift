@@ -27,8 +27,7 @@ import Foundation
 
     /// Nil for a sideways or tiny crop.
     static func read(_ card: OfflinePixels) -> Reading? {
-      guard card.width >= columns, card.height >= rows, card.width <= card.height else { return nil }
-      let sides = Side.allCases.map { side in (0...11).map { line(of: card, side: side, depth: $0) } }
+      guard let sides = sides(of: card) else { return nil }
       if share(sides, starts: edgeStarts) >= seen { return .gold }
       if share(sides, starts: deepStarts) >= possible { return .deep }
       return share(sides, starts: deepStarts, allowsEnclosed: true) >= possible ? .enclosed : .other
@@ -36,10 +35,16 @@ import Foundation
 
     // MARK: - Bands
 
+    /// The twelve outermost lines of each side, from the edge inward. Nil for a sideways or tiny crop.
+    static func sides(of card: OfflinePixels) -> [[Line]]? {
+      guard card.width >= columns, card.height >= rows, card.width <= card.height else { return nil }
+      return Side.allCases.map { side in (0...11).map { line(of: card, side: side, depth: $0) } }
+    }
+
     private enum Side: CaseIterable { case left, right, top, bottom }
 
     /// How much of one line along a side has each color.
-    private struct Line {
+    struct Line {
       var gold = 0.0
       var dark = 0.0
       var white = 0.0

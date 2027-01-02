@@ -57,6 +57,7 @@ private struct SettingsForm: View {
 #if DEBUG
             diagnosticsSection
 #endif
+            AppVersionSection()
         }
     }
 

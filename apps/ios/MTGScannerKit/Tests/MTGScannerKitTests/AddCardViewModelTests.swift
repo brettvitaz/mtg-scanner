@@ -39,7 +39,7 @@ final class AddCardViewModelTests: XCTestCase {
     // MARK: - Last page
 
     @MainActor
-    func testTheLastPageSaysWhatItDoesAndConfirmsWithACheckMark() async throws {
+    func testTheLastPageSaysWhatItDoesAndConfirmsOnceWithACheckMark() async throws {
         let printing = makePrinting()
         var picked: [CardPrinting] = []
         var added: [String] = []
@@ -58,11 +58,15 @@ final class AddCardViewModelTests: XCTestCase {
     ) async throws {
         let window = makeScanCountWindow(view: NavigationStack { sheet.confirmView(printing: printing) })
         defer { closeScanCountWindow(window) }
-        try await waitForResult { navigationItem(in: window)?.title == title }
-        let buttons = navigationItem(in: window).map(trailingBarButtons) ?? []
-        XCTAssertEqual(buttons.map(\.title), [name])
-        XCTAssertNotNil(buttons.first?.image, "A check mark instead of the words")
-        try activateToolbarButton(XCTUnwrap(buttons.first))
+        var button: UIBarButtonItem?
+        try await waitForResult {
+            button = navigationItem(in: window).map(trailingBarButtons)?.first { $0.title == name }
+            return button != nil
+        }
+        XCTAssertEqual(navigationItem(in: window)?.title, title)
+        XCTAssertNotNil(button?.image, "A check mark instead of the words")
+        // A quick second tap must not add another card.
+        for _ in 0..<2 { try activateToolbarButton(XCTUnwrap(button)) }
     }
 
     @MainActor

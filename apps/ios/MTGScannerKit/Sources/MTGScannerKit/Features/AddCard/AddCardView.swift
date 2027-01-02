@@ -178,6 +178,9 @@ struct AddCardView: View {
     @ToolbarContentBuilder
     private func confirmationToolbar(printing: CardPrinting) -> some ToolbarContent {
         SheetCheckmark(title: isPicking ? "Use Card" : "Add", identifier: "add-card-confirm") {
+            // On iOS 27 the page still takes taps while it closes.
+            guard !viewModel.isConfirmed else { return }
+            viewModel.isConfirmed = true
             if let onPick {
                 onPick(printing, viewModel.finish(of: printing))
             } else {

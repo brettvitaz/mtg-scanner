@@ -48,6 +48,8 @@ extension CardCropService {
     private static let unturnedAdvantage: CGFloat = 1.1
     /// Turns that must show a card with unusual art; see `isOutlined`.
     private static let viewsOfUnusualCard = 3
+    /// Turns that must show a card when no close-up is sure of it, as happens with cards seen at an angle.
+    private static let viewsOfAngledCard = 3
     /// Short side in pixels of the reduced photo that is searched. The model shrinks each tile to 640 anyway.
     private static let searchSide: CGFloat = 1080
     /// The model copes with this much tilt in degrees.
@@ -66,6 +68,14 @@ extension CardCropService {
             let center = photo.turnedPoint(other.photoPoint(CGPoint(x: rect.midX, y: rect.midY)))
             return cards.contains {
                 hypot($0.rect.midX - center.x, $0.rect.midY - center.y) < min($0.rect.width, $0.rect.height) / 4
+            }
+        }
+
+        /// True when this view clearly shows a whole card at `rect` in the photo.
+        func showsWholeCard(at rect: CGRect) -> Bool {
+            cards.contains {
+                $0.confidence >= MultiCardSearch.confirmingConfidence && photo.isInsidePhoto($0.rect)
+                    && RectangleFilter.iou(photo.photoRect($0.rect), rect) >= 0.75
             }
         }
 
@@ -155,7 +165,14 @@ extension CardCropService {
         for view in views {
             cards += autoreleasepool { extraCards(in: view, among: views, of: cgImage, besides: cards, detect: detect) }
         }
-        cards = droppingPartialCards(cards, mainCount: mainCount)
+        let found = cards
+        cards = droppingPartialCards(found, mainCount: mainCount)
+        for card in found where !cards.contains(where: { $0.covers(card.center) }) {
+            let whole = autoreleasepool {
+                wholeCard(insteadOf: card, in: views, of: cgImage, besides: cards, detect: detect)
+            }
+            if let whole { cards.append(whole) }
+        }
         cards = droppingHalves(cards)
         let fronts = cards.filter { !$0.isBack }
         if !fronts.isEmpty { cards = fronts }
@@ -195,6 +212,28 @@ extension CardCropService {
             let isOnPage = index < mainCount && abs((card.turn - pageTurn).remainder(dividingBy: 180)) < 45
             return (isOnPage ? wholeByBox : wholeByOutline).contains(index)
         }.map(\.element)
+    }
+
+    /// A card that leans in one view has a box much larger than itself, which can reach the photo's edge although the
+    /// card doesn't. Another view then shows the card whole, and the smallest box fits it best.
+    private func wholeCard(
+        insteadOf card: FoundCard, in views: [SearchedView], of cgImage: CGImage, besides cards: [FoundCard],
+        detect: CardBoxDetector
+    ) -> FoundCard? {
+        let areas = cards.map(\.area)
+        let boxes = views.flatMap { view in view.cards.map { (view: view, rect: $0.rect) } }.filter { view, rect in
+            view.photo.isInsidePhoto(rect)
+                && card.covers(view.photo.photoPoint(CGPoint(x: rect.midX, y: rect.midY)))
+        }.sorted { $0.view.photo.photoArea($0.rect) < $1.view.photo.photoArea($1.rect) }
+        for (view, rect) in boxes {
+            guard let photo = TurnedPhoto(cgImage, degrees: view.degrees) else { continue }
+            let box = view.photo.convert(rect, to: photo)
+            if isSeenOften(rect, of: view.photo, in: views) || isConfirmed(box, in: photo, detect: detect),
+               let whole = foundCard(box, in: photo, from: cgImage),
+               whole.isInsidePhoto, MultiCardSearch.isTypicalArea(whole.area, among: areas),
+               !cards.contains(where: { $0.covers(whole.center) }) { return whole }
+        }
+        return nil
     }
 
     private func firstMainCards(
@@ -359,6 +398,9 @@ extension CardCropService {
         let isSure = closeUps.contains {
             MultiCardSearch.confirms($0, box: box, confidence: MultiCardSearch.strictConfidence)
         }
+        let isLikely = isSeenOften(box, of: photo, in: views) && closeUps.contains {
+            MultiCardSearch.confirms($0, box: box, confidence: MultiCardSearch.confirmingConfidence)
+        }
         // A card closer to the camera. A box this large around two cards can look like a split card.
         if MultiCardSearch.isLarger(photo.photoArea(box), than: areas) {
             return isSure ? foundCard(box, in: photo, from: cgImage) : nil
@@ -378,9 +420,14 @@ extension CardCropService {
             $0.confidence >= MultiCardSearch.strictConfidence && MultiCardSearch.isSplitCard(box, withHalf: $0.rect)
                 && !MultiCardSearch.isAsLarge(photo.photoArea($0.rect), as: areas)
         }
-        guard isSure || showsHalf
+        guard isSure || isLikely || showsHalf
             || views.contains(where: { $0.showsHalf(of: photo.photoRect(box), among: areas) }) else { return nil }
         return foundCard(box, in: photo, from: cgImage)
+    }
+
+    private func isSeenOften(_ box: CGRect, of photo: TurnedPhoto, in views: [SearchedView]) -> Bool {
+        photo.isInsidePhoto(box)
+            && views.filter { $0.showsWholeCard(at: photo.photoRect(box)) }.count >= Self.viewsOfAngledCard
     }
 
     private func foundCard(_ box: CGRect, in photo: TurnedPhoto, from cgImage: CGImage) -> FoundCard? {

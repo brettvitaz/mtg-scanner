@@ -30,7 +30,7 @@ struct VerifyView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.dsBackground)
-        // Without this, iOS goes back when a swipe to the right starts beside the picture.
+        // High priority, so that a swipe that starts on a button decides the card too.
         .highPriorityGesture(swipe, including: session.current == nil ? .subviews : .all)
         .onChange(of: isDragging) { if !isDragging { dragStopped() } }
         .navigationTitle(title)

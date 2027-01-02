@@ -12,13 +12,7 @@ final class VerifyBackSwipeTests: XCTestCase {
 
     func testASwipeAfterTheLastCardKeepsVerifyOpen() {
         openVerify()
-        for _ in 0..<2 { swipeRight(from: 110, velocity: .fast) }
-        XCTAssertTrue(app.navigationBars["Verify"].appears(within: 5), "Both cards are decided")
-
-        swipeRight(from: 2, velocity: .fast)
-        swipeRight(from: 110, velocity: .fast)
-        XCTAssertFalse(app.buttons["More options"].appears(within: 2), "Only the Back button closes Verify")
-        XCTAssertTrue(app.navigationBars["Verify"].exists)
+        swipePastTheLastCard()
 
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(app.buttons["More options"].appears(within: 5))
@@ -29,15 +23,16 @@ final class VerifyBackSwipeTests: XCTestCase {
         }
     }
 
-    func testPrintingsCanStillBeSwipedBackToVerify() {
+    func testPrintingsCanStillBeSwipedBackToVerify() throws {
+        guard #available(iOS 26, *) else { throw XCTSkip("iOS 18 doesn't take a test's swipe as one from the edge") }
         openVerify()
         app.buttons["verify-printing"].tap()
         XCTAssertTrue(accept.disappears(within: 5))
+        settle()
         swipeRight(from: 2, velocity: .default)
         XCTAssertTrue(accept.appears(within: 5))
 
-        swipeRight(from: 2, velocity: .fast)
-        XCTAssertTrue(app.navigationBars["2 of 2"].appears(within: 5), "Back in Verify, a swipe decides again")
+        swipePastTheLastCard()
     }
 
     private func openVerify() {
@@ -46,6 +41,16 @@ final class VerifyBackSwipeTests: XCTestCase {
         app.buttons["More options"].tap()
         app.buttons["results-verify"].tap()
         XCTAssertTrue(accept.appears(within: 5))
+    }
+
+    private func swipePastTheLastCard() {
+        for _ in 0..<2 { swipeRight(from: 110, velocity: .fast) }
+        XCTAssertTrue(app.navigationBars["Verify"].appears(within: 5), "Both cards are decided")
+
+        swipeRight(from: 2, velocity: .fast)
+        swipeRight(from: 110, velocity: .fast)
+        XCTAssertFalse(app.buttons["More options"].appears(within: 2), "Only the Back button closes Verify")
+        XCTAssertTrue(app.navigationBars["Verify"].exists)
     }
 
     private func swipeRight(from edge: CGFloat, velocity: XCUIGestureVelocity) {

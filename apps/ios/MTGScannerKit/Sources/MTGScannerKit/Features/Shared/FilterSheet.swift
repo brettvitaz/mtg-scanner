@@ -1,12 +1,15 @@
 import SwiftUI
 
 /// Sheet for configuring card filters across set, rarity, foil, match confidence, color identity, type, and price.
+/// The list behind it updates right away. Only Done keeps the changes: any other way out puts the filters back.
 struct FilterSheet: View {
     @Bindable var filterState: CardFilterState
     let items: [CollectionItem]
 
     @Environment(\.dismiss) private var dismiss
     @State private var priceEditor: PriceFilterEditor
+    @State private var filtersAtOpening: CardFilters
+    @State private var keepsChanges = false
     @State private var pendingInitialPriceFocus: PriceFilterEditor.Field?
     @FocusState private var focusedPrice: PriceFilterEditor.Field?
 
@@ -15,6 +18,7 @@ struct FilterSheet: View {
         self.items = items
         let editor = priceEditor ?? PriceFilterEditor(filterState: filterState)
         _priceEditor = State(initialValue: editor)
+        _filtersAtOpening = State(initialValue: filterState.filters)
         _pendingInitialPriceFocus = State(initialValue: editor.focusedField)
     }
 
@@ -51,6 +55,10 @@ struct FilterSheet: View {
                     }
             }
         }
+        .onDisappear {
+            // Runs after an open price field has stored its value.
+            if !keepsChanges { filterState.filters = filtersAtOpening }
+        }
     }
 
     private var filterList: some View {
@@ -66,6 +74,7 @@ struct FilterSheet: View {
             if hasPrices {
                 priceSection
             }
+            resetSection
         }
         .listStyle(.insetGrouped)
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -79,15 +88,17 @@ struct FilterSheet: View {
         .navigationTitle("Filter")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                Button("Reset") { priceEditor.reset() }
-                    .accessibilityIdentifier("price-filter-reset")
-                    .disabled(!priceEditor.canReset)
+            ToolbarItem(placement: .cancellationAction) {
+                SheetCloseButton {
+                    // An invalid price would otherwise take the keyboard back while the sheet closes.
+                    priceEditor.abandon()
+                    dismiss()
+                }
             }
-            ToolbarItem(placement: .topBarTrailing) {
-                Button("Done") { if priceEditor.finish() { dismiss() } }
-                    .accessibilityIdentifier("price-filter-done")
-                    .bold()
+            SheetCheckmark(title: "Done", identifier: "price-filter-done") {
+                guard priceEditor.finish() else { return }
+                keepsChanges = true
+                dismiss()
             }
         }
         .onChange(of: focusedPrice) { _, field in
@@ -229,6 +240,14 @@ struct FilterSheet: View {
             ForEach(PriceFilterEditor.Field.allCases) { field in
                 priceRangeRow(field).id(field)
             }
+        }
+    }
+
+    private var resetSection: some View {
+        Section {
+            Button("Reset Filters") { priceEditor.reset() }
+                .accessibilityIdentifier("price-filter-reset")
+                .disabled(!priceEditor.canReset)
         }
     }
 

@@ -1,3 +1,4 @@
+import OSLog
 import UIKit
 import Vision
 
@@ -12,6 +13,7 @@ enum CropOrientation {
 
     private static let minimumLetters = 12
     private static let clearMajority = 2
+    private static let logger = Logger(subsystem: "MTGScanner", category: "CardCrop")
 
     /// Cards on a table can face different ways, so each crop is judged by its own text. A crop with
     /// little text goes the way of the others.
@@ -51,7 +53,35 @@ enum CropOrientation {
         }
     }
 
+    /// Vision sometimes fails while it loads its text model for the first time, so a failed read gets a second try.
     static func readLines(in image: CGImage) throws -> [VNRecognizedTextObservation] {
+        try tryingTwice({ try readOnce(image) }, onFailure: report)
+    }
+
+    static func tryingTwice<Result>(
+        _ read: () throws -> Result, onFailure: (_ error: Error, _ attempt: Int, _ seconds: Double) -> Void
+    ) throws -> Result {
+        func attempt(_ number: Int) throws -> Result {
+            let start = ContinuousClock.now
+            do {
+                return try read()
+            } catch {
+                onFailure(error, number, (ContinuousClock.now - start) / .seconds(1))
+                throw error
+            }
+        }
+        do { return try attempt(1) } catch { return try attempt(2) }
+    }
+
+    /// A failed read must not look like a card without text.
+    private static func report(_ error: Error, attempt: Int, seconds: Double) {
+        logger.error("Reading a crop failed at try \(attempt): \(String(describing: error), privacy: .public)")
+#if DEBUG
+        OfflineRunLog.standard.recordFailedRead(error, attempt: attempt, seconds: seconds)
+#endif
+    }
+
+    private static func readOnce(_ image: CGImage) throws -> [VNRecognizedTextObservation] {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate // The fast level can't tell upside-down text.
         request.usesLanguageCorrection = false

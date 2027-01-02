@@ -38,6 +38,12 @@ import OSLog
       let camera: PhotoCameraSettings?
     }
 
+    private struct FailedReadEntry: Encodable {
+      let error: String
+      let attempt: Int
+      let seconds: Double
+    }
+
 #if DEBUG
     static let standard = OfflineRunLog(
       directory: URL.documentsDirectory.appendingPathComponent("OfflineRecognitionRuns"))
@@ -97,6 +103,14 @@ import OSLog
         cards: cards, width: Int(size.width), height: Int(size.height), seconds: seconds,
         thermalState: ProcessInfo.processInfo.thermalState.rawValue, camera: camera)
       write(entry, jpeg: nil, to: "\(Self.milliseconds)-photo")
+    }
+
+    /// Writes `<time>-<id>-failed-read.json` when the text of a crop couldn't be read. A crop without text has no such
+    /// file. A failure at the second try means that the app went on without the text.
+    func recordFailedRead(_ error: Error, attempt: Int, seconds: Double) {
+      write(
+        FailedReadEntry(error: String(describing: error), attempt: attempt, seconds: seconds), jpeg: nil,
+        to: "\(Self.milliseconds)-\(UUID().uuidString.prefix(8))-failed-read")
     }
 
     private static var milliseconds: Int { Int(Date.now.timeIntervalSince1970 * 1000) }

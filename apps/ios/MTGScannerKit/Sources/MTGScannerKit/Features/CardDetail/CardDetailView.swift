@@ -46,6 +46,7 @@ struct CardDetailView: View {
         }
         .navigationTitle(viewModel.displayTitle)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
         .onAppear { initializeViewModel() }
         .onChange(of: appModel.priceListInstallCount) { _, _ in Task { await refreshPrice() } }
         .toolbar {

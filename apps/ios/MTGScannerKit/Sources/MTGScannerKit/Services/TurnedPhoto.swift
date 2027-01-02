@@ -58,6 +58,8 @@ struct TurnedPhoto {
     /// The upright rectangle that encloses `rect` in the original photo.
     func photoRect(_ rect: CGRect) -> CGRect { rect.applying(toPhoto) }
 
+    func turnedRect(_ rect: CGRect) -> CGRect { rect.applying(toPhoto.inverted()) }
+
     /// The rectangle's area in the original photo.
     func photoArea(_ rect: CGRect) -> CGFloat {
         rect.width * rect.height * abs(toPhoto.a * toPhoto.d - toPhoto.b * toPhoto.c)

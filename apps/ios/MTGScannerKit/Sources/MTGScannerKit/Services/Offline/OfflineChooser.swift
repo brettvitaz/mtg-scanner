@@ -411,13 +411,24 @@ import Foundation
       guard isSeen || isAbsent || excluded.isEmpty,
         let first = remaining.first?.row, lookalikes.contains(where: { $0.id == first.id })
       else {
-        // An unclear corner only matters when an ordinary lookalike exists too.
-        let isOpen = isSeen || isAbsent || excluded.count < lookalikes.count
+        // An unclear corner only matters when an ordinary lookalike exists too, and a foil from the printed year.
+        let mayBeFoil = lookalikes.contains { excluded.contains($0.id) && !isRuledOutByYear($0, best: best, footer) }
+        let isOpen = isSeen || isAbsent || excluded.count < lookalikes.count && mayBeFoil
         return StarDecision(ranked: ranked, score: score, settled: !isOpen)
       }
       // The foil copies of an ordinary set carry the same star as a promo.
       let mayBePromo = isSeen && first.foil == nil && lookalikes.contains { $0.foilStar == true && $0.foil == true }
       return StarDecision(ranked: remaining, score: score, isFoil: isSeen, settled: !mayBePromo)
+    }
+
+    /// Counts only when the best printing is from exactly the year that was read. A range that starts in 1993 can be
+    /// cut off after its first year, and cards without a year are from 1994 or before, so those years say nothing.
+    /// Neither does the year of a foreign card, which may be a printing that isn't in the card data.
+    private func isRuledOutByYear(_ row: OfflineCatalogRow, best: OfflineCatalogRow, _ footer: OfflineFooter) -> Bool {
+      // A promo can print the year of the ordinary card it copies, two years after that came out.
+      let distance = row.promo ? 3 : 2
+      return best.year >= 1995 && footer.years == [best.year] && !footer.isForeign
+        && abs(row.year - best.year) >= distance
     }
 
     private static func canHaveStar(_ row: OfflineCatalogRow) -> Bool {

@@ -1,6 +1,5 @@
-#if DEBUG
-  import Foundation
-  import ImageIO
+import Foundation
+import ImageIO
 
   /// How a photo was taken, as the camera wrote it into the file.
   struct PhotoCameraSettings: Encodable, Equatable {
@@ -23,4 +22,3 @@
       if lens == nil, focalLengthIn35mm == nil, iso == nil, exposureSeconds == nil { return nil }
     }
   }
-#endif

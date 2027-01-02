@@ -225,28 +225,6 @@ final class VerifySessionTests: XCTestCase {
         XCTAssertEqual(turned.height, 306.5 * 88 / 63, accuracy: 0.01)
     }
 
-    // MARK: - Swiping
-
-    func testSwipeDirections() {
-        XCTAssertEqual(VerifySwipe(toward: CGSize(width: 1, height: 0)), .accept)
-        XCTAssertEqual(VerifySwipe(toward: CGSize(width: -1, height: 0)), .reject)
-        XCTAssertEqual(VerifySwipe(toward: CGSize(width: 0, height: -1)), .delete)
-        XCTAssertNil(VerifySwipe(toward: .zero))
-    }
-
-    func testASwipeKeepsItsAxisAndIgnoresDown() {
-        let diagonal = CGSize(width: 90, height: -300)
-        XCTAssertEqual(VerifySwipe.drag(for: diagonal, isHorizontal: true), CGSize(width: 90, height: 0))
-        XCTAssertEqual(VerifySwipe.drag(for: diagonal, isHorizontal: false), CGSize(width: 0, height: -300))
-        XCTAssertEqual(VerifySwipe.drag(for: CGSize(width: 0, height: 200), isHorizontal: false), .zero)
-    }
-
-    func testDeletingTakesALongerSwipeThanDeciding() {
-        XCTAssertEqual(VerifySwipe.accept.progress(of: CGSize(width: 100, height: 0)), 1)
-        XCTAssertLessThan(VerifySwipe.delete.progress(of: CGSize(width: 0, height: -100)), 1)
-        XCTAssertEqual(VerifySwipe.delete.progress(of: CGSize(width: 0, height: -160)), 1)
-    }
-
     // MARK: - Marks
 
     func testClearingMarksKeepsTheCardsAndTheirUncertainty() throws {

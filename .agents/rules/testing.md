@@ -48,7 +48,7 @@ Run the tests that cover the change, not the full set. The full set runs once be
 | Price filter page or price fields | `PriceFilterNavigationTests`, and `MTGScannerTests` (command below) |
 | Confidence filter | `ConfidenceFilterTests` |
 | Verify page, card marks in lists | `VerifyModeTests` |
-| Card details, card editor, Settings, saved storage | `CardFinishTests` |
+| Card details, card editor, Settings, saved storage | `CardFinishTests` and `CardDetailTabsTests` |
 | Card Kingdom sending, list selection | `CardKingdomSendTests` |
 | On-phone recognition (`Services/Offline`) | `MTGScannerTests`. `OfflineRecognitionBundleTests` in it is skipped unless the recognizer files are staged (`scripts/stage-offline-recognition.py`) |
 | Other services, models, or view models with no screen change | None |

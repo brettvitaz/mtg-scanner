@@ -1,3 +1,4 @@
+import SwiftData
 import UIKit
 import XCTest
 @testable import MTGScannerKit
@@ -215,27 +216,23 @@ final class AutoScanCaptureLifecycleTests: XCTestCase {
         vm.stop()
     }
 
-    func testFullPhotoFallbackPreservesOriginalUploadBytes() async throws {
+    func testAPhotoWithoutACardIsSavedWithItsOriginalBytes() async throws {
         let payload = makePayload()
-        let recognized = expectation(description: "Full photo recognized")
-        let queue = RecognitionQueue(
-            recognize: { data, _, contentType, _ in
-                XCTAssertEqual(data, payload.uploadData)
-                XCTAssertEqual(contentType, payload.contentType)
-                recognized.fulfill()
-                return RecognitionResult(cards: [])
-            },
-            recognizeBatch: { _, _, _ in
-                XCTFail("No card crop: should upload the full photo")
-                return RecognitionResult(cards: [])
-            }
-        )
+        let context = try makeScanCountContext()
+        let queue = RecognitionQueue(recognizeOffline: { _, _ in
+            XCTFail("There is no card to recognize")
+            return OfflineScan(card: RecognizedCard())
+        })
         let vm = AutoScanViewModel(
             detectorProvider: { nil }, recognitionQueue: queue, capturePhoto: { payload }
         )
+        vm.modelContext = context
         vm.captureManually()
-        await fulfillment(of: [recognized], timeout: 1)
         try await waitForCapture(vm)
+        try await waitForScanCount { queue.completedCount == 1 }
+        let items = try context.fetch(FetchDescriptor<CollectionItem>())
+        XCTAssertEqual(items.map(\.title), ["Unknown"])
+        XCTAssertEqual(items.first?.resultScanJPEG, payload.uploadData)
         XCTAssertFalse(vm.isActive)
     }
 
@@ -291,10 +288,7 @@ final class AutoScanCaptureLifecycleTests: XCTestCase {
     }
 
     private func makeQueue() -> RecognitionQueue {
-        let queue = RecognitionQueue(
-            recognize: { _, _, _, _ in RecognitionResult(cards: []) },
-            recognizeBatch: { _, _, _ in RecognitionResult(cards: []) }
-        )
+        let queue = RecognitionQueue()
         queue.maxConcurrent = 0
         return queue
     }

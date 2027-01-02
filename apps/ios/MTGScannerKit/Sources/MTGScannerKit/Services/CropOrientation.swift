@@ -55,16 +55,17 @@ enum CropOrientation {
 
     /// Vision sometimes fails while it loads its text model for the first time, so a failed read gets a second try.
     static func readLines(in image: CGImage) throws -> [VNRecognizedTextObservation] {
-        try tryingTwice({ try readOnce(image) }, onFailure: report)
+        try tryingTwice({ try read(image, attempt: $0) }, onFailure: report)
     }
 
     static func tryingTwice<Result>(
-        _ read: () throws -> Result, onFailure: (_ error: Error, _ attempt: Int, _ seconds: Double) -> Void
+        _ read: (_ attempt: Int) throws -> Result,
+        onFailure: (_ error: Error, _ attempt: Int, _ seconds: Double) -> Void
     ) throws -> Result {
         func attempt(_ number: Int) throws -> Result {
             let start = ContinuousClock.now
             do {
-                return try read()
+                return try read(number)
             } catch {
                 onFailure(error, number, (ContinuousClock.now - start) / .seconds(1))
                 throw error
@@ -81,8 +82,11 @@ enum CropOrientation {
 #endif
     }
 
-    private static func readOnce(_ image: CGImage) throws -> [VNRecognizedTextObservation] {
+    /// When loading the text model fails, Vision fails at once for every further request of the same kind, until the
+    /// app restarts. Another revision makes it load the model again, and after that the usual one works too.
+    private static func read(_ image: CGImage, attempt: Int) throws -> [VNRecognizedTextObservation] {
         let request = VNRecognizeTextRequest()
+        request.revision = attempt == 1 ? VNRecognizeTextRequestRevision3 : VNRecognizeTextRequestRevision2
         request.recognitionLevel = .accurate // The fast level can't tell upside-down text.
         request.usesLanguageCorrection = false
         request.recognitionLanguages = ["en-US"]

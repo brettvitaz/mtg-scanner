@@ -28,7 +28,7 @@ struct CardDeleteUndoModifier: ViewModifier {
     private var availability: CardDeleteUndoAvailability {
         CardDeleteUndoAvailability(
             selectedTab: selectedTab, pageVisible: pageVisible, blocked: blocked,
-            sceneActive: scenePhase == .active, editingText: UndoInteractionContext.isEditingText
+            sceneActive: scenePhase == .active
         )
     }
 
@@ -56,7 +56,7 @@ struct CardDeleteUndoModifier: ViewModifier {
 
     @ToolbarContentBuilder
     private var undoToolbar: some ToolbarContent {
-        if availability.allows(scope), let deletion = appModel.deleteUndo.deletion(in: scope) {
+        if let deletion = appModel.deleteUndo.deletion(in: scope), availability.allows(scope) {
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Undo Delete", systemImage: "arrow.uturn.backward") { restore(deletion) }
                     .labelStyle(.iconOnly)
@@ -75,7 +75,10 @@ struct CardDeleteUndoModifier: ViewModifier {
     }
 
     private func requestConfirmation() {
-        guard availability.allowsShake(scope, shakeEnabled: UIAccessibility.isShakeToUndoEnabled),
+        guard availability.allowsShake(
+                  scope, shakeEnabled: UIAccessibility.isShakeToUndoEnabled,
+                  editingText: UndoInteractionContext.isEditingText
+              ),
               confirmation == nil, errorMessage == nil, !UndoInteractionContext.hasPresentation else { return }
         confirmation = appModel.deleteUndo.deletion(in: scope)
     }

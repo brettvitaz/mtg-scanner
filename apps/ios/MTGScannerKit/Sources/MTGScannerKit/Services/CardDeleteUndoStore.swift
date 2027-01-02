@@ -41,14 +41,14 @@ struct CardDeleteUndoAvailability {
     var pageVisible = true
     var blocked = false
     var sceneActive = true
-    var editingText = false
 
     func allows(_ scope: CardDeleteUndoScope) -> Bool {
-        selectedTab == scope.tab && pageVisible && !blocked && sceneActive && !editingText
+        selectedTab == scope.tab && pageVisible && !blocked && sceneActive
     }
 
-    func allowsShake(_ scope: CardDeleteUndoScope, shakeEnabled: Bool) -> Bool {
-        shakeEnabled && allows(scope)
+    /// While text is being edited, a shake means "undo typing".
+    func allowsShake(_ scope: CardDeleteUndoScope, shakeEnabled: Bool, editingText: Bool) -> Bool {
+        shakeEnabled && !editingText && allows(scope)
     }
 }
 

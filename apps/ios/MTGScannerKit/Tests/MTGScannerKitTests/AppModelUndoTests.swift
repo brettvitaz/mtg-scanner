@@ -38,23 +38,29 @@ final class AppModelUndoTests: XCTestCase {
         XCTAssertEqual(store.deletion(in: .results)?.items.first?.id, item.id)
     }
 
-    func testHiddenPagesPresentationsInactiveSceneAndTextEditingBlockUndo() {
+    func testHiddenPagesPresentationsAndInactiveSceneBlockUndo() {
         let scope = CardDeleteUndoScope.deck(UUID())
         XCTAssertTrue(CardDeleteUndoAvailability(selectedTab: .library).allows(scope))
         let blockedStates = [
             CardDeleteUndoAvailability(selectedTab: nil),
             CardDeleteUndoAvailability(selectedTab: .library, pageVisible: false),
             CardDeleteUndoAvailability(selectedTab: .library, blocked: true),
-            CardDeleteUndoAvailability(selectedTab: .library, sceneActive: false),
-            CardDeleteUndoAvailability(selectedTab: .library, editingText: true)
+            CardDeleteUndoAvailability(selectedTab: .library, sceneActive: false)
         ]
         for availability in blockedStates {
             XCTAssertFalse(availability.allows(scope))
-            XCTAssertFalse(availability.allowsShake(scope, shakeEnabled: true))
+            XCTAssertFalse(availability.allowsShake(scope, shakeEnabled: true, editingText: false))
         }
         let available = CardDeleteUndoAvailability(selectedTab: .library)
-        XCTAssertFalse(available.allowsShake(scope, shakeEnabled: false))
-        XCTAssertTrue(available.allowsShake(scope, shakeEnabled: true))
+        XCTAssertFalse(available.allowsShake(scope, shakeEnabled: false, editingText: false))
+        XCTAssertTrue(available.allowsShake(scope, shakeEnabled: true, editingText: false))
+    }
+
+    func testEditingTextBlocksOnlyTheShake() {
+        let scope = CardDeleteUndoScope.deck(UUID())
+        let available = CardDeleteUndoAvailability(selectedTab: .library)
+        XCTAssertFalse(available.allowsShake(scope, shakeEnabled: true, editingText: true))
+        XCTAssertTrue(available.allows(scope))
     }
 
     func testMessagesDescribeSingleCardAndBulkEntriesRatherThanQuantity() throws {

@@ -53,6 +53,8 @@ def test_skips_photo_tests_without_a_change_to_cropping(repository: Path) -> Non
     CROPPING,
     f"{photo.KIT}/Sources/MTGScannerKit/Features/CardDetection/Detection/New.swift",
     f"{photo.TESTS}/BinderTests.swift",
+    f"{photo.TESTS}/CropEvaluationFixtures/table-scan-2/IMG_1973.jpeg",
+    f"{photo.TESTS}/DrawnTable.swift",
     "samples/test/new photo.jpg",
 ])
 def test_runs_photo_tests_for_a_change_they_depend_on(repository: Path, name: str) -> None:
@@ -88,3 +90,27 @@ def test_every_listed_path_exists_and_the_photo_tests_are_found() -> None:
         # A new file isn't known to git before it is added.
         assert any(name.startswith(start) for name in files) or (photo.REPOSITORY / start).exists(), start
     assert {"BinderPageCropTests", "TablePhotoCropTests"} <= set(photo.photo_tests(photo.REPOSITORY))
+
+
+def make_ios_test(folder: Path, *arguments: str) -> str:
+    command = ["make", "-n", "ios-test", "IOS_TEST_SIMULATOR_ID=any", *arguments]
+    return subprocess.run(command, cwd=folder, capture_output=True, text=True, check=True).stdout
+
+
+def test_make_skips_and_says_so_only_when_nothing_else_is_asked_for(repository: Path) -> None:
+    for name in ("Makefile", "scripts/ios_photo_tests.py"):
+        write(repository, name, (photo.REPOSITORY / name).read_text())
+    commit(repository)
+    photo.git(repository, "update-ref", "refs/remotes/origin/main", "HEAD")
+
+    plain = make_ios_test(repository)
+    assert SKIPPED[0] in plain
+    assert plain.count("Photo tests SKIPPED") == 2, "before and after the tests"
+    for argument in (
+        "IOS_PHOTO_TESTS=1", "IOS_TEST_FILTER=MTGScannerKitTests/BinderTests", "IOS_TEST_SCHEME=MTGScanner",
+    ):
+        asked = make_ios_test(repository, argument)
+        assert "-skip-testing" not in asked and "SKIPPED" not in asked, argument
+
+    write(repository, CROPPING)
+    assert "-skip-testing" not in make_ios_test(repository)

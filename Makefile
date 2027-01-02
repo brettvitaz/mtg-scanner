@@ -17,8 +17,8 @@ ios_test_options = $(patsubst %,-only-testing:'%',$(IOS_TEST_FILTER)) \
 IOS_PHOTO_TESTS ?=
 find_photo_test_options = $(eval photo_test_options := $(if $(IOS_PHOTO_TESTS)$(IOS_TEST_FILTER)$(filter-out \
 	MTGScannerKitTests,$(IOS_TEST_SCHEME)),,$(shell python3 scripts/ios_photo_tests.py)))
-note_photo_tests = $(if $(photo_test_options),@echo 'Photo tests SKIPPED: card detection and cropping are the same \
-	as on main. To run them too: make $@ IOS_PHOTO_TESTS=1')
+note_photo_tests = $(if $(photo_test_options),@echo 'Photo tests SKIPPED: nothing they need has changed on \
+	this branch. To run them too: make $@ IOS_PHOTO_TESTS=1')
 # xcodebuild reports success when a filter matches nothing.
 check_ios_test_filter = @python3 scripts/check_ios_test_filter.py $(patsubst %,'%',$(1))
 IOS_TEST_CURRENT_DEVICE ?= iPhone 17

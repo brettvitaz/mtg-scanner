@@ -24,11 +24,12 @@ NEEDED_BY_PHOTO_TESTS = (
     f"{KIT}/Sources/MTGScannerKit/Services/CardCrop",
     f"{KIT}/Sources/MTGScannerKit/Services/Crop",
     f"{KIT}/Sources/MTGScannerKit/Services/TurnedPhoto",
-    f"{TESTS}/{SHARED_CASE}",
-    f"{TESTS}/MacCardModel",
+    f"{KIT}/.swiftpm/",
+    "apps/ios/MTGScanner.xcworkspace/",
     "apps/ios/MTGScanner/Support/MTGCardDetector.mlpackage/",
     "samples/test/",
     "scripts/card-model-server/",
+    "scripts/ios_photo_tests.py",
     "scripts/with-card-model.sh",
 )
 PHOTO_CLASS = re.compile(rf"^(?:final )?class (\w+): {SHARED_CASE}\b", re.MULTILINE)
@@ -56,10 +57,15 @@ def changed_files(repository: Path) -> list[str]:
     return [name for name in (changed + new).split("\0") if name]
 
 
+def is_shared_by_tests(name: str) -> bool:
+    """Helpers and sample pictures in the test folder. Any of them may be used by a photo test."""
+    return name.startswith(f"{TESTS}/") and not name.endswith("Tests.swift")
+
+
 def options(repository: Path) -> list[str]:
     tests = photo_tests(repository)
     needed = (*NEEDED_BY_PHOTO_TESTS, *tests.values())
-    if any(name.startswith(needed) for name in changed_files(repository)):
+    if any(name.startswith(needed) or is_shared_by_tests(name) for name in changed_files(repository)):
         return []
     return [f"-skip-testing:MTGScannerKitTests/{name}" for name in tests]
 

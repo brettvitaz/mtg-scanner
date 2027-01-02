@@ -2,9 +2,15 @@ import SwiftUI
 
 extension View {
     /// Asks before unsaved changes are thrown away. Put it on the button that closes the sheet.
-    func discardChangesQuestion(isPresented: Binding<Bool>, discard: @escaping () -> Void) -> some View {
-        confirmationDialog("Discard your changes?", isPresented: isPresented, titleVisibility: .visible) {
-            Button("Discard Changes", role: .destructive, action: discard)
+    ///
+    /// A sheet with more pages needs it twice, because only its first page has that button: on the button with
+    /// `isPresented.when(onFirstPage)`, and on the sheet's navigation stack for the other pages.
+    func discardChangesQuestion(
+        _ question: LocalizedStringKey = "Discard your changes?", button: LocalizedStringKey = "Discard Changes",
+        isPresented: Binding<Bool>, discard: @escaping () -> Void
+    ) -> some View {
+        confirmationDialog(question, isPresented: isPresented, titleVisibility: .visible) {
+            Button(button, role: .destructive, action: discard)
             Button("Keep Editing", role: .cancel) {}
         }
     }
@@ -16,6 +22,13 @@ extension View {
     func asksBeforeSwipingAway(_ hasChanges: Bool, isAsking: Binding<Bool>) -> some View {
         interactiveDismissDisabled(hasChanges)
             .background(SwipeAwayObserver { isAsking.wrappedValue = true })
+    }
+}
+
+extension Binding where Value == Bool {
+    /// True only while `condition` holds as well.
+    func when(_ condition: Bool) -> Binding<Bool> {
+        Binding(get: { wrappedValue && condition }, set: { wrappedValue = $0 })
     }
 }
 

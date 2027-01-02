@@ -2,33 +2,15 @@ import SwiftUI
 
 public struct SettingsView: View {
     @Environment(AppModel.self) private var appModel
-    @State private var connectionStatus: ConnectionStatus = .idle
 
     public init() {}
 
     public var body: some View {
         @Bindable var appModel = appModel
         NavigationStack {
-            SettingsForm(
-                appModel: appModel,
-                connectionStatus: $connectionStatus
-            )
+            SettingsForm(appModel: appModel)
             .navigationTitle("Settings")
         }
-    }
-}
-
-// MARK: - ConnectionStatus
-
-private enum ConnectionStatus {
-    case idle
-    case testing
-    case success
-    case failure(String)
-
-    var isTesting: Bool {
-        if case .testing = self { return true }
-        return false
     }
 }
 
@@ -36,11 +18,9 @@ private enum ConnectionStatus {
 
 private struct SettingsForm: View {
     @Bindable var appModel: AppModel
-    @Binding var connectionStatus: ConnectionStatus
 
     var body: some View {
         Form {
-            apiSection
             if let date = appModel.pricesUpdatedAt {
                 Section("Card Kingdom Prices") {
                     PriceAgeLabel(date: date)
@@ -58,38 +38,6 @@ private struct SettingsForm: View {
             diagnosticsSection
 #endif
             AppVersionSection()
-        }
-    }
-
-    // MARK: - API Section
-
-    @ViewBuilder
-    private var apiSection: some View {
-        Section("API") {
-            TextField("Base URL", text: $appModel.apiBaseURL)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .keyboardType(.URL)
-                .textContentType(.URL)
-                .onChange(of: appModel.apiBaseURL) { _, _ in connectionStatus = .idle }
-
-            Button("Reset to Default") {
-                appModel.resetAPIBaseURL()
-                connectionStatus = .idle
-            }
-
-            Button("Test Connection") { testConnection() }
-                .disabled(connectionStatus.isTesting)
-
-            connectionStatusLabel
-
-            Text(
-                "The API address is saved between launches. "
-                + "Use your Mac's LAN or tailnet IP instead of "
-                + "127.0.0.1 when the app runs on a physical iPhone."
-            )
-            .font(.footnote)
-            .foregroundStyle(.secondary)
         }
     }
 
@@ -139,7 +87,6 @@ private struct SettingsForm: View {
         Section("Station") {
             captureDelayRow
             confidenceRow
-            concurrentUploadsRow
             exposureBiasRow
         }
     }
@@ -188,55 +135,6 @@ private struct SettingsForm: View {
             Slider(value: $appModel.autoScanConfidenceThreshold, in: 0.3...0.9, step: 0.1)
                 .accessibilityLabel("Detection confidence")
                 .accessibilityValue(String(format: "%.1f", appModel.autoScanConfidenceThreshold))
-        }
-    }
-
-    private var concurrentUploadsRow: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text("Concurrent Uploads")
-                Spacer()
-                Text("\(appModel.maxConcurrentUploads)").foregroundStyle(.secondary)
-            }
-            Slider(
-                value: Binding(
-                    get: { Double(appModel.maxConcurrentUploads) },
-                    set: { appModel.maxConcurrentUploads = Int($0.rounded()) }
-                ),
-                in: 1...6,
-                step: 1
-            )
-            .accessibilityLabel("Concurrent uploads")
-            .accessibilityValue("\(appModel.maxConcurrentUploads)")
-        }
-    }
-
-    // MARK: - Connection Status
-
-    @ViewBuilder
-    private var connectionStatusLabel: some View {
-        switch connectionStatus {
-        case .idle:
-            EmptyView()
-        case .testing:
-            Text("Testing…").font(.footnote).foregroundStyle(.secondary)
-        case .success:
-            Text("Connected").font(.footnote).foregroundStyle(.green)
-        case .failure(let message):
-            Text(message).font(.footnote).foregroundStyle(.red)
-        }
-    }
-
-    private func testConnection() {
-        connectionStatus = .testing
-        let baseURL = appModel.apiBaseURL
-        Task {
-            do {
-                try await APIClient().checkHealth(baseURL: baseURL)
-                connectionStatus = .success
-            } catch {
-                connectionStatus = .failure(error.localizedDescription)
-            }
         }
     }
 }

@@ -59,7 +59,7 @@ public struct ScanCountFixtureView: View {
                     appModel.modelContext?.insert(CollectionItem(title: "New scan", edition: "Fixture"))
                     appModel.recordScannedCard()
                 }
-                Button("Open Results") { appModel.shouldShowResults = true }
+                Button("Open Results") { appModel.selectTab(.results) }
             }
             .buttonStyle(.bordered)
         }

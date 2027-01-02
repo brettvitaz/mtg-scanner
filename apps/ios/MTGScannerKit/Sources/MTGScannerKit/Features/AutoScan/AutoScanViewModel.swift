@@ -62,7 +62,6 @@ final class AutoScanViewModel {
     weak var captureCoordinator: CameraCaptureCoordinator?
     weak var appModel: AppModel?
     var modelContext: ModelContext?
-    var apiBaseURL: String = ""
 #if DEBUG
     var debugSaveRawCapturesToPhotoLibrary = false
     var rawCaptureSaver: RawCaptureSaving = RawCaptureDebugSaver()

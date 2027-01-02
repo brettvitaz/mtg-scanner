@@ -9,7 +9,7 @@ final class ScanNavigationTests: XCTestCase {
     func testActiveAndWaitingRecognitionPersistResultsAfterNavigation() async throws {
         let container = try makeContainer()
         let gate = SuspendedRecognition()
-        let queue = RecognitionQueue(recognizeOffline: { _, _ in await gate.run() })
+        let queue = RecognitionQueue(recognize: { _, _ in await gate.run() })
         queue.maxConcurrent = 1
         let model = AutoScanViewModel(
             detectorProvider: { nil }, recognitionQueue: queue,
@@ -35,7 +35,7 @@ final class ScanNavigationTests: XCTestCase {
     func testStandardPhotoCroppingContinuesAfterNavigation() async throws {
         let container = try makeContainer()
         let crop = NavigationCrop()
-        let queue = RecognitionQueue(recognizeOffline: { _, _ in .lightningBolt })
+        let queue = RecognitionQueue(recognize: { _, _ in .lightningBolt })
         let model = AutoScanViewModel(
             detectorProvider: { nil }, recognitionQueue: queue,
             cropImage: { _, _ in await crop.run() }
@@ -58,7 +58,7 @@ final class ScanNavigationTests: XCTestCase {
         let app = AppModel()
         app.modelContext = container.mainContext
         let photo = NavigationPhoto()
-        let queue = RecognitionQueue(recognizeOffline: { _, _ in .lightningBolt })
+        let queue = RecognitionQueue(recognize: { _, _ in .lightningBolt })
         let model = AutoScanViewModel(
             detectorProvider: { nil }, recognitionQueue: queue,
             capturePhoto: { await photo.run() },

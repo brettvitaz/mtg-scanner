@@ -2,7 +2,7 @@
 
 ## Status
 Mostly obsolete (checked against the code on 2027-01-01). See
-[Table and photos of several cards](README.md#table-and-photos-of-several-cards).
+[Table](README.md#table).
 
 - Replaced: binder mode, `GridInterpolator` and the 3x3 grid. In photos, the card model finds every card, binder pages
   included ([#150](https://github.com/brettvitaz/mtg-scanner/pull/150)). The grid limit under "Negative" no longer applies.

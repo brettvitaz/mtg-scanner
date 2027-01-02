@@ -1,3 +1,4 @@
+import Observation
 import XCTest
 @testable import MTGScannerKit
 
@@ -21,6 +22,28 @@ final class CardPriceRefreshTests: XCTestCase {
         XCTAssertEqual(item.priceRetail, "1.50")
         XCTAssertEqual(item.priceBuy, "0.50")
         XCTAssertEqual(item.qtyBuying, 4)
+    }
+
+    func testAListGetsItsNewPricesInOneStep() async throws {
+        let model = try makeModel()
+        await model.updatePrices()
+        let items = (0..<20).map { _ in
+            CollectionItem(title: "Lightning Bolt", edition: "Set", scryfallId: bolt, priceRetail: "9.00")
+        }
+        let list = PriceWatcher(items: items)
+        await model.refreshPrices(for: items)
+        try await waitForScanCount { list.pricesAtFirstRedraw != nil }
+        XCTAssertEqual(list.pricesAtFirstRedraw, Array(repeating: "1.50", count: items.count))
+    }
+
+    func testUnlistedCardsLoseTheirOldPrice() async throws {
+        let model = try makeModel()
+        await model.updatePrices()
+        let items = [nil, "not-listed"].map {
+            CollectionItem(title: "Forest", edition: "Set", scryfallId: $0, priceRetail: "9.00")
+        }
+        await model.refreshPrices(for: items)
+        XCTAssertEqual(items.map(\.priceRetail), [nil, nil])
     }
 
     func testWithoutAPriceListSavedPricesStayAndOthersAreUnknown() async throws {
@@ -54,5 +77,21 @@ final class CardPriceRefreshTests: XCTestCase {
         let model = AppModel(preferences: defaults, priceStore: store)
         model.selectTab(.results)
         return model
+    }
+}
+
+/// Notes the prices that a list would show when it first redraws.
+@MainActor
+private final class PriceWatcher {
+    private(set) var pricesAtFirstRedraw: [String?]?
+    private let items: [CollectionItem]
+
+    init(items: [CollectionItem]) {
+        self.items = items
+        withObservationTracking {
+            for item in items { _ = item.priceRetail }
+        } onChange: {
+            Task { @MainActor in self.pricesAtFirstRedraw = self.items.map(\.priceRetail) }
+        }
     }
 }

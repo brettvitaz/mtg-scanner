@@ -70,13 +70,14 @@ extension CollectionItem {
         qtyBuying = nil
     }
 
+    /// Writes only what changed, because each write redraws every list that shows the card.
     @MainActor
     @discardableResult
     func apply(price: CardPrice, matching request: PriceFetchRequest) -> Bool {
         guard request.matches(self), !isDeleted else { return false }
-        priceRetail = price.priceRetail
-        priceBuy = price.priceBuy
-        qtyBuying = price.qtyBuying
+        if priceRetail != price.priceRetail { priceRetail = price.priceRetail }
+        if priceBuy != price.priceBuy { priceBuy = price.priceBuy }
+        if qtyBuying != price.qtyBuying { qtyBuying = price.qtyBuying }
         return true
     }
 }

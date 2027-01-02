@@ -43,6 +43,24 @@ actor CardKingdomPriceStore {
         try database?.price(scryfallId: scryfallId, finish: finish)
     }
 
+    /// Prices by item ID, all from the same list. Nil until a list is on the phone.
+    /// Unlisted cards get an empty price. Cards that can't be looked up are left out, so they keep the price they have.
+    func prices(for requests: [PriceFetchRequest]) -> [UUID: CardPrice]? {
+        guard let database else { return nil }
+        var prices = [UUID: CardPrice]()
+        for request in requests {
+            do {
+                let price = try request.scryfallId.flatMap {
+                    try database.price(scryfallId: $0, finish: request.finish)
+                }
+                prices[request.id] = price ?? .unlisted
+            } catch {
+                log.error("Price lookup failed: \(String(describing: error), privacy: .public)")
+            }
+        }
+        return prices
+    }
+
     /// A failed update keeps the last copy and is tried again later.
     func updateIfNeeded(now: Date = .now) async {
         let due = version.map { $0.checkedAt.addingTimeInterval(Self.checkInterval) } ?? .distantPast

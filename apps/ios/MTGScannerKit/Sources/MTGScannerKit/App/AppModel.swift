@@ -213,23 +213,19 @@ extension AppModel {
         PriceRefreshTrigger(itemIDs: items.map(\.id), priceListInstallCount: priceListInstallCount)
     }
 
+    /// Looks up every price first and then applies them without a pause, so a long list redraws once, not per card.
     func refreshPrices(for items: [CollectionItem]) async {
-        for item in items {
-            guard !Task.isCancelled else { return }
-            await refreshPrice(for: item)
+        guard let priceStore else { return }
+        let requests = items.map { PriceFetchRequest(item: $0) }
+        guard let prices = await priceStore.prices(for: requests), !Task.isCancelled else { return }
+        for (item, request) in zip(items, requests) {
+            guard let price = prices[request.id] else { continue }
+            item.apply(price: price, matching: request)
         }
     }
 
     func refreshPrice(for item: CollectionItem) async {
-        let request = PriceFetchRequest(item: item)
-        do {
-            guard let price = try await fetchPrice(scryfallId: request.scryfallId, finish: request.finish),
-                  !Task.isCancelled else { return }
-            item.apply(price: price, matching: request)
-        } catch {
-            guard !Task.isCancelled else { return }
-            print("[Prices] Refresh failed for \(request.name): \(error)")
-        }
+        await refreshPrices(for: [item])
     }
 }
 

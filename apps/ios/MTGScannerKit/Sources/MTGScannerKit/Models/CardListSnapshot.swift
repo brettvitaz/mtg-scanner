@@ -9,7 +9,6 @@ struct CardItemSnapshot: Equatable, Identifiable {
     let addedAt: Date
     var quantity: Int
     let resultScanJPEG: Data?
-    let originalRecognition: Data?
     var isPrintingUncertain: Bool
     let review: ScanReview?
 
@@ -22,7 +21,6 @@ struct CardItemSnapshot: Equatable, Identifiable {
         addedAt = item.addedAt
         quantity = item.quantity
         resultScanJPEG = item.resultScanJPEG
-        originalRecognition = item.originalRecognition
         isPrintingUncertain = item.isPrintingUncertain
         review = item.review
     }
@@ -62,7 +60,7 @@ struct CardItemSnapshot: Equatable, Identifiable {
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.id == rhs.id && lhs.quantity == rhs.quantity && lhs.addedAt == rhs.addedAt
             && lhs.card.foil == rhs.card.foil && lhs.printingMetadata == rhs.printingMetadata
-            && lhs.resultScanJPEG == rhs.resultScanJPEG && lhs.originalRecognition == rhs.originalRecognition
+            && lhs.resultScanJPEG == rhs.resultScanJPEG
             && lhs.isPrintingUncertain == rhs.isPrintingUncertain && lhs.review == rhs.review
             && lhs.priceRetail == rhs.priceRetail
             && lhs.priceBuy == rhs.priceBuy && lhs.qtyBuying == rhs.qtyBuying
@@ -77,7 +75,6 @@ struct CardItemSnapshot: Equatable, Identifiable {
         item.addedAt = addedAt
         item.quantity = quantity
         item.resultScanJPEG = resultScanJPEG
-        item.originalRecognition = originalRecognition
         item.isPrintingUncertain = isPrintingUncertain
         item.isNameUncertain = card.isNameUncertain
         item.isFoilAssumed = card.isFoilAssumed

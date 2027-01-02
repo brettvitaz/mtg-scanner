@@ -131,9 +131,7 @@ final class CardDetailViewModel {
         let isRefresh = cardPrice != nil
         if !isRefresh { isLoadingPrice = true }
         do {
-            let price = try await appModel.fetchPrice(
-                name: name, scryfallId: scryfallId, isFoil: requestedFoil
-            )
+            let price = try await appModel.fetchPrice(scryfallId: scryfallId, isFoil: requestedFoil)
             guard matchesPriceRequest(name: name, printing: requestedPrinting, foil: requestedFoil) else { return }
             cardPrice = price
         } catch {

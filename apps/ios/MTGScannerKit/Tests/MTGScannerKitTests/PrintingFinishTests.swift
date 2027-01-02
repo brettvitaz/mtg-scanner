@@ -99,7 +99,7 @@ final class PrintingFinishTests: XCTestCase {
     }
 
     private func savedGuess(isFoilAssumed: Bool) throws -> (item: CollectionItem, context: ModelContext) {
-        let schema = Schema([CollectionItem.self, CardCollection.self, Deck.self, RecognitionFeedbackEvent.self])
+        let schema = Schema([CollectionItem.self, CardCollection.self, Deck.self])
         let container = try ModelContainer(
             for: schema, configurations: ModelConfiguration(schema: schema, isStoredInMemoryOnly: true))
         containers.append(container)

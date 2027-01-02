@@ -56,9 +56,6 @@ struct ScanView: View {
         .toolbarColorScheme(.dark, for: .tabBar)
         .onAppear(perform: onAppearHandler)
         .onDisappear(perform: onDisappearHandler)
-        .onChange(of: appModel.apiBaseURL) { _, url in
-            autoScanViewModel.apiBaseURL = url
-        }
         .onChange(of: appModel.modelContext) { _, ctx in
             autoScanViewModel.modelContext = ctx
         }
@@ -67,9 +64,6 @@ struct ScanView: View {
         }
         .onChange(of: appModel.autoScanConfidenceThreshold) { _, conf in
             autoScanViewModel.presenceTracker.confidenceThreshold = Float(conf)
-        }
-        .onChange(of: appModel.maxConcurrentUploads) { _, count in
-            autoScanViewModel.recognitionQueue.maxConcurrent = count
         }
 #if DEBUG
         .onChange(of: appModel.debugSaveRawCapturesToPhotoLibrary) { _, isEnabled in
@@ -135,10 +129,8 @@ struct ScanView: View {
         autoScanViewModel.appModel = appModel
         autoScanViewModel.captureCoordinator = captureCoordinator
         autoScanViewModel.modelContext = appModel.modelContext
-        autoScanViewModel.apiBaseURL = appModel.apiBaseURL
         autoScanViewModel.captureDelay = appModel.autoScanCaptureDelay
         autoScanViewModel.presenceTracker.confidenceThreshold = Float(appModel.autoScanConfidenceThreshold)
-        autoScanViewModel.recognitionQueue.maxConcurrent = appModel.maxConcurrentUploads
         autoScanViewModel.updateMotionBurstConfiguration(motionBurstConfiguration)
 #if DEBUG
         autoScanViewModel.debugSaveRawCapturesToPhotoLibrary = appModel.debugSaveRawCapturesToPhotoLibrary
@@ -181,7 +173,6 @@ struct ScanView: View {
             image: autoScanViewModel.lastCroppedImage,
             showsThumbnail: showsThumbnail,
             onCancel: autoScanViewModel.cancelRecognition,
-            onRetryFailed: autoScanViewModel.recognitionQueue.retryFailed,
             onClearFailed: autoScanViewModel.recognitionQueue.clearFailed
         )
     }

@@ -1,25 +1,16 @@
 import Foundation
 import SwiftData
 import SwiftUI
-import UIKit
-import UniformTypeIdentifiers
 
 @MainActor
 @Observable
 public final class AppModel {
-    var latestResult: RecognitionResult = .sample
     var corrections: [UUID: CardCorrection] = [:]
 
     /// SwiftData model context, set after app launch.
     public var modelContext: ModelContext?
-    var apiBaseURL: String {
-        didSet { persistAPIBaseURL() }
-    }
     var showRecognitionNotifications: Bool {
         didSet { preferences.set(showRecognitionNotifications, forKey: "show_recognition_notifications") }
-    }
-    var onDeviceCropEnabled: Bool {
-        didSet { persistOnDeviceCrop() }
     }
     /// Whether lists sent to Card Kingdom may carry printings. When off, they carry names and quantities.
     var sendsExactPrintings: Bool {
@@ -42,9 +33,6 @@ public final class AppModel {
     var autoScanConfidenceThreshold: Double {
         didSet { preferences.set(autoScanConfidenceThreshold, forKey: autoScanConfidenceKey) }
     }
-    var maxConcurrentUploads: Int {
-        didSet { preferences.set(maxConcurrentUploads, forKey: maxConcurrentUploadsKey) }
-    }
     var motionBurstPreset: MotionBurstPreset {
         didSet { preferences.set(motionBurstPreset.rawValue, forKey: motionBurstPresetKey) }
     }
@@ -57,38 +45,23 @@ public final class AppModel {
     var exposureBias: Double {
         didSet { preferences.set(exposureBias, forKey: exposureBiasKey) }
     }
-    var isRecognizing = false
-    var statusMessage = "Point camera at cards to scan."
-    var lastUploadedFilename: String?
-    /// Crops detected during the last capture, for display in the preview.
-    var lastDetectedCrops: [UIImage] = []
-    var shouldShowResults = false
     private(set) var selectedTab = AppTab.table
     private(set) var newlyScannedCardCount = 0
     /// Navigation path for the Results tab — reset to dismiss detail views.
     var resultsNavigationPath = NavigationPath()
-    /// When true, shows a connection-unavailable alert.
-    var showConnectionAlert = false
-    var connectionAlertMessage = ""
     let deleteUndo = CardDeleteUndoStore()
 
     /// Torch level to restore when returning to scan view (same session only, not persisted)
     var lastTorchLevel: Float = 0
 
-    let feedbackUploader: RecognitionFeedbackUploader
-    private let apiClient = APIClient()
-    private let cropService = CardCropService()
     private let cardData: OfflinePrintings
     private let correctionsStoreKey = "card_corrections"
-    private let apiBaseURLStoreKey = "api_base_url"
-    private let onDeviceCropStoreKey = "on_device_crop_enabled"
     private let sendsExactPrintingsKey = "card_kingdom_send_exact_printings"
 #if DEBUG
     private let debugSaveRawCapturesKey = "debug_save_raw_captures_to_photo_library"
 #endif
     private let autoScanCaptureDelayKey = "auto_scan_capture_delay"
     private let autoScanConfidenceKey = "auto_scan_confidence_threshold"
-    private let maxConcurrentUploadsKey = "max_concurrent_uploads"
     private let motionBurstPresetKey = "motion_burst_preset"
     private let motionBurstMotionThresholdKey = "motion_burst_motion_threshold"
     private let motionBurstMinPeakThresholdKey = "motion_burst_min_peak_threshold"
@@ -97,7 +70,7 @@ public final class AppModel {
     private let preferences: UserDefaults
 
     private let priceStore: CardKingdomPriceStore?
-    /// When Card Kingdom made the price list in use. Nil when prices come from the server.
+    /// When Card Kingdom made the price list in use. Nil until there is one.
     private(set) var pricesUpdatedAt: Date?
     /// Changes when a new price list arrives, so open screens know to refresh.
     private(set) var priceListInstallCount = 0
@@ -105,23 +78,18 @@ public final class AppModel {
     /// Tests and previews leave `downloadsPrices` off, so they never reach Card Kingdom's site.
     public convenience init(preferences: UserDefaults = .standard, downloadsPrices: Bool = false) {
         self.init(
-            feedbackUploader: RecognitionFeedbackUploader(), preferences: preferences,
-            priceStore: downloadsPrices ? CardKingdomPriceStore() : nil
+            preferences: preferences, priceStore: downloadsPrices ? CardKingdomPriceStore() : nil
         )
     }
 
     init(
-        feedbackUploader: RecognitionFeedbackUploader, preferences: UserDefaults = .standard,
-        priceStore: CardKingdomPriceStore? = nil, cardData: OfflinePrintings = .shared
+        preferences: UserDefaults = .standard, priceStore: CardKingdomPriceStore?, cardData: OfflinePrintings = .shared
     ) {
         self.cardData = cardData
         self.priceStore = priceStore
-        self.feedbackUploader = feedbackUploader
         self.preferences = preferences
         self.showRecognitionNotifications =
             preferences.object(forKey: "show_recognition_notifications") as? Bool ?? true
-        self.apiBaseURL = preferences.string(forKey: apiBaseURLStoreKey) ?? AppConfig.defaultAPIBaseURL
-        self.onDeviceCropEnabled = preferences.object(forKey: onDeviceCropStoreKey) as? Bool ?? true
         self.sendsExactPrintings = preferences.bool(forKey: sendsExactPrintingsKey)
 #if DEBUG
         self.debugSaveRawCapturesToPhotoLibrary =
@@ -131,8 +99,6 @@ public final class AppModel {
         self.autoScanCaptureDelay = Self.clampAutoScanCaptureDelay(storedDelay)
         let storedConf = preferences.double(forKey: autoScanConfidenceKey)
         self.autoScanConfidenceThreshold = Self.clampAutoScanConfidence(storedConf)
-        let storedConcurrent = preferences.integer(forKey: maxConcurrentUploadsKey)
-        self.maxConcurrentUploads = Self.clampMaxConcurrentUploads(storedConcurrent)
         let storedPreset = preferences.string(forKey: motionBurstPresetKey)
         self.motionBurstPreset = MotionBurstPreset(rawValue: storedPreset ?? "") ?? .balanced
         let storedMotionThreshold = preferences.double(forKey: motionBurstMotionThresholdKey)
@@ -146,11 +112,6 @@ public final class AppModel {
         let storedBias = preferences.object(forKey: exposureBiasKey) as? Double
         self.exposureBias = storedBias ?? 0.0
         loadCorrections()
-    }
-
-    public func retryRecognitionFeedback() async {
-        guard let modelContext else { return }
-        await feedbackUploader.retry(context: modelContext)
     }
 
     // MARK: - Results badge
@@ -174,143 +135,6 @@ public final class AppModel {
         selectedTab = tab
         if tab == .results { newlyScannedCardCount = 0 }
     }
-
-    // MARK: - Recognition entry points
-
-    /// Recognise cards in a single image (camera capture or photo library).
-    ///
-    /// Flow:
-    /// 1. Run on-device crop detection.
-    /// 2. If ≥1 usable crop found → upload to batch endpoint.
-    /// 3. Otherwise → fall back to single-image endpoint.
-    func recognizeImage(data: Data, filename: String, contentType: String) async {
-        guard let uiImage = UIImage(data: data) else {
-            statusMessage = "Could not decode image for detection."
-            return
-        }
-        let supportedContentTypes = UTType(mimeType: contentType).map { [$0] } ?? []
-        guard let payload = RecognitionImagePayload.importedPhoto(
-            data: data,
-            image: uiImage,
-            supportedContentTypes: supportedContentTypes
-        ) else {
-            statusMessage = "Failed to prepare image for upload."
-            return
-        }
-        await recognizeImage(payload: payload, filename: filename)
-    }
-
-    /// Recognise cards from a UIImage directly (avoids Data round-trip for camera captures).
-    ///
-    /// When `onDeviceCropEnabled` is true, runs on-device detection first and uploads
-    /// crops to the batch endpoint. When false, sends the full image to the single-image endpoint.
-    func recognizeImage(image: UIImage, filename: String) async {
-        guard let payload = RecognitionImagePayload.generatedJPEG(from: image) else {
-            statusMessage = "Failed to encode image."
-            return
-        }
-        await recognizeImage(payload: payload, filename: filename)
-    }
-
-    private func recognizeImage(payload: RecognitionImagePayload, filename: String) async {
-        resultsNavigationPath = NavigationPath()
-
-        do {
-            try await apiClient.checkHealth(baseURL: apiBaseURL)
-        } catch {
-            connectionAlertMessage = "Cannot reach the server at \(apiBaseURL). Check your connection and API settings."
-            showConnectionAlert = true
-            return
-        }
-
-        isRecognizing = true
-        lastDetectedCrops = []
-        lastUploadedFilename = filename
-
-        if onDeviceCropEnabled {
-            statusMessage = "Detecting cards…"
-            let cropResult = await cropService.detectAndCrop(image: payload.displayImage)
-            lastDetectedCrops = cropResult.crops
-            if !cropResult.crops.isEmpty {
-                await recognizeViaBatch(crops: cropResult.crops, baseFilename: filename)
-            } else {
-                await uploadFullImage(payload: payload, filename: filename)
-            }
-        } else {
-            statusMessage = "Uploading full image…"
-            await uploadFullImage(payload: payload, filename: filename)
-        }
-
-        isRecognizing = false
-        persistRecognizedCards()
-        shouldShowResults = true
-    }
-
-    // MARK: - Private recognition helpers
-
-    private func uploadFullImage(payload: RecognitionImagePayload, filename: String) async {
-        await recognizeViaSingleImage(data: payload.uploadData, filename: filename, contentType: payload.contentType)
-    }
-
-    private func recognizeViaBatch(crops: [UIImage], baseFilename: String) async {
-        let stem = (baseFilename as NSString).deletingPathExtension
-        var cropPairs: [(data: Data, filename: String)] = []
-        for (i, crop) in crops.enumerated() {
-            guard let payload = RecognitionImagePayload.generatedJPEG(from: crop) else { continue }
-            let ext = payload.preferredFilenameExtension
-            cropPairs.append((data: payload.uploadData, filename: "\(stem)-crop-\(i).\(ext)"))
-        }
-
-        guard !cropPairs.isEmpty else {
-            // All crop encodings failed — fall back.
-            statusMessage = "Crop encoding failed, uploading full image…"
-            return
-        }
-
-        statusMessage = "Uploading \(cropPairs.count) crop(s)…"
-
-        do {
-            latestResult = try await apiClient.recognizeBatch(
-                crops: cropPairs,
-                baseURL: apiBaseURL
-            )
-            statusMessage = "Recognition finished (\(cropPairs.count) crop(s)). Open Results to inspect."
-        } catch {
-            statusMessage = "Batch recognition failed: \(error.localizedDescription)"
-        }
-    }
-
-    private func recognizeViaSingleImage(data: Data, filename: String, contentType: String) async {
-        statusMessage = "Uploading full image…"
-
-        do {
-            latestResult = try await apiClient.recognizeImage(
-                data: data,
-                filename: filename,
-                contentType: contentType,
-                baseURL: apiBaseURL
-            )
-            statusMessage = "Recognition finished. Open Results to inspect the response."
-        } catch {
-            statusMessage = "Recognition failed: \(error.localizedDescription)"
-        }
-    }
-
-    // MARK: - Persistence
-
-    /// Insert recognized cards into SwiftData as inbox items (no collection or deck).
-    func persistRecognizedCards() {
-        guard let modelContext else { return }
-        for card in latestResult.cards {
-            let correction = corrections[card.id]
-            let item = CollectionItem(from: card, correction: correction)
-            item.attachResultEvidence(from: card)
-            // A card corrected before saving is confirmed.
-            item.isPrintingUncertain = correction == nil && RecognizedCard.isLowConfidence(card.confidence)
-            modelContext.insert(item)
-        }
-    }
-
 }
 
 // MARK: - UserDefaults Clamping
@@ -324,11 +148,6 @@ private extension AppModel {
     static func clampAutoScanConfidence(_ value: Double) -> Double {
         guard value > 0 else { return 0.5 }
         return min(max(value, 0.3), 0.9)
-    }
-
-    static func clampMaxConcurrentUploads(_ value: Int) -> Int {
-        guard value > 0 else { return 2 }
-        return min(max(value, 1), 6)
     }
 
     static func clampMotionBurstMotionThreshold(_ value: Double) -> Double {
@@ -381,24 +200,9 @@ extension AppModel {
         priceListInstallCount = await priceStore.installCount
     }
 
-    /// With a local price list, only the exact printing counts, never another one of the same name.
-    /// A card that isn't listed gets an empty price, as from the server, so an old one is cleared.
-    func fetchPrice(name: String, scryfallId: String?, isFoil: Bool) async throws -> CardPrice {
-        if let price = try await localPrice(scryfallId: scryfallId, isFoil: isFoil) { return price }
-        do {
-            let price = try await apiClient.fetchPrice(
-                name: name, scryfallId: scryfallId, isFoil: isFoil, baseURL: apiBaseURL
-            )
-            // A list that arrived during the request replaces the server's answer, or its failure.
-            return try await localPrice(scryfallId: scryfallId, isFoil: isFoil) ?? price
-        } catch {
-            guard let price = try await localPrice(scryfallId: scryfallId, isFoil: isFoil) else { throw error }
-            return price
-        }
-    }
-
-    /// Nil until a price list is on the phone.
-    private func localPrice(scryfallId: String?, isFoil: Bool) async throws -> CardPrice? {
+    /// Nil until a price list is on the phone. Only the exact printing counts, never another one of the same name.
+    /// A card that isn't listed gets an empty price, so an old one is cleared.
+    func fetchPrice(scryfallId: String?, isFoil: Bool) async throws -> CardPrice? {
         guard let priceStore, await priceStore.hasPrices else { return nil }
         guard let scryfallId else { return .unlisted }
         return try await priceStore.price(scryfallId: scryfallId, isFoil: isFoil) ?? .unlisted
@@ -419,10 +223,8 @@ extension AppModel {
     func refreshPrice(for item: CollectionItem) async {
         let request = PriceFetchRequest(item: item)
         do {
-            let price = try await fetchPrice(
-                name: request.name, scryfallId: request.scryfallId, isFoil: request.isFoil
-            )
-            guard !Task.isCancelled else { return }
+            guard let price = try await fetchPrice(scryfallId: request.scryfallId, isFoil: request.isFoil),
+                  !Task.isCancelled else { return }
             item.apply(price: price, matching: request)
         } catch {
             guard !Task.isCancelled else { return }
@@ -443,21 +245,9 @@ extension AppModel {
         corrections[card.id] ?? CardCorrection(from: card)
     }
 
-    func resetAPIBaseURL() {
-        apiBaseURL = AppConfig.defaultAPIBaseURL
-    }
-
     private func persistCorrections() {
         guard let data = try? JSONEncoder().encode(corrections) else { return }
         preferences.set(data, forKey: correctionsStoreKey)
-    }
-
-    private func persistAPIBaseURL() {
-        preferences.set(apiBaseURL, forKey: apiBaseURLStoreKey)
-    }
-
-    private func persistOnDeviceCrop() {
-        preferences.set(onDeviceCropEnabled, forKey: onDeviceCropStoreKey)
     }
 
     private func loadCorrections() {

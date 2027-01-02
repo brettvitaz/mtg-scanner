@@ -85,7 +85,7 @@ public struct CardListPricingFixtureView: View {
             NavigationStack { CollectionDetailView(collection: collection) }
         case "pricing-deck", "undo-deck": NavigationStack { DeckDetailView(deck: deck) }
         case "selection-results", "selection-collection", "selection-deck":
-            RootTabView().task { appModel.shouldShowResults = true }
+            RootTabView().task { appModel.selectTab(.results) }
         case "send-card-kingdom":
             NavigationStack {
                 CardKingdomSendView(
@@ -94,7 +94,7 @@ public struct CardListPricingFixtureView: View {
                 )
             }
         case "undo-navigation":
-            RootTabView().task { appModel.shouldShowResults = true }
+            RootTabView().task { appModel.selectTab(.results) }
         case "card-row-preview":
             GeometryReader { geometry in
                 let size = CardRowPreview.size(in: geometry.size)

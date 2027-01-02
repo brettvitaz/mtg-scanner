@@ -162,7 +162,7 @@ final class CardFilterSortTests: XCTestCase {
         let filter = CardFilterState()
         filter.lowConfidenceOnly = true
         XCTAssertEqual(filter.apply(to: [item]).count, 1)
-        item.apply(printing: CardPrinting(card: item.toRecognizedCard()), foil: item.foil)
+        item.apply(printing: CardPrinting(card: item.toRecognizedCard()), finish: item.finish)
         XCTAssertTrue(filter.apply(to: [item]).isEmpty)
     }
 

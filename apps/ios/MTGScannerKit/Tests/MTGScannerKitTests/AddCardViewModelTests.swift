@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import MTGScannerKit
 
@@ -33,6 +34,54 @@ final class AddCardViewModelTests: XCTestCase {
             colorIdentity: "R",
             finishes: finishes
         )
+    }
+
+    // MARK: - Last page
+
+    @MainActor
+    func testTheLastPageSaysWhatItDoesAndConfirmsOnceWithACheckMark() async throws {
+        let printing = makePrinting()
+        var picked: [CardPrinting] = []
+        var added: [String] = []
+        // Outside its sheet, the page keeps only a view model that it was given.
+        let change = AddCardView(initialFinish: .nonFoil, viewModel: AddCardViewModel()) { card, _ in
+            picked.append(card)
+        }
+        try await confirm(change, printing, title: "Change Card", button: "Use Card")
+        let addToCollection = AddCardView(viewModel: AddCardViewModel()) { added.append($0.title) }
+        try await confirm(addToCollection, printing, title: "Add to Collection", button: "Add")
+        let addToDeck = AddCardView(confirmTitle: "Add to Deck", viewModel: AddCardViewModel()) {
+            added.append($0.title)
+        }
+        try await confirm(addToDeck, printing, title: "Add to Deck", button: "Add")
+        XCTAssertEqual(picked, [printing])
+        XCTAssertEqual(added, [printing.name, printing.name])
+    }
+
+    @MainActor
+    private func confirm(
+        _ sheet: AddCardView, _ printing: CardPrinting, title: String, button name: String
+    ) async throws {
+        let window = makeScanCountWindow(view: NavigationStack { sheet.confirmView(printing: printing) })
+        defer { closeScanCountWindow(window) }
+        var button: UIBarButtonItem?
+        try await waitForResult {
+            button = navigationItem(in: window).map(trailingBarButtons)?.first { $0.title == name }
+            return button != nil
+        }
+        XCTAssertEqual(navigationItem(in: window)?.title, title)
+        XCTAssertNotNil(button?.image, "A check mark instead of the words")
+        // A quick second tap must not add another card.
+        for _ in 0..<2 { try activateToolbarButton(XCTUnwrap(button)) }
+    }
+
+    @MainActor
+    private func navigationItem(in window: UIWindow) -> UINavigationItem? {
+        func find(in view: UIView) -> UINavigationBar? {
+            view as? UINavigationBar ?? view.subviews.lazy.compactMap(find).first
+        }
+        window.layoutIfNeeded()
+        return find(in: window)?.topItem
     }
 
     // MARK: - filteredPrintings
@@ -171,5 +220,21 @@ final class AddCardViewModelTests: XCTestCase {
         XCTAssertTrue(printing.hasNonFoil)
         XCTAssertFalse(printing.isFoilOnly)
         XCTAssertFalse(printing.isNonFoilOnly)
+    }
+
+    // MARK: - Etched
+
+    @MainActor
+    func testAnEtchedCopyIsAddedApartFromFoil() {
+        let model = AddCardViewModel()
+        model.treatments = FoilTreatments(lists: [FoilTreatments.etchedChoiceKey: ["abc-123"]])
+        model.isEtched = true
+        XCTAssertFalse(model.hasEtchedChoice(for: makePrinting()), "Non-foil has no choice")
+        XCTAssertEqual(model.buildCollectionItem(from: makePrinting()).finish, .nonFoil)
+        model.isFoil = true
+        XCTAssertTrue(model.hasEtchedChoice(for: makePrinting()))
+        XCTAssertEqual(model.buildCollectionItem(from: makePrinting()).finish, .etched)
+        model.treatments = FoilTreatments(lists: [:])
+        XCTAssertEqual(model.buildCollectionItem(from: makePrinting()).finish, .foil, "Not sold etched")
     }
 }

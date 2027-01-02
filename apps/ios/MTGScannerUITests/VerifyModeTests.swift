@@ -92,6 +92,22 @@ final class VerifyModeTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Counterspell"].exists)
     }
 
+    func testEtchedCanBeChosenWhereAPrintingIsSoldBothWays() {
+        let app = XCUIApplication()
+        showFixture("foil-marks", in: app)
+        let finish = app.buttons["verify-finish"]
+        XCTAssertTrue(finish.waitForExistence(timeout: 5))
+        XCTAssertEqual(finish.value as? String, "Foil")
+        finish.tap()
+        let etched = app.buttons["Etched foil"]
+        XCTAssertTrue(etched.waitForExistence(timeout: 5))
+        attachScreenshot(of: app, named: "finish-menu")
+        etched.tap()
+        expectation(for: NSPredicate(format: "value == 'Etched foil'"), evaluatedWith: finish)
+        waitForExpectations(timeout: 5)
+        attachScreenshot(of: app, named: "finish-etched")
+    }
+
     func testUndoKeepsACorrectedFinish() {
         let app = launchResults()
         defer { app.terminate() }
@@ -119,8 +135,7 @@ final class VerifyModeTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Retail, $34.99"].exists)
         XCTAssertTrue(app.staticTexts["Buylist, $28.00"].exists)
         let frame = picture.frame
-        app.buttons["verify-more"].tap()
-        app.buttons["verify-delete"].tap()
+        chooseMore("Delete Card", in: app)
         XCTAssertTrue(name("Counterspell", in: app).waitForExistence(timeout: 5))
         XCTAssertTrue(picture.waitForExistence(timeout: 10))
         XCTAssertEqual(picture.frame.midY, frame.midY, accuracy: 1)
@@ -207,29 +222,6 @@ final class VerifyModeTests: XCTestCase {
         XCTAssertTrue(rowsAreDark, "The rows stayed light on a dark page")
     }
 
-    private func waitForDark(in app: XCUIApplication, at spot: (XCUIApplication) -> CGPoint) throws -> Bool {
-        let point = spot(app)
-        let deadline = Date(timeIntervalSinceNow: 15)
-        repeat {
-            if try brightness(at: point, in: app) < 0.4 { return true }
-        } while Date() < deadline
-        return false
-    }
-
-    private func brightness(at point: CGPoint, in app: XCUIApplication) throws -> CGFloat {
-        let image = try XCTUnwrap(app.screenshot().image.cgImage)
-        let scale = CGFloat(image.width) / app.frame.width
-        let spot = CGRect(x: point.x * scale, y: point.y * scale, width: 4, height: 4)
-        let sample = try XCTUnwrap(image.cropping(to: spot))
-        var pixel = [UInt8](repeating: 0, count: 4)
-        let context = CGContext(
-            data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
-            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-        )
-        try XCTUnwrap(context).draw(sample, in: CGRect(x: 0, y: 0, width: 1, height: 1))
-        return CGFloat(pixel[0]) / 255
-    }
-
     func testAnUncertainCardSaysHowLikelyItIsUntilItIsDecided() {
         let app = launchResults()
         defer { app.terminate() }
@@ -282,8 +274,7 @@ final class VerifyModeTests: XCTestCase {
         let app = launchResults()
         defer { app.terminate() }
         openVerify(in: app)
-        app.buttons["verify-more"].tap()
-        app.buttons["verify-change-card"].tap()
+        chooseMore("Change Card", in: app)
         let field = app.textFields["Card name"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
@@ -301,6 +292,13 @@ final class VerifyModeTests: XCTestCase {
             .withOffset(CGVector(dx: start.x, dy: start.y))
         origin.press(forDuration: 0, thenDragTo: origin.withOffset(distance),
                      withVelocity: .fast, thenHoldForDuration: 0)
+    }
+
+    /// From iOS 27 on, the system makes the menu, with its own identifier and none for the actions in it.
+    private func chooseMore(_ action: String, in app: XCUIApplication) {
+        let more = NSPredicate(format: "identifier IN {'verify-more', 'OverflowBarButtonItem'}")
+        app.navigationBars.buttons.matching(more).firstMatch.tap()
+        app.buttons[action].tap()
     }
 
     private func openVerify(in app: XCUIApplication) {
@@ -325,5 +323,30 @@ final class VerifyModeTests: XCTestCase {
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
+    }
+}
+
+extension VerifyModeTests {
+    private func waitForDark(in app: XCUIApplication, at spot: (XCUIApplication) -> CGPoint) throws -> Bool {
+        let point = spot(app)
+        let deadline = Date(timeIntervalSinceNow: 15)
+        repeat {
+            if try brightness(at: point, in: app) < 0.4 { return true }
+        } while Date() < deadline
+        return false
+    }
+
+    private func brightness(at point: CGPoint, in app: XCUIApplication) throws -> CGFloat {
+        let image = try XCTUnwrap(app.screenshot().image.cgImage)
+        let scale = CGFloat(image.width) / app.frame.width
+        let spot = CGRect(x: point.x * scale, y: point.y * scale, width: 4, height: 4)
+        let sample = try XCTUnwrap(image.cropping(to: spot))
+        var pixel = [UInt8](repeating: 0, count: 4)
+        let context = CGContext(
+            data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        )
+        try XCTUnwrap(context).draw(sample, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        return CGFloat(pixel[0]) / 255
     }
 }

@@ -5,14 +5,16 @@ cards currently visible after searching and filtering. Buylist is Card Kingdom�
 listed offer to buy a card; Retail is its selling price. The same terminology is
 used in rows, details, sorting, and price filters.
 
-Retail appears above Buylist, matching the card rows. Sort and Filter are vertically
-centered beside the totals in a compact header, wrapping when screen width or text size
-requires it. **More options → Show price totals** hides them and restores the original
-count layout. This preference is shared across the three screens and survives
-relaunch. The summary is hidden while selecting cards. Below the totals, **Prices from**
+The count of cards and the totals are the first row of the list, so they scroll away with
+it, and wrap when screen width or text size requires it. **More options → Show price totals**
+hides the totals and leaves the count. This preference is shared across the three screens and
+survives relaunch. The totals are hidden while selecting cards. Below the count, **Prices from**
 says when Card Kingdom made the price list in use. Card details and Settings show it too.
 
-Missing prices are excluded and incomplete totals are marked **Partial**.
+The **Sort and Filter** button at the top is blue while a filter is on. Its menu sets the order,
+opens the filters, and resets them without changing the search or the order.
+
+Missing prices are excluded, and **Some cards have no price** appears below incomplete totals.
 VoiceOver includes the number of priced copies. No available prices displays a
 dash; no matching cards displays zero. Buying limits do not cap valuation totals.
 
@@ -55,21 +57,28 @@ Reopening loads committed bounds.
 
 `CardKingdomPriceStore` keeps Card Kingdom’s public price list on the phone, so prices
 work without a signal. The app checks for a new list when the last check is
-more than a day old, and downloads it (about 48 MB) only if it has changed. This uses
-Wi-Fi only, not cellular, hotspots or Low Data Mode. A failed update keeps the last list
-and is tried again after 30 minutes at the earliest.
+more than a day old, and downloads it (about 48 MB) only if it has changed. This works
+on Wi-Fi and mobile data, but not in Low Data Mode. With “Download Only on Wi-Fi” on in
+Settings (off by default), it skips mobile data and personal hotspots. A failed update
+keeps the last list and is tried again after 30 minutes at the earliest, or right away once
+that setting is turned off. If a whole list arrives but can’t be read, the next try is a day
+later, also after a restart, so a changed format doesn’t use up mobile data.
 
 Checks happen when the app opens, when it returns to the foreground, and on switching
-tabs, but never while Table or Station is open, so an update can’t start while the camera
-is in use. An update that is already running continues if the user goes back to the camera.
-Someone who only ever opens the capture tabs gets no new prices until they open another tab.
+tabs, also to Table or Station. An update that is already running continues when the user
+switches tabs.
 
 Lists refresh prices and buying quantities on entry, after printing or foil identity
 changes, and when a new price list arrives while they are open. So does an open card. The
-Send to Card Kingdom page keeps the totals it opened with.
+Send to Card Kingdom page keeps the totals it opened with. A refresh looks up all prices
+first, then writes only the changed ones in one step. Each separate write redraws the whole
+list. Before this, one new scan with 500 cards in Results kept the app busy for over 30 seconds,
+measured in the simulator with Table open.
 
 With a list on the phone, only the exact printing counts. A card that isn’t in the list, or
 has no Scryfall ID, loses its saved price, so an old price never sits under a newer date.
+An etched copy has its own price, and none until the next price list arrives after the update
+that added the choice.
 Until the first list has been downloaded, new cards show no price, and cards that already
 have one keep it. Results for an old identity or a deleted item are discarded.
 
@@ -111,6 +120,7 @@ remembered. Turning the setting on starts from exact printing again:
 
 - **Exact printing** (default), such as `4 Plains [M20] 261 *F*`. If a finish is
   unavailable, CK may use another. A card with no known set or an uncertain printing goes
-  by name only, and the review counts those. The app records foil but not etched foil, so `*E*` is never sent.
+  by name only, and the review counts those. Etched copies are sent
+  as `*E*`: those marked as etched, and those of a printing that comes only in etched.
 - **Card name**, such as `4 Ancient Den`. CK chooses the printing and finish, so the
   review tells the user to check each one.

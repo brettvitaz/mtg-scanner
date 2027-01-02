@@ -41,6 +41,20 @@ final class CardEditDraftTests: XCTestCase {
         XCTAssertFalse(draft.hasChanges)
     }
 
+    func testChangingOnlyEtchedIsAChange() async {
+        var card = RecognizedCard(title: "A", edition: "Set", foil: true, scryfallId: "a")
+        let foil = CardEditDraft(card: card)
+        foil.isEtched = true
+        XCTAssertTrue(foil.hasChanges)
+        await foil.loadFinishes { _, _ in "foil,etched" }
+        XCTAssertTrue(foil.hasChanges, "Loading finishes must not hide the user's change")
+        card.isEtched = true
+        let etched = CardEditDraft(card: card)
+        XCTAssertFalse(etched.hasChanges)
+        etched.isEtched = false
+        XCTAssertTrue(etched.hasChanges)
+    }
+
     func testAnotherPrintingIsAChangeAndTheSameOneIsNot() {
         let same = CardEditDraft(card: RecognizedCard(title: "A", edition: "Set", foil: false, scryfallId: "bolt"))
         // The printing list has more details than the stored card.
@@ -210,6 +224,52 @@ final class CardEditDraftTests: XCTestCase {
         item.foil = true
         XCTAssertFalse(request.matches(item))
     }
+
+    func testEtchedIsSavedAndClearsTheFoilPrice() throws {
+        let context = try context()
+        let item = CollectionItem(from: printing(), foil: true, quantity: 1)
+        context.insert(item)
+        item.priceRetail = "3.00"
+        let treatments = FoilTreatments(lists: [FoilTreatments.etchedChoiceKey: ["bolt"]])
+        let draft = CardEditDraft(card: item.toRecognizedCard(), treatments: treatments)
+        XCTAssertTrue(draft.hasEtchedChoice)
+        draft.isEtched = true
+        XCTAssertTrue(draft.save(item: item, context: context, merge: false))
+        XCTAssertEqual(item.finish, .etched)
+        XCTAssertNil(item.priceRetail)
+        let later = CardEditDraft(card: item.toRecognizedCard(), treatments: FoilTreatments(lists: [:]))
+        XCTAssertTrue(later.save(item: item, context: context, merge: false))
+        XCTAssertEqual(item.finish, .etched, "Older card data must not undo the choice")
+        later.select(printing("Shock"), foil: true)
+        XCTAssertFalse(later.hasEtchedChoice)
+        XCTAssertTrue(later.save(item: item, context: context, merge: false))
+        XCTAssertEqual(item.finish, .foil)
+    }
+
+    func testChoosingTheSamePrintingAgainKeepsEtched() {
+        let item = CollectionItem(from: printing(), foil: true, quantity: 1)
+        item.isEtched = true
+        let draft = CardEditDraft(card: item.toRecognizedCard())
+        draft.select(printing(), finish: draft.finishToKeep)
+        XCTAssertEqual(draft.finish, .etched)
+        draft.correct(to: printing())
+        XCTAssertEqual(draft.finish, .etched)
+    }
+
+    func testAnEtchedDraftFindsOnlyEtchedDuplicates() {
+        let collection = CardCollection(name: "Collection")
+        let foil = CollectionItem(from: printing(), foil: true, quantity: 1)
+        let etched = CollectionItem(from: printing(), foil: true, quantity: 1)
+        etched.isEtched = true
+        let item = CollectionItem(from: printing(), foil: false, quantity: 1)
+        collection.items = [foil, etched, item]
+        let draft = CardEditDraft(card: item.toRecognizedCard())
+        draft.isFoil = true
+        XCTAssertEqual(draft.duplicates(for: item).map(\.id), [foil.id])
+        draft.isEtched = true
+        XCTAssertEqual(draft.duplicates(for: item).map(\.id), [etched.id])
+    }
+
     func testUnknownCardCanBeReplaced() throws {
         let context = try context()
         let item = CollectionItem(title: "", edition: "")
@@ -224,7 +284,7 @@ final class CardEditDraftTests: XCTestCase {
         let item = CollectionItem(from: printing(), foil: false, quantity: 2)
         item.priceRetail = "1.50"
         item.priceBuy = "0.75"
-        item.apply(printing: printing(), foil: false)
+        item.apply(printing: printing(), finish: .nonFoil)
         XCTAssertEqual(item.priceRetail, "1.50")
         XCTAssertEqual(item.priceBuy, "0.75")
     }

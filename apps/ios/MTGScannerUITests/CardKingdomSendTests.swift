@@ -20,10 +20,10 @@ final class CardKingdomSendTests: XCTestCase {
         choose("Card name", in: app)
         reveal(app.staticTexts[nameLine], in: app)
 
-        app.buttons["Back"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["Exit selection mode"].appears(within: 5))
+        // Back is named after the list's title.
+        app.navigationBars.buttons["30 Selected"].tap()
+        XCTAssertTrue(app.navigationBars["30 Selected"].appears(within: 5))
         XCTAssertTrue(app.buttons["Send to Card Kingdom"].isEnabled)
-        XCTAssertTrue(app.buttons["Library"].appears(within: 5))
         attachScreenshot(of: app, named: "send-returned")
     }
 
@@ -51,16 +51,21 @@ final class CardKingdomSendTests: XCTestCase {
         reveal(app.staticTexts[nameLine], in: app)
         XCTAssertFalse(app.buttons["Exact printing"].exists)
 
-        app.buttons["Back"].firstMatch.tap()
+        // Back is named after the list's title.
+        app.navigationBars.buttons["30 Selected"].tap()
+        // The tab bar is hidden while selecting.
+        XCTAssertTrue(app.buttons["Done"].appears(within: 5))
+        app.buttons["Done"].tap()
         XCTAssertTrue(app.buttons["Settings"].firstMatch.appears(within: 5))
         app.buttons["Settings"].firstMatch.tap()
         turnOnExactPrintings(in: app)
 
         app.buttons["Library"].firstMatch.tap()
-        // The list is still open with its cards selected.
-        let send = app.buttons["Send to Card Kingdom"]
-        XCTAssertTrue(send.appears(within: 5))
-        send.tap()
+        // The list is still open.
+        XCTAssertTrue(app.buttons["Select"].appears(within: 5))
+        app.buttons["Select"].tap()
+        app.buttons["Select All"].tap()
+        app.buttons["Send to Card Kingdom"].tap()
         // Turning the setting on clears any earlier choice, so nothing needs to be chosen here.
         XCTAssertTrue(app.buttons["Exact printing"].waitUntil("selected == true", timeout: 5))
         reveal(app.staticTexts[exactLine], in: app)
@@ -97,10 +102,10 @@ final class CardKingdomSendTests: XCTestCase {
             XCTAssertTrue(app.navigationBars["Library"].disappears(within: 5))
         }
 
-        XCTAssertTrue(app.buttons["More options"].appears(within: 10))
-        app.buttons["More options"].tap()
+        XCTAssertTrue(app.buttons["Select"].appears(within: 10))
         app.buttons["Select"].tap()
         let send = app.buttons["Send to Card Kingdom"]
+        XCTAssertTrue(send.appears(within: 5))
         XCTAssertFalse(send.isEnabled)
         app.buttons["Select All"].tap()
         attachScreenshot(of: app, named: "send-selection")

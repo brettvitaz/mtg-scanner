@@ -42,10 +42,7 @@ final class RootTabBadgeTests: XCTestCase {
         defer { closeScanCountWindow(window) }
         let tabBar = try await waitForBadge(in: window, badge: "1", accessibility: "1 newly scanned card")
         let controller = try XCTUnwrap(findTabController(window.rootViewController))
-        let resultsController = try XCTUnwrap(controller.viewControllers?[AppTab.results.rawValue])
-        // Deliver the callback UIKit sends after user selection to SwiftUI's binding coordinator.
-        controller.selectedViewController = resultsController
-        controller.delegate?.tabBarController?(controller, didSelect: resultsController)
+        try selectResults(in: controller)
         try await waitForScanCount { app.selectedTab == .results }
         XCTAssertEqual(app.selectedTab, .results)
         XCTAssertEqual(app.newlyScannedCardCount, 0)
@@ -84,6 +81,21 @@ final class RootTabBadgeTests: XCTestCase {
         _ = try await waitForBadge(in: window, badge: "1", accessibility: "1 newly scanned card")
         XCTAssertEqual(item.badgeValue, "1")
         XCTAssertEqual(item.accessibilityValue, "1 newly scanned card")
+    }
+
+    /// Delivers the callback UIKit sends after user selection to SwiftUI's binding coordinator.
+    private func selectResults(in controller: UITabBarController) throws {
+        let index = AppTab.results.rawValue
+        if let results = controller.viewControllers?[index] {
+            controller.selectedViewController = results
+            controller.delegate?.tabBarController?(controller, didSelect: results)
+        } else {
+            // From iOS 27 on, SwiftUI gives the controller tabs instead of view controllers.
+            let previous = controller.selectedTab
+            let results = try XCTUnwrap(controller.tabs.indices.contains(index) ? controller.tabs[index] : nil)
+            controller.selectedTab = results
+            controller.delegate?.tabBarController?(controller, didSelectTab: results, previousTab: previous)
+        }
     }
 
     private func waitForBadge(in window: UIWindow, badge: String?, accessibility: String) async throws -> UITabBar {

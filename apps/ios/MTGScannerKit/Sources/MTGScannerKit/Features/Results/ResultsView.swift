@@ -43,8 +43,8 @@ public struct ResultsView: View {
     @State private var verifySession: VerifySession?
 
     private var undoIsBlocked: Bool {
-        selection.transferRequest != nil || selection.sendRequest != nil || showDeleteConfirmation
-        || contextDeleteItem != nil || showClearMarks || exportFile != nil || showFilterSheet
+        selection.isSelecting || selection.transferRequest != nil || selection.sendRequest != nil
+        || showDeleteConfirmation || contextDeleteItem != nil || showClearMarks || exportFile != nil || showFilterSheet
         || !appModel.resultsNavigationPath.isEmpty || verifySession != nil
     }
 
@@ -52,25 +52,22 @@ public struct ResultsView: View {
         filterState.apply(to: inboxItems)
     }
 
+    private var selectedItems: [CollectionItem] {
+        selection.selected(in: displayedItems)
+    }
+
     public var body: some View {
         @Bindable var appModel = appModel
         NavigationStack(path: $appModel.resultsNavigationPath) {
-            VStack(spacing: 0) {
-                CardListTitleHeader(title: "Results")
-                Group {
-                    if inboxItems.isEmpty {
-                        emptyState
-                    } else {
-                        cardListWithToolbar
-                    }
+            Group {
+                if inboxItems.isEmpty {
+                    emptyState
+                } else {
+                    cardListWithToolbar
                 }
             }
             .cardDeleteUndo(scope: .results, name: "Results", blocked: undoIsBlocked)
-            .navigationTitle("")
-            .navigationBarTitleDisplayMode(.inline)
-            .navigationBarBackButtonHidden(selection.isSelecting)
-            .toolbarBackground(Color.dsBackground, for: .navigationBar)
-            .toolbarBackground(.visible, for: .navigationBar)
+            .cardListBars(title: "Results", selection, shown: displayedItems)
             .toolbar { topToolbar }
             .navigationDestination(for: RecognizedCard.self) { card in
                 CardDetailView(card: card, resultScope: true)
@@ -83,10 +80,10 @@ public struct ResultsView: View {
         }
         .sheet(item: $selection.transferRequest) { request in
             CardTransferSheet(items: request.items, operation: request.operation) { _ in
-                if request.isBulk { exitSelecting() }
+                if request.isBulk { selection.finish() }
             }
         }
-        .alert("Delete \(selection.selectedItems.count) card(s)?", isPresented: $showDeleteConfirmation) {
+        .alert("Delete \(selectedItems.count) card(s)?", isPresented: $showDeleteConfirmation) {
             Button("Delete", role: .destructive) { deleteSelectedItems() }
             Button("Cancel", role: .cancel) {}
         } message: {
@@ -148,6 +145,9 @@ public struct ResultsView: View {
     private var cardListWithToolbar: some View {
         List(selection: $selection.selectedItems) {
             Section {
+                CardListSummaryRow(
+                    shown: displayedItems, totalQuantity: inboxItems.totalQuantity, hidesPrices: selection.isSelecting
+                )
                 ForEach(displayedItems) { cardRowView(for: $0) }
                     .listRowInsets(EdgeInsets())
                     .listRowSeparator(.hidden)
@@ -163,28 +163,11 @@ public struct ResultsView: View {
         .scrollContentBackground(.hidden)
         .background(Color.dsBackground)
         .environment(\.editMode, selection.isSelecting ? .constant(.active) : .constant(.inactive))
-        .safeAreaInset(edge: .top, spacing: 0) { cardListHeader }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if selection.isSelecting { bottomActionBar }
-        }
-    }
-
-    @ViewBuilder
-    private var cardListHeader: some View {
-        if !selection.isSelecting {
-            VStack(spacing: 0) {
-                if showSearch {
-                    ListSearchField(text: $filterState.searchText)
-                        .transition(.move(edge: .top).combined(with: .opacity))
-                }
-                SortFilterChipRow(
-                    filterState: filterState,
-                    showFilterSheet: $showFilterSheet,
-                    displayedItems: displayedItems,
-                    totalQuantity: inboxItems.totalQuantity
-                )
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if showSearch {
+                ListSearchField(text: $filterState.searchText)
+                    .transition(.move(edge: .top).combined(with: .opacity))
             }
-            .background(Color.dsBackground)
         }
     }
 
@@ -210,62 +193,44 @@ public struct ResultsView: View {
 
     @ToolbarContentBuilder
     private var topToolbar: some ToolbarContent {
-        ToolbarItem(placement: .topBarLeading) {
-            if selection.isSelecting {
-                Button("Select All") { selectAll() }
+        if !selection.isSelecting, !inboxItems.isEmpty {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                CardListSortFilterMenu(filterState: filterState, showFilterSheet: $showFilterSheet)
+                if !ListSearchButton.isInCardListMenu { searchButton }
+                overflowMenu
             }
         }
-        ToolbarItemGroup(placement: .topBarTrailing) {
-            if selection.isSelecting {
-                Menu {
-                    ExportMenuContent(items: inboxItems, name: "results", exportFile: $exportFile)
-                } label: {
-                    Image(systemName: "square.and.arrow.up")
-                }
-                .accessibilityLabel("Export results")
-                Button { exitSelecting() } label: {
-                    Image(systemName: "xmark")
-                }
-                .accessibilityLabel("Exit selection mode")
-            } else if !inboxItems.isEmpty {
-                Button {
-                    withAnimation(.smooth(duration: 0.2)) {
-                        showSearch.toggle()
-                        if !showSearch { filterState.searchText = "" }
-                    }
-                } label: {
-                    Image(systemName: showSearch ? "xmark" : "magnifyingglass")
-                }
-                .accessibilityLabel(showSearch ? "Close search" : "Search")
-                CardListOverflowMenu(
-                    items: inboxItems,
-                    name: "results",
-                    exportFile: $exportFile,
-                    onSelect: enterSelecting,
-                    onVerify: displayedItems.isEmpty ? nil : { verify(from: nil) },
-                    onClearMarks: inboxItems.contains { $0.review != nil } ? { showClearMarks = true } : nil
-                )
-            }
-        }
+        CardSelectionToolbar(
+            selection: selection, shown: { displayedItems }, canSelect: !inboxItems.isEmpty,
+            actions: { makeSelectionBar(bottomActionBar) }
+        )
     }
 
+    private var overflowMenu: CardListOverflowMenu {
+        CardListOverflowMenu(
+            items: inboxItems,
+            name: "results",
+            exportFile: $exportFile,
+            onVerify: displayedItems.isEmpty ? nil : { verify(from: nil) },
+            onClearMarks: inboxItems.contains { $0.review != nil } ? { showClearMarks = true } : nil,
+            search: searchButton
+        )
+    }
+
+    private var searchButton: ListSearchButton {
+        ListSearchButton(isSearching: $showSearch, text: $filterState.searchText)
+    }
 }
 
 // MARK: - Bottom Action Bar
 
 extension ResultsView {
-    var bottomActionBar: some View {
-        makeSelectionBar(CardSelectionActionBar(
-            isEmpty: selection.selectedItems.isEmpty,
-            onTransfer: {
-                selection.transferRequest = CardTransferRequest(
-                    items: inboxItems.filter { selection.selectedItems.contains($0.id) }, operation: $0, isBulk: true
-                )
-            },
-            onSend: { selection.sendSelected(from: inboxItems) },
+    var bottomActionBar: CardSelectionActionBar {
+        CardSelectionActionBar(
+            selection: selection, shown: displayedItems, exportName: "results", exportFile: $exportFile,
             onToggleFoil: toggleSelectedFoil,
             onDelete: { showDeleteConfirmation = true }
-        ))
+        )
     }
 }
 
@@ -277,29 +242,13 @@ private extension ResultsView {
         verifySession = VerifySession(list: displayedItems, startingAt: item?.id)
     }
 
-    func enterSelecting() {
-        showSearch = false
-        filterState.searchText = ""
-        selection.selectedItems = []
-        selection.isSelecting = true
-    }
-
-    func exitSelecting() {
-        selection.isSelecting = false
-        selection.selectedItems = []
-    }
-
-    func selectAll() {
-        selection.selectedItems = Set(displayedItems.map(\.id))
-    }
-
     func deleteSelectedItems() {
-        let items = inboxItems.filter { selection.selectedItems.contains($0.id) }
+        let items = selectedItems
         registerUndo(for: items)
         for item in items {
             modelContext.delete(item)
         }
-        exitSelecting()
+        selection.finish()
     }
 
     func deleteItem(_ item: CollectionItem) {
@@ -321,7 +270,7 @@ private extension ResultsView {
     }
 
     func toggleSelectedFoil() {
-        let selected = inboxItems.filter { selection.selectedItems.contains($0.id) }
+        let selected = selectedItems
         Task {
             var items: [CollectionItem] = []
             for item in selected where await appModel.canToggleFoil(item) { items.append(item) }
@@ -330,16 +279,7 @@ private extension ResultsView {
                 return
             }
             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-            let fetchRequests = items.map { PriceFetchRequest(item: $0) }
-            let results = await fetchPrices(for: fetchRequests)
-            for (id, price) in results {
-                guard
-                    let price,
-                    let item = items.first(where: { $0.id == id }),
-                    let request = fetchRequests.first(where: { $0.id == id })
-                else { continue }
-                item.apply(price: price, matching: request)
-            }
+            await appModel.refreshPrices(for: items)
         }
     }
 
@@ -351,22 +291,6 @@ private extension ResultsView {
             print("[Results] Could not save finish correction: \(error)")
             showFinishSaveError = true
             return false
-        }
-    }
-
-    func fetchPrices(for requests: [PriceFetchRequest]) async -> [(UUID, CardPrice?)] {
-        await withTaskGroup(of: (UUID, CardPrice?).self) { group in
-            for req in requests {
-                group.addTask {
-                    let price = try? await self.appModel.fetchPrice(scryfallId: req.scryfallId, isFoil: req.isFoil)
-                    return (req.id, price)
-                }
-            }
-            var collected: [(UUID, CardPrice?)] = []
-            for await result in group {
-                collected.append(result)
-            }
-            return collected
         }
     }
 

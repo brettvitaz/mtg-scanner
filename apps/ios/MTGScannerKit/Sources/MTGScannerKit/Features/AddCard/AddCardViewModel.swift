@@ -20,6 +20,12 @@ final class AddCardViewModel {
 
     var quantity: Int = 1
     var isFoil: Bool = false
+    /// Counts only for a foil copy of a printing that has the choice.
+    var isEtched: Bool = false
+    @ObservationIgnored var treatments = FoilTreatments.bundled
+
+    /// True once the card was added or picked, which happens only once.
+    var isConfirmed: Bool = false
 
     // MARK: - Error state
 
@@ -100,7 +106,18 @@ final class AddCardViewModel {
     }
 
     func buildCollectionItem(from printing: CardPrinting) -> CollectionItem {
-        CollectionItem(from: printing, foil: isFoil, quantity: quantity)
+        let item = CollectionItem(from: printing, foil: isFoil, quantity: quantity)
+        item.isEtched = finish(of: printing) == .etched
+        return item
+    }
+
+    func hasEtchedChoice(for printing: CardPrinting) -> Bool {
+        isFoil && treatments.hasEtchedChoice(scryfallId: printing.scryfallId)
+    }
+
+    func finish(of printing: CardPrinting) -> CardFinish {
+        guard isFoil else { return .nonFoil }
+        return isEtched && hasEtchedChoice(for: printing) ? .etched : .foil
     }
 
 }

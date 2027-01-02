@@ -37,6 +37,8 @@ public final class CollectionItem {
     public var printingConfidence: Double?
     /// True when a scan took the foil finish from its printing and saw no mark of it on the card.
     public var isFoilAssumed: Bool = false
+    /// True when the person chose etched for a foil copy of a printing sold both ways. Never set for non-foil.
+    public var isEtched: Bool = false
     /// Raw value of `review`. Only cards in Results have one.
     public var reviewStatus: String?
 
@@ -148,21 +150,22 @@ public final class CollectionItem {
         )
         card.isNameUncertain = isNameUncertain
         card.isFoilAssumed = isFoilAssumed
+        card.isEtched = isEtched
         card.printingConfidence = printingConfidence
         card.uncertainty = uncertainty
         return card
     }
 
     /// Returns true if this item represents the same card as another.
-    /// Keyed by scryfallId when available; falls back to (title, edition, collectorNumber, foil).
+    /// Keyed by scryfallId when available; falls back to title, edition and number. The finish always counts.
     func matches(_ other: CollectionItem) -> Bool {
         if let a = scryfallId, let b = other.scryfallId, !a.isEmpty, !b.isEmpty {
-            return a == b && foil == other.foil
+            return a == b && finish == other.finish
         }
         return title == other.title
             && edition == other.edition
             && collectorNumber == other.collectorNumber
-            && foil == other.foil
+            && finish == other.finish
     }
 
     /// Returns true if this item represents the same printing as another, ignoring foil state.
@@ -177,9 +180,9 @@ public final class CollectionItem {
 
     /// Returns true when toggling foil would create a duplicate row among sibling items.
     func hasFoilCollision(in siblings: [CollectionItem]) -> Bool {
-        let toggledFoil = !foil
+        let toggled = foil ? CardFinish.nonFoil : .foil
         return siblings.contains { sibling in
-            sibling.id != id && sibling.foil == toggledFoil && matchesIgnoringFoil(sibling)
+            sibling.id != id && sibling.finish == toggled && matchesIgnoringFoil(sibling)
         }
     }
 
@@ -197,13 +200,21 @@ public final class CollectionItem {
         return CardPrinting.onlyFinishIsFoil(printing?.finishes) != foil
     }
 
+    /// What was chosen for this copy. An only etched printing counts as foil here; see `foilTreatment`.
+    var finish: CardFinish { CardFinish(isFoil: foil, isEtched: isEtched) }
+
+    func setFinish(_ finish: CardFinish) {
+        foil = finish != .nonFoil
+        isEtched = finish == .etched
+        isFoilAssumed = false
+        clearPrices()
+    }
+
     /// Toggles foil without any collision check.
     /// Used on the results page where users may legitimately hold both
     /// foil and non-foil copies of the same card in their inbox.
     func toggleFoilUnconditionally() {
-        foil.toggle()
-        isFoilAssumed = false
-        clearPrices()
+        setFinish(foil ? .nonFoil : .foil)
     }
 
     /// Adds copies of the same card to this row. One confirmed copy confirms the row.
@@ -245,6 +256,7 @@ public final class CollectionItem {
         copy.isPrintingUncertain = isPrintingUncertain
         copy.isNameUncertain = isNameUncertain
         copy.isFoilAssumed = isFoilAssumed
+        copy.isEtched = isEtched
         copy.printingConfidence = printingConfidence
         return copy
     }
@@ -316,6 +328,7 @@ extension CollectionItem {
         )
         isNameUncertain = card.isNameUncertain
         isFoilAssumed = card.isFoilAssumed && correction == nil
+        isEtched = card.isEtched && correction == nil
         printingConfidence = card.printingConfidence
     }
 

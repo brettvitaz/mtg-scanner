@@ -170,6 +170,7 @@ final class AutoScanViewModel {
     func start() {
         guard !isActive, !isZoomMoving, !isCameraStarting, isSceneActive else { return }
         resetSession()
+        presenceTracker.prepareDetector()
         isActive = true
         captureFailure = nil
         captureState = .watching

@@ -17,8 +17,6 @@ final class CameraViewController: UIViewController {
 
     // MARK: - Public
 
-    /// Called on the main thread whenever the detected card list changes.
-    var onDetectedCardsChanged: (([DetectedCard]) -> Void)?
     /// Called on the main thread whenever the zoom factor changes.
     var onZoomFactorChanged: ((CGFloat) -> Void)?
     /// Called on the session queue for every camera frame when in Auto Scan mode.
@@ -306,7 +304,6 @@ final class CameraViewController: UIViewController {
             if self.engine.currentDetectionMode == .scan {
                 self.renderer?.update(detections: cards, previewLayer: previewLayer)
             }
-            self.onDetectedCardsChanged?(cards)
         }
     }
 }

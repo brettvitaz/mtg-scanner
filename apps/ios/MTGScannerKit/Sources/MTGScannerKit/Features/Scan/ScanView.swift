@@ -237,9 +237,6 @@ struct ScanView: View {
             detectionMode: $detectionMode,
             camera: AutoScanCamera(for: detectionMode),
             sessionManager: cameraSession,
-            onDetectedCardsChanged: { cards in
-                detectionViewModel.handleDetectedCards(cards)
-            },
             captureCoordinator: captureCoordinator,
             onZoomFactorChanged: { factor in
                 // A lens starts at its widest view. Showing that before the saved zoom would move the buttons twice.

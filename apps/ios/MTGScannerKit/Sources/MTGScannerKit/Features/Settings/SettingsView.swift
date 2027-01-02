@@ -57,6 +57,7 @@ private struct SettingsForm: View {
 #if DEBUG
             diagnosticsSection
 #endif
+            AppVersionSection()
         }
     }
 
@@ -112,14 +113,6 @@ private struct SettingsForm: View {
     private var recognitionSection: some View {
         Section("Recognition") {
             Toggle("Show recognition notifications", isOn: $appModel.showRecognitionNotifications)
-            Toggle("On-Device Crop", isOn: $appModel.onDeviceCropEnabled)
-
-            Text(
-                "When enabled, cards are detected and cropped on-device before upload."
-                + " When disabled, the full image is sent to the server."
-            )
-            .font(.footnote)
-            .foregroundStyle(.secondary)
         }
     }
 
@@ -129,18 +122,10 @@ private struct SettingsForm: View {
     @ViewBuilder
     private var diagnosticsSection: some View {
         Section("Diagnostics") {
-            Toggle("On-Device Recognition", isOn: $appModel.debugOfflineStationRecognition)
-                .accessibilityIdentifier("debug-offline-station-recognition")
-            Text("Station, Table and imported photos aren’t sent to the recognition API. "
-                 + "An uncertain printing is marked in Results. "
-                 + "If local recognition is unavailable, the image is kept for manual correction. "
-                 + "Each scan and its result is also saved in this app’s files for accuracy checks.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-
             Toggle("Save Raw Captures to Photos", isOn: $appModel.debugSaveRawCapturesToPhotoLibrary)
 
-            Text("Saves the original camera JPEG before crop or recognition for crop diagnosis.")
+            Text("Saves the original camera JPEG before crop or recognition for crop diagnosis. "
+                 + "Each scan and its result is always saved in this app’s files for accuracy checks.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         }

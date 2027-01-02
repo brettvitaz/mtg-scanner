@@ -211,7 +211,6 @@ final class CaptureZoomWiringTests: XCTestCase {
 
     func testHostedTableShutterKeepsZoomLockedThroughCropAndNavigation() async throws {
         let app = AppModel()
-        app.onDeviceCropEnabled = true
         let context = try makeScanCountContext()
         let gate = TableCropGate()
         let queue = RecognitionQueue()

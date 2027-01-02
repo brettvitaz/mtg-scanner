@@ -1,6 +1,5 @@
-#if DEBUG
-  import CryptoKit
-  import Foundation
+import CryptoKit
+import Foundation
 
   /// Which printing each row of the vector matrix belongs to, as positions in the catalog.
   struct OfflineIndex: Decodable {
@@ -47,7 +46,7 @@
       let entries = try JSONDecoder().decode([String: String].self, from: Data(contentsOf: url))
       let required = Set([
         "catalog.json", "index.json", "vectors.f32", "unicode.json", "list-mark.json",
-        OfflineCardDetails.Table.fileName
+        OfflineCardDetails.Table.fileName, FoilTreatments.fileName
       ])
       guard required.isSubset(of: Set(entries.keys)),
         entries.keys.contains(where: { $0.hasPrefix("clip-image-fp32.mlmodelc/") })
@@ -78,4 +77,3 @@
       guard actual == Set(entries.keys) else { throw OfflineError.invalidAssets }
     }
   }
-#endif

@@ -11,7 +11,8 @@ struct CollectionItemRow: View {
     var onToggleFoil: (() -> Void)?
     var onSwipeToggleFoil: (() -> Void)?
     var onNavigate: (() -> Void)?
-    var onVerify: (() -> Void)?
+    /// For lists where a tap opens something other than the details.
+    var onShowDetails: (() -> Void)?
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -35,12 +36,13 @@ struct CollectionItemRow: View {
             }
             .accessibilityElement(children: showQuantityStepper ? .contain : .ignore)
             .accessibilityLabel(accessibilitySummary)
+            .accessibilityHint(onShowDetails == nil ? "" : "Starts verifying at this card.")
             .accessibilityActions { accessibilityButtons }
     }
 
     @ViewBuilder
     var accessibilityButtons: some View {
-        if let onVerify { Button("Verify from Here", action: onVerify) }
+        if let onShowDetails { Button("Show Details", action: onShowDetails) }
         if let onTransfer {
             Button("Copy…") { onTransfer(.copy) }
             Button("Move…") { onTransfer(.move) }
@@ -156,7 +158,7 @@ private extension CollectionItemRow {
                 .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                 .truncationMode(.tail)
             if item.foil {
-                FoilMark(isFoil: true, size: 10)
+                FoilMark(isFoil: true, treatment: item.foilTreatment, size: 10)
                     .accessibilityHidden(true)
             }
         }
@@ -242,11 +244,13 @@ private extension CollectionItemRow {
 extension CollectionItemRow {
     var accessibilitySummary: String { Self.accessibilitySummary(for: item) }
 
-    static func accessibilitySummary(for item: CollectionItem) -> String {
+    static func accessibilitySummary(
+        for item: CollectionItem, treatments: FoilTreatments = .bundled
+    ) -> String {
         var parts = [item.title, item.edition]
         if let rarity = item.rarity { parts.append("\(rarity) rarity") }
         if let cn = item.collectorNumber { parts.append("collector number \(cn)") }
-        if item.foil { parts.append("foil") }
+        if item.foil { parts.append(item.finishName(in: treatments).lowercased()) }
         if let review = item.review { parts.append(review.title.lowercased()) }
         if let uncertainty = item.uncertainty { parts.append(uncertainty.lowercased()) }
         if item.quantity > 1 { parts.append("quantity \(item.quantity)") }
@@ -262,7 +266,7 @@ private extension CollectionItemRow {
     var contextualContent: some View {
         let actions = CardRowMenuActions(
             transfer: onTransfer, toggleFoil: onToggleFoil, delete: onDelete, navigate: onNavigate,
-            verify: onVerify
+            showDetails: onShowDetails
         )
         if actions.isAvailable {
             // The hosted row doesn't notice when the app changes to dark or light mode while the list is open.

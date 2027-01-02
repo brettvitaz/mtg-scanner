@@ -32,6 +32,43 @@ final class CardEditDraftTests: XCTestCase {
         XCTAssertEqual(item.quantity, 7)
     }
 
+    func testChangingAndRestoringTheFinish() {
+        let draft = CardEditDraft(card: RecognizedCard(title: "A", edition: "Set", foil: false, scryfallId: "a"))
+        XCTAssertFalse(draft.hasChanges)
+        draft.isFoil = true
+        XCTAssertTrue(draft.hasChanges)
+        draft.isFoil = false
+        XCTAssertFalse(draft.hasChanges)
+    }
+
+    func testAnotherPrintingIsAChangeAndTheSameOneIsNot() {
+        let same = CardEditDraft(card: RecognizedCard(title: "A", edition: "Set", foil: false, scryfallId: "bolt"))
+        // The printing list has more details than the stored card.
+        same.select(printing(), foil: false)
+        XCTAssertFalse(same.hasChanges)
+        let other = CardEditDraft(card: RecognizedCard(title: "A", edition: "Set", foil: false, scryfallId: "a"))
+        other.select(printing(), foil: false)
+        XCTAssertTrue(other.hasChanges)
+        let unknown = CardEditDraft(card: RecognizedCard(title: "A", edition: "Set", foil: false))
+        XCTAssertFalse(unknown.hasChanges)
+        unknown.select(printing(), foil: false)
+        XCTAssertTrue(unknown.hasChanges)
+    }
+
+    func testLoadingFinishesIsNotAChange() async {
+        for (scryfallId, finishes) in [("a", "foil"), ("a", "nonfoil,foil"), (nil, "foil")] {
+            let card = RecognizedCard(title: "A", edition: "Set", foil: false, scryfallId: scryfallId)
+            let draft = CardEditDraft(card: card)
+            await draft.loadFinishes { _, _ in finishes }
+            XCTAssertEqual(draft.isFoil, finishes == "foil")
+            XCTAssertFalse(draft.hasChanges)
+        }
+        let edited = CardEditDraft(card: RecognizedCard(title: "A", edition: "Set", foil: false, scryfallId: "a"))
+        edited.isFoil = true
+        await edited.loadFinishes { _, _ in "nonfoil,foil" }
+        XCTAssertTrue(edited.hasChanges, "Loading finishes must not hide the user's change")
+    }
+
     func testSelectionEnforcesFinishAvailability() {
         let draft = CardEditDraft(card: CollectionItem(title: "A", edition: "B").toRecognizedCard())
         draft.select(printing(finishes: "foil"), foil: false)
@@ -193,31 +230,25 @@ final class CardEditDraftTests: XCTestCase {
     }
 
     func testPrintingLoadFailureLeavesDraftUntouched() async {
-        let appModel = AppModel()
-        let originalURL = appModel.apiBaseURL
-        defer { appModel.apiBaseURL = originalURL }
-        appModel.apiBaseURL = "invalid://cards"
+        let appModel = AppModel(feedbackUploader: RecognitionFeedbackUploader(), cardData: OfflinePrintings(root: nil))
         let item = CollectionItem(title: "Original", edition: "Original set")
         let draft = CardEditDraft(card: item.toRecognizedCard())
         let picker = AddCardViewModel()
         picker.selectName("Lightning Bolt", using: appModel)
         await picker.printingTask?.value
-        XCTAssertEqual(picker.errorMessage, "Failed to load printings.")
+        XCTAssertEqual(picker.errorMessage, OfflineError.missingAssets.errorDescription)
         XCTAssertFalse(picker.isLoadingPrintings)
         XCTAssertEqual(draft.printing.name, "Original")
         XCTAssertEqual(item.title, "Original")
     }
 
     func testSearchFailureCanBeRetried() async {
-        let appModel = AppModel()
-        let originalURL = appModel.apiBaseURL
-        defer { appModel.apiBaseURL = originalURL }
-        appModel.apiBaseURL = "invalid://cards"
+        let appModel = AppModel(feedbackUploader: RecognitionFeedbackUploader(), cardData: OfflinePrintings(root: nil))
         let picker = AddCardViewModel()
         picker.searchText = "Bolt"
         picker.updateSearch(using: appModel)
         await picker.searchTask?.value
-        XCTAssertEqual(picker.searchError, "Could not search cards.")
+        XCTAssertEqual(picker.searchError, OfflineError.missingAssets.errorDescription)
         XCTAssertFalse(picker.isSearching)
         picker.updateSearch(using: appModel)
         XCTAssertNil(picker.searchError)

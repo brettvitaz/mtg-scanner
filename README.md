@@ -37,11 +37,15 @@ make api-run
 ```bash
 open apps/ios/MTGScanner.xcworkspace
 ```
+Recognition and card search need the card data, which is not in the repository:
+`scripts/stage-offline-recognition.py` copies it from a local folder. A Debug build without it
+still runs, but recognizes nothing. A Release build fails if it is missing or damaged.
+
 Run the `MTGScanner` scheme in Xcode. The app flow is:
 1. Capture an image with the camera (live detection overlays) or pick from the photo library
 2. On-device card detection and perspective-corrected cropping
-3. Upload crops to the backend batch endpoint (or full image as fallback)
-4. View results list with card thumbnails; tap a card for full detail view with metadata, edition picker, and purchase links
+3. Each card is recognized on the phone, without the backend
+4. View results list with card thumbnails; tap a card to verify it, and from there open its details with metadata, edition picker, and purchase links
 
 The five native tabs are **Table**, **Station**, **Results**, **Library**, and **Settings**.
 Table opens first and captures one or more cards on a table, binder page, or in hand;
@@ -100,7 +104,7 @@ After restarting, move or place the next card to trigger automatic capture. Use 
 button to capture a stationary card immediately; it also works while Station is stopped
 without starting automatic scanning. During the settling delay, the shutter captures immediately.
 Capture is disabled while a photo is being captured or prepared for recognition. If on-device
-cropping finds no card, the original photo is uploaded for recognition.
+cropping finds no card, the original photo is saved in Results as Unknown, with "No card found".
 
 Table and Station share one camera session, but not one lens. Table uses the main (wide)
 camera, which keeps the text on whole binder pages readable. Station uses an autofocus-capable
@@ -153,7 +157,7 @@ make api-update-mtgjson    # fetch and import MTG json card data
 ```
 
 ## Current status
-- SwiftUI iOS app with camera capture, on-device card detection/cropping, batch upload, results list with card thumbnails, and card detail view with metadata, edition picker, and Card Kingdom links
+- SwiftUI iOS app with camera capture, on-device card detection, cropping and recognition, results list with card thumbnails, and card detail view with metadata, edition picker, and Card Kingdom links
 - FastAPI backend with config-driven recognition providers, MTGJSON validation and metadata enrichment, card printings endpoint, Card Kingdom pricing, and local artifact logging
 - Versioned JSON schemas with examples and validation tests
 - Workflow docs and ADRs for future contributors
@@ -207,7 +211,7 @@ The app provides a full scanning pipeline:
 2. **Results list** — card thumbnails with title, set, and collector number
 3. **Card detail** — tap a card to see its full details:
    - Card image from Scryfall (tap for fullscreen, toggle to on-device crop image)
-   - Edition picker with all printings loaded from the API
+   - Edition picker with all printings from the card data in the app
    - Mana cost, type line, oracle text, power/toughness or loyalty or defense (with labeled stat badges)
    - Rarity badge, foil toggle, confidence bar
    - Card Kingdom buy/sell prices with stock quantities
@@ -292,8 +296,7 @@ do not require manual selection. Without a set code, the edition must match the
 database's set name or code. Conflicting identifiers and unsupported finishes still
 require review.
 
-CSV import has no retry action. If card information cannot be loaded, check the
-server connection in Settings, then reopen the import. Ambiguous matches require
+Card information comes from the card data in the app. Ambiguous matches require
 choosing a printing or skipping the row.
 
 The import screen shows rows needing attention first.

@@ -29,7 +29,7 @@ struct CSVPrintingPicker: View {
             .navigationTitle("Choose Printing")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton { dismiss() } }
             }
             .onAppear { viewModel.selectedName = record.title }
             .task(id: "\(viewModel.selectedName ?? record.title)-\(retryCount)") { await loadPrintings() }
@@ -47,7 +47,7 @@ struct CSVPrintingPicker: View {
             viewModel.printings = printings
         } catch {
             guard !Task.isCancelled else { return }
-            viewModel.errorMessage = "Failed to load printings. Retry or search for another name."
+            viewModel.errorMessage = error.localizedDescription
         }
         guard !Task.isCancelled else { return }
         viewModel.isLoadingPrintings = false

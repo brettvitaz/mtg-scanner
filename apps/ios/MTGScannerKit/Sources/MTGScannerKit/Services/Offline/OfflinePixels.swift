@@ -1,10 +1,9 @@
-#if DEBUG
-  import CoreGraphics
-  import Foundation
-  import ImageIO
-  #if canImport(SharedJPEG)
-    import SharedJPEG
-  #endif
+import CoreGraphics
+import Foundation
+import ImageIO
+#if canImport(SharedJPEG)
+  import SharedJPEG
+#endif
 
   struct OfflinePixels {
     let rgba: [UInt8]
@@ -28,8 +27,10 @@
         width: Int(width), height: Int(height)
       )
       return pixels.oriented(orientation(data))
-      #else
+      #elseif DEBUG
         throw OfflineError.missingAssets
+      #else
+        #error("The JPEG decoder is missing. Run scripts/stage-offline-recognition.py first.")
       #endif
     }
 
@@ -153,4 +154,3 @@
       return image
     }
   }
-#endif

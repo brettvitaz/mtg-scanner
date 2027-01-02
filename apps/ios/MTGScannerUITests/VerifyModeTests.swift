@@ -45,23 +45,57 @@ final class VerifyModeTests: XCTestCase {
         XCTAssertFalse(app.images["Rejected"].exists, "Undo takes the decision back")
     }
 
-    func testVerifyFromAHeldRowStartsThere() {
+    func testSwipingBesideThePictureDecidesToo() {
+        let app = launchResults()
+        defer { app.terminate() }
+        openVerify(in: app)
+        XCTAssertTrue(app.navigationBars["1 of 2"].waitForExistence(timeout: 5))
+        let bar = app.buttons["verify-accept"].frame
+        let page = app.frame
+        // Over the buttons and prices, between them and the picture, and at the bottom of the screen.
+        for height in [bar.midY, bar.minY - 12, page.maxY - 30] {
+            swipe(in: app, from: CGPoint(x: 110, y: height), by: CGVector(dx: 230, dy: 0))
+            XCTAssertTrue(app.navigationBars["2 of 2"].waitForExistence(timeout: 5), "Swiped at \(height)")
+            app.buttons["verify-undo"].tap()
+            XCTAssertTrue(app.navigationBars["1 of 2"].waitForExistence(timeout: 5))
+        }
+        swipe(in: app, from: CGPoint(x: page.midX, y: bar.midY), by: CGVector(dx: 0, dy: -300))
+        XCTAssertFalse(app.navigationBars["2 of 2"].waitForExistence(timeout: 2), "Only the picture can be thrown away")
+        XCTAssertTrue(app.navigationBars["1 of 2"].exists)
+    }
+
+    func testATapInResultsVerifiesThatCard() {
+        let app = launchResults()
+        defer { app.terminate() }
+        app.staticTexts["Counterspell"].tap()
+        XCTAssertTrue(app.navigationBars["1 of 1"].waitForExistence(timeout: 5))
+        XCTAssertTrue(name("Counterspell", in: app).exists)
+
+        app.buttons["verify-details"].tap()
+        XCTAssertTrue(app.buttons["card-detail-edit"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Counterspell"].exists)
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["1 of 1"].waitForExistence(timeout: 5))
+        XCTAssertTrue(name("Counterspell", in: app).exists)
+        XCTAssertFalse(app.images["Accepted"].exists, "Looking decides nothing")
+        attachScreenshot(of: app, named: "verify-after-tap")
+    }
+
+    func testAHeldRowShowsDetails() {
         let app = launchResults()
         defer { app.terminate() }
         app.staticTexts["Counterspell"].press(forDuration: 1.2)
-        let start = app.buttons["Verify from Here"]
-        XCTAssertTrue(start.waitForExistence(timeout: 5))
-        start.tap()
-        XCTAssertTrue(app.navigationBars["1 of 1"].waitForExistence(timeout: 5))
-        XCTAssertTrue(name("Counterspell", in: app).exists)
+        let details = app.buttons["Show Details"]
+        XCTAssertTrue(details.waitForExistence(timeout: 5))
+        details.tap()
+        XCTAssertTrue(app.buttons["card-detail-edit"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Counterspell"].exists)
     }
 
     func testUndoKeepsACorrectedFinish() {
         let app = launchResults()
         defer { app.terminate() }
-        app.staticTexts["Counterspell"].press(forDuration: 1.2)
-        XCTAssertTrue(app.buttons["Verify from Here"].waitForExistence(timeout: 5))
-        app.buttons["Verify from Here"].tap()
+        app.staticTexts["Counterspell"].tap()
         let foil = app.buttons["verify-foil"]
         XCTAssertTrue(foil.waitForExistence(timeout: 5))
         XCTAssertFalse(foil.isSelected)
@@ -260,6 +294,13 @@ final class VerifyModeTests: XCTestCase {
 
     private func name(_ title: String, in app: XCUIApplication) -> XCUIElement {
         app.buttons.matching(identifier: "verify-name").matching(NSPredicate(format: "label == %@", title)).firstMatch
+    }
+
+    private func swipe(in app: XCUIApplication, from start: CGPoint, by distance: CGVector) {
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: start.x, dy: start.y))
+        origin.press(forDuration: 0, thenDragTo: origin.withOffset(distance),
+                     withVelocity: .fast, thenHoldForDuration: 0)
     }
 
     private func openVerify(in app: XCUIApplication) {

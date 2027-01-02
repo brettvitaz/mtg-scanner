@@ -140,6 +140,15 @@ enum MultiCardSearch {
             : half.insetBy(dx: -half.width * 1.25, dy: -half.height * 0.12)
     }
 
+    /// Where the other card of a pair lies, as large as `half` and at the other end.
+    static func otherHalf(of pair: CGRect, besides half: CGRect) -> CGRect {
+        half.width > half.height
+            ? CGRect(x: half.minX, y: half.midY < pair.midY ? pair.maxY - half.height : pair.minY,
+                     width: half.width, height: half.height)
+            : CGRect(x: half.midX < pair.midX ? pair.maxX - half.width : pair.minX, y: half.minY,
+                     width: half.width, height: half.height)
+    }
+
     /// True when `card` is as wide as `half` and about twice as long, with the half at one end.
     /// Two cards side by side in a binder have a gap between them, so an outline around both is longer and wider.
     static func isSplitCard(_ card: CGRect, withHalf half: CGRect) -> Bool {

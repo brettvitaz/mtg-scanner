@@ -8,15 +8,19 @@ struct VerifyView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Bindable var session: VerifySession
     @State private var drag = CGSize.zero
-    @State private var isHorizontalDrag: Bool?
+    @State private var currentDrag: VerifyDrag?
+    @GestureState private var isDragging = false
+    @State private var isOpening = true
     @State private var isLeaving = false
     @State private var showsBothPictures = false
     @State private var scan: UIImage?
     @State private var onlyFinishIsFoil: Bool?
     @State private var hasSideToolbar = false
+    @State private var pictureFrame = CGRect.zero
     @State private var showingScan = false
     @State private var showPrintings = false
     @State private var showCardSearch = false
+    @State private var detailCard: RecognizedCard?
 
     var body: some View {
         Group {
@@ -28,9 +32,22 @@ struct VerifyView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.dsBackground)
+        // Accept and Reject appear where the lowest row was, so a second tap on that row would decide its card.
+        .allowsHitTesting(!isOpening)
+        .task {
+            try? await Task.sleep(for: .milliseconds(600))
+            isOpening = false
+        }
+        // High priority, so that a swipe that starts on a button decides the card too.
+        .highPriorityGesture(swipe, including: session.current == nil ? .subviews : .all)
+        .onChange(of: isDragging) { if !isDragging { dragStopped() } }
+        // Here rather than on the page, which goes away when its card is moved out of Results.
+        .navigationDestination(item: $detailCard) { CardDetailView(card: $0, resultScope: true) }
+        .onChange(of: detailCard) { if detailCard == nil { session.skipMissingCards() } }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
+        .blocksBackSwipe()
         .toolbar { toolbar }
         .alert("Something went wrong", isPresented: Binding(
             get: { session.errorMessage != nil }, set: { if !$0 { session.errorMessage = nil } }
@@ -57,7 +74,7 @@ struct VerifyView: View {
             VerifyCard(artworkURL: card.artworkURL, scan: scan, showingScan: showingScan, drag: drag)
                 .contentShape(Rectangle())
                 .onTapGesture { if canSwitchPicture { showingScan.toggle() } }
-                .gesture(swipe)
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { pictureFrame = $0 }
                 .padding(.horizontal, Spacing.lg)
                 .onGeometryChange(for: Bool.self) { VerifyCard.showsBoth(in: $0.size) } action: {
                     showsBothPictures = $0
@@ -103,12 +120,14 @@ struct VerifyView: View {
             Button("Undo Last Step", systemImage: "arrow.uturn.backward", action: undo)
                 .disabled(!session.canUndo)
                 .accessibilityIdentifier("verify-undo")
-            if session.current != nil {
+            if let card = session.current {
                 if canSwitchPicture {
                     Button(showingScan ? "Show Artwork" : "Show Scan",
-                           systemImage: showingScan ? "photo" : "camera.viewfinder") { showingScan.toggle() }
+                           systemImage: "rectangle.2.swap") { showingScan.toggle() }
                         .accessibilityIdentifier("verify-show-scan")
                 }
+                Button("Show Details", systemImage: "info.circle") { showDetails(of: card) }
+                    .accessibilityIdentifier("verify-details")
                 if hasSideToolbar {
                     otherActions
                 } else {
@@ -128,6 +147,11 @@ struct VerifyView: View {
             .accessibilityIdentifier("verify-delete")
     }
 
+    private func showDetails(of card: CollectionItem) {
+        guard !isLeaving else { return }
+        detailCard = card.toRecognizedCard()
+    }
+
     private func undo() {
         guard !isLeaving else { return }
         session.undoLastStep(in: modelContext, undo: appModel.deleteUndo)
@@ -136,22 +160,37 @@ struct VerifyView: View {
     // MARK: - Finishing a card
 
     private var swipe: some Gesture {
-        DragGesture(minimumDistance: 20)
+        DragGesture(minimumDistance: 20, coordinateSpace: .global)
+            .updating($isDragging) { _, isDragging, _ in isDragging = true }
             .onChanged { value in
+                // Noted even while a card leaves, so that this drag does not decide the next one.
+                let started = started(value)
+                currentDrag = started
                 guard !isLeaving else { return }
-                let isHorizontal = isHorizontalDrag ?? (abs(value.translation.width) > abs(value.translation.height))
-                isHorizontalDrag = isHorizontal
-                drag = VerifySwipe.drag(for: value.translation, isHorizontal: isHorizontal)
+                drag = started.offset(for: value.translation, current: session.current?.id)
             }
-            .onEnded { _ in
-                isHorizontalDrag = nil
+            .onEnded { value in
+                let offset = started(value).offset(for: value.translation, current: session.current?.id)
+                currentDrag = nil
                 guard !isLeaving else { return }
-                if let swipe = VerifySwipe(toward: drag), swipe.progress(of: drag) == 1 {
+                if let swipe = VerifySwipe(toward: offset), swipe.progress(of: offset) == 1 {
                     finish(swipe)
                 } else {
                     withAnimation(.snappy) { drag = .zero }
                 }
             }
+    }
+
+    private func started(_ value: DragGesture.Value) -> VerifyDrag {
+        currentDrag ?? VerifyDrag(cardID: session.current?.id, translation: value.translation,
+                                  startedOnPicture: pictureFrame.contains(value.startLocation))
+    }
+
+    /// Puts the card back when iOS cancels a drag, for example for a call. `onEnded` is not called then.
+    private func dragStopped() {
+        currentDrag = nil
+        guard !isLeaving else { return }
+        withAnimation(.snappy) { drag = .zero }
     }
 
     private func finish(_ swipe: VerifySwipe) {

@@ -317,7 +317,6 @@ final class AutoScanViewModel {
             releaseCapture(operationID)
             return
         }
-        let offlineStation = usesOfflineRecognition
         let result = await captureResult()
         guard acceptsCapture(from: sessionID) else {
             releaseCapture(operationID)
@@ -326,7 +325,7 @@ final class AutoScanViewModel {
         switch result {
         case .success(let payload):
             let kept = await processAutoCapturedPayload(
-                payload, sessionID: sessionID, offlineStation: offlineStation, requiresCard: requiresCard
+                payload, sessionID: sessionID, requiresCard: requiresCard
             )
             let completedInSession = sessionID == scanSessionID
             // Acknowledge on the real tracker queue before releasing the accepted operation.
@@ -409,14 +408,12 @@ extension AutoScanViewModel {
 // MARK: - Station recognition preparation
 extension AutoScanViewModel {
     func processAutoCapturedPayload(_ payload: RecognitionImagePayload) async {
-        _ = await processAutoCapturedPayload(
-            payload, sessionID: scanSessionID, offlineStation: usesOfflineRecognition, requiresCard: false
-        )
+        _ = await processAutoCapturedPayload(payload, sessionID: scanSessionID, requiresCard: false)
     }
 
     /// Returns `false` when the photo was dropped because it shows no card.
     private func processAutoCapturedPayload(
-        _ payload: RecognitionImagePayload, sessionID: UUID, offlineStation: Bool, requiresCard: Bool
+        _ payload: RecognitionImagePayload, sessionID: UUID, requiresCard: Bool
     ) async -> Bool {
 #if DEBUG
         await saveRawCaptureIfEnabled(payload)
@@ -429,8 +426,7 @@ extension AutoScanViewModel {
             return false
         }
         enqueueAfterCapture(
-            payload: payload, cropped: result.image, offlineStation: offlineStation, automatic: requiresCard,
-            sessionID: sessionID
+            payload: payload, cropped: result.image, automatic: requiresCard, sessionID: sessionID
         )
         guard sessionID == scanSessionID else { return true }
         lastCroppedImage = result.image
@@ -450,7 +446,7 @@ extension AutoScanViewModel {
 
 // MARK: - Table recognition preparation
 extension AutoScanViewModel {
-    func captureTablePhoto(cropEnabled: Bool) async -> String? {
+    func captureTablePhoto() async -> String? {
         guard canCaptureManually else { return nil }
         let operationID = beginCapture()
         defer { releaseCapture(operationID) }
@@ -465,7 +461,7 @@ extension AutoScanViewModel {
                     payload.visible(inPreviewAspect: previewAspect)
                 }.value
             } else { payload }
-            await enqueueCapturedImage(visible, cropEnabled: cropEnabled, cameraPhoto: payload.uploadData)
+            await enqueueCapturedImage(visible, cameraPhoto: payload.uploadData)
             return nil
         case .failure(let failure):
             return failure.message

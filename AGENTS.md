@@ -4,7 +4,7 @@ Project instructions for humans and coding agents working in this repo.
 
 ## Project overview
 
-mtg-scanner is an iPhone-first Magic: The Gathering card scanning system. SwiftUI iOS app captures and crops card images on-device, uploads to a FastAPI backend that performs AI-powered recognition (OpenAI) with MTGJSON validation, and returns structured card identifications.
+mtg-scanner is an iPhone-first Magic: The Gathering card scanning system. The SwiftUI iOS app captures, crops and recognizes cards on the phone. A separate FastAPI backend performs AI-powered recognition (OpenAI) with MTGJSON validation; the app no longer uses it to recognize cards.
 
 ## Repo layout
 

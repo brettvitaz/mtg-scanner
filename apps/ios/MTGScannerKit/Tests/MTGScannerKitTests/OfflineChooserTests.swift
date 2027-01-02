@@ -203,6 +203,14 @@
       XCTAssertTrue(choice.confident)
     }
 
+    func testAnUnclearMarkInALooseCropIsNeverConfident() throws {
+      let unclear = try chooseBetweenListTwins(mark: 0.87, isLoose: true, numberY: 0.06)
+      XCTAssertEqual(unclear.row.id, "list")
+      XCTAssertFalse(unclear.confident)
+      XCTAssertTrue(try chooseBetweenListTwins(mark: 0.91, isLoose: true, numberY: 0.06).confident)
+      XCTAssertTrue(try chooseBetweenListTwins(mark: 0.87, numberY: 0.06).confident)
+    }
+
     func testMissingListMarkSelectsTheOriginal() throws {
       let choice = try chooseBetweenListTwins(mark: 0.6, numberY: 0.06)
       XCTAssertEqual(choice.row.id, "original")
@@ -252,10 +260,12 @@
 
     // MARK: - Helpers
 
-    private func chooseBetweenListTwins(mark: Double, numberY: Double) throws -> OfflineChoice {
+    private func chooseBetweenListTwins(
+      mark: Double, isLoose: Bool = false, numberY: Double
+    ) throws -> OfflineChoice {
       let rows = [row("original", set: "m19", number: "20"), row("list", set: "plst", number: "M19-20")]
       let footer = [line("020/280 C", y: numberY), line("M19 • EN", y: numberY)]
-      return try choose(rows, scores: [0.9, 0.9], footer: footer) { mark }
+      return try choose(rows, scores: [0.9, 0.9], footer: footer) { .init(score: mark, isLoose: isLoose) }
     }
 
     /// Two similar printings keep the result unsure unless the footer separates them.
@@ -283,7 +293,7 @@
 
     private func choose(
       _ rows: [OfflineCatalogRow], scores: [Float], top: Int = 20, title: String? = "storm crow",
-      footer: [OfflineTextLine], listMark: () throws -> Double? = { nil }
+      footer: [OfflineTextLine], listMark: () throws -> OfflineListMark.Reading? = { nil }
     ) throws -> OfflineChoice {
       let titleLines = title.map {
         [OfflineTextLine(text: $0, confidence: 1, x: 0.1, y: 0.9, width: 0.4, height: 0.04)]

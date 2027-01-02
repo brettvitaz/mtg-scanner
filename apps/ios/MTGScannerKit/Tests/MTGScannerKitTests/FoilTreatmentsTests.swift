@@ -1,0 +1,52 @@
+import XCTest
+@testable import MTGScannerKit
+
+final class FoilTreatmentsTests: XCTestCase {
+    private let url = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).json")
+
+    override func tearDown() {
+        try? FileManager.default.removeItem(at: url)
+        super.tearDown()
+    }
+
+    func testOnlyFoilCopiesShowTheTreatment() throws {
+        let treatments = try treatments(from: #"{"surgefoil":["a1"],"etched":["b2"]}"#)
+        XCTAssertEqual(treatments.treatment(scryfallId: "a1", isFoil: true), .surge)
+        XCTAssertEqual(treatments.treatment(scryfallId: "B2", isFoil: true), .etched)
+        XCTAssertNil(treatments.treatment(scryfallId: "a1", isFoil: false), "Many are also sold non-foil")
+        XCTAssertNil(treatments.treatment(scryfallId: "c3", isFoil: true))
+        XCTAssertNil(treatments.treatment(scryfallId: nil, isFoil: true))
+    }
+
+    func testTheFinishIsSpelledOut() throws {
+        let treatments = try treatments(from: #"{"surgefoil":["a1"]}"#)
+        XCTAssertEqual(treatments.finishName(scryfallId: "a1", isFoil: true), "Surge foil")
+        XCTAssertEqual(treatments.finishName(scryfallId: "a1", isFoil: false), "Non-foil")
+        XCTAssertEqual(treatments.finishName(scryfallId: nil, isFoil: true), "Foil")
+    }
+
+    func testATreatmentFromNewerCardDataDoesNotHideTheOthers() throws {
+        let treatments = try treatments(from: #"{"sparklefoil":["a1"],"halofoil":["b2"]}"#)
+        XCTAssertEqual(treatments.finishName(scryfallId: "a1", isFoil: true), "Foil")
+        XCTAssertEqual(treatments.treatment(scryfallId: "b2", isFoil: true), .halo)
+    }
+
+    func testMissingDataLeavesOrdinaryFoil() {
+        XCTAssertEqual(FoilTreatments(url: url).finishName(scryfallId: "a1", isFoil: true), "Foil")
+    }
+
+    @MainActor
+    func testTheDetailPageFollowsTheShownFinish() {
+        let card = RecognizedCard(title: "Szarekh", foil: true, scryfallId: "a1")
+        let model = CardDetailViewModel(card: card, cropImage: nil)
+        model.treatments = FoilTreatments(lists: ["surgefoil": ["a1"]])
+        XCTAssertEqual(model.finishName, "Surge foil")
+        model.editFoil = false
+        XCTAssertEqual(model.finishName, "Non-foil")
+    }
+
+    private func treatments(from json: String) throws -> FoilTreatments {
+        try Data(json.utf8).write(to: url)
+        return FoilTreatments(url: url)
+    }
+}

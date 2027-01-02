@@ -48,8 +48,17 @@ import Foundation
         footer: footer.filter(isUpright), body: lines.filter { $0.y + $0.height > 0.2 || !isUpright($0) })
     }
 
+    /// How high the lowest line of upright small print stands, as a fraction of the crop.
+    static func printHeight(_ lines: [OfflineTextLine]) -> Double? {
+      collectorLines(lines.filter { $0.y + $0.height <= 0.2 && $0.width > $0.height }).map(\.y).min()
+    }
+
+    private static func collectorLines(_ footer: [OfflineTextLine]) -> [OfflineTextLine] {
+      footer.filter { $0.x < 0.45 && first(collectorLine, $0.text.lowercased()) != nil }
+    }
+
     private static func showsCorner(footer: [OfflineTextLine], body: [OfflineTextLine]) -> Bool {
-      let collector = footer.filter { $0.x < 0.45 && first(collectorLine, $0.text.lowercased()) != nil }
+      let collector = collectorLines(footer)
       // Before 2015 the print stood higher above the lower edge of the mark.
       let room = { (line: OfflineTextLine) in
         line.y - (line.text.lowercased().contains(/wi[sz]/) ? oldPrintBottom : printBottom)

@@ -152,7 +152,7 @@ final class CardFinishTests: XCTestCase {
     func testADoubleTapInResultsKeepsTheFinish() {
         closeAppAtEnd()
         showFixture("selection-results", in: app)
-        let row = app.cells.element(boundBy: 1)
+        let row = app.cells.element(boundBy: 2) // The first card that is not a foil.
         XCTAssertTrue(row.appears(within: 5))
         row.doubleTap()
         let foil = app.buttons["verify-foil"]

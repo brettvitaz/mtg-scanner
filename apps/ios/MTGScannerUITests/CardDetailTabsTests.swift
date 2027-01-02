@@ -20,7 +20,7 @@ final class CardDetailTabsTests: XCTestCase {
         binder.tap()
         XCTAssertTrue(app.buttons["More options"].appears(within: 5))
 
-        app.cells.firstMatch.tap()
+        app.cells.element(boundBy: 1).tap()
         XCTAssertTrue(edit.appears(within: 5), "Collections open the details, not Verify")
         XCTAssertTrue(tabs.disappears(within: 5))
         goBack()
@@ -31,7 +31,7 @@ final class CardDetailTabsTests: XCTestCase {
     func testTheTabsStayHiddenFromVerifyToTheDetails() {
         showFixture("selection-results", in: app)
         XCTAssertTrue(tabs.appears(within: 5))
-        app.cells.firstMatch.tap()
+        app.cells.element(boundBy: 1).tap()
         let details = app.buttons["verify-details"]
         XCTAssertTrue(details.appears(within: 5))
         XCTAssertTrue(tabs.disappears(within: 5))
@@ -49,7 +49,7 @@ final class CardDetailTabsTests: XCTestCase {
 
     func testMovingACardFromItsDetailsContinuesWithTheNextCard() {
         showFixture("selection-results", in: app)
-        app.cells.firstMatch.tap()
+        app.cells.element(boundBy: 1).tap()
         let name = app.buttons["verify-name"]
         XCTAssertTrue(name.appears(within: 5))
         let moved = name.label

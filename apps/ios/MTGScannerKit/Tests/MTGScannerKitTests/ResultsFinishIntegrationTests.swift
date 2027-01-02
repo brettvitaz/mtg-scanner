@@ -24,8 +24,7 @@ final class ResultsFinishIntegrationTests: ResultIntegrationTestCase {
             closeScanCountWindow(window)
             selectionBar = nil
         }
-        try await waitForResult { selectionBar != nil }
-        XCTAssertFalse(try XCTUnwrap(selectionBar).isEmpty)
+        try await waitForResult { selectionBar?.shown.count == 2 }
         try XCTUnwrap(XCTUnwrap(selectionBar).onToggleFoil)()
         try await waitForResult { first.foil && second.foil }
         XCTAssertEqual(try savedFinishes(context), [true, true])

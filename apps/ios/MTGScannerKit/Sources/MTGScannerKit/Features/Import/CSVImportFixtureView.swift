@@ -4,6 +4,7 @@ import SwiftUI
 
 /// Simulator-only fixture for checking import review and empty destination entry points.
 public struct CSVImportFixtureView: View {
+    @State private var isPresented = true
     private let route: String
     private let collection = CardCollection(name: "Trade Binder")
     private let deck = Deck(name: "Commander Deck")
@@ -46,7 +47,10 @@ public struct CSVImportFixtureView: View {
         case "deck-empty": NavigationStack { DeckDetailView(deck: deck) }
         case "csv-import-detail":
             NavigationStack { CSVImportRowDetail(rowID: 3, viewModel: viewModel) }
-        default: CSVImportView(destination: .collection(collection), viewModel: viewModel)
+        default:
+            Text("Trade Binder").sheet(isPresented: $isPresented) {
+                CSVImportView(destination: .collection(collection), viewModel: viewModel)
+            }
         }
     }
 

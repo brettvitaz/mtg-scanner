@@ -9,6 +9,8 @@ final class CSVImportViewModel {
     var filename = ""
     var processedRows = 0
     private var skippedBatch: Set<Int> = []
+    /// The rows changed by hand, as they were before that.
+    private var originalRows: [Int: CSVImportRow] = [:]
     private var cache: [String: [CardPrinting]] = [:]
 
     var readyRows: [CSVImportRow] {
@@ -23,6 +25,14 @@ final class CSVImportViewModel {
     var skippedCount: Int { skippedRows.count }
     var readyQuantity: Int? { quantity(in: readyRows) }
     var totalQuantity: Int? { quantity(in: rows.filter { !$0.isSkipped }) }
+
+    /// Whether closing would lose a printing picked by hand, or a row skipped or included by hand.
+    var hasManualChoices: Bool {
+        rows.contains { row in
+            guard let original = originalRows[row.id] else { return false }
+            return original.isSkipped != row.isSkipped || original.printing != row.printing
+        }
+    }
 
     private func quantity(in rows: [CSVImportRow]) -> Int? {
         var total = 0
@@ -41,6 +51,7 @@ final class CSVImportViewModel {
 
     func load(url: URL, fetch: (String) async throws -> [CardPrinting]) async {
         skippedBatch = []
+        originalRows = [:]
         filename = url.lastPathComponent
         errorMessage = nil
         rows = []
@@ -76,6 +87,7 @@ final class CSVImportViewModel {
         guard let index = rows.firstIndex(where: { $0.id == rowID }), let record = rows[index].record,
               CSVPrintingResolver().supportsFinish(record, printing: printing) else { return }
         skippedBatch.remove(rowID)
+        rememberOriginal(at: index)
         rows[index].printing = printing
         rows[index].issue = nil
         rows[index].isSkipped = false
@@ -87,6 +99,7 @@ final class CSVImportViewModel {
         guard !ids.isEmpty else { return }
         skippedBatch = ids
         for index in rows.indices where ids.contains(rows[index].id) {
+            rememberOriginal(at: index)
             rows[index].isSkipped = true
         }
     }
@@ -102,7 +115,13 @@ final class CSVImportViewModel {
     func toggleSkip(_ rowID: Int) {
         guard let index = rows.firstIndex(where: { $0.id == rowID }) else { return }
         skippedBatch.remove(rowID)
+        rememberOriginal(at: index)
         rows[index].isSkipped.toggle()
+    }
+
+    private func rememberOriginal(at index: Int) {
+        let row = rows[index]
+        if originalRows[row.id] == nil { originalRows[row.id] = row }
     }
 
     private func resolveRow(

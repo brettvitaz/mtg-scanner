@@ -36,14 +36,26 @@ final class CardPriceRefreshTests: XCTestCase {
         XCTAssertEqual(list.pricesAtFirstRedraw, Array(repeating: "1.50", count: items.count))
     }
 
-    func testUnlistedCardsLoseTheirOldPrice() async throws {
+    func testEachCardInAListGetsItsOwnPrice() async throws {
         let model = try makeModel()
         await model.updatePrices()
-        let items = [nil, "not-listed"].map {
-            CollectionItem(title: "Forest", edition: "Set", scryfallId: $0, priceRetail: "9.00")
+        let cards: [(id: String?, foil: Bool, price: String?)] = [
+            (bolt, false, "1.50"), (bolt, true, "3.00"), ("not-listed", false, nil), (nil, false, nil)
+        ]
+        let items = cards.map {
+            CollectionItem(title: "Card", edition: "Set", foil: $0.foil, scryfallId: $0.id, priceRetail: "9.00")
         }
         await model.refreshPrices(for: items)
-        XCTAssertEqual(items.map(\.priceRetail), [nil, nil])
+        XCTAssertEqual(items.map(\.priceRetail), cards.map(\.price))
+    }
+
+    func testAFailedLookupKeepsTheSavedPrice() async throws {
+        let model = try makeModel()
+        await model.updatePrices()
+        try SQLiteFile(url: directory.appending(path: "prices.sqlite")).run("DROP TABLE prices")
+        let item = CollectionItem(title: "Lightning Bolt", edition: "Set", scryfallId: bolt, priceRetail: "9.00")
+        await model.refreshPrices(for: [item])
+        XCTAssertEqual(item.priceRetail, "9.00")
     }
 
     func testWithoutAPriceListSavedPricesStayAndOthersAreUnknown() async throws {

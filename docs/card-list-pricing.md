@@ -70,7 +70,8 @@ Lists refresh prices and buying quantities on entry, after printing or foil iden
 changes, and when a new price list arrives while they are open. So does an open card. The
 Send to Card Kingdom page keeps the totals it opened with. A refresh looks up all prices
 first, then writes only the changed ones in one step. Each separate write redraws the whole
-list, which kept the app busy for over 30 seconds with 500 cards in Results, even behind the camera.
+list. Before this, one new scan with 500 cards in Results kept the app busy for over 30 seconds,
+measured in the simulator with Table open.
 
 With a list on the phone, only the exact printing counts. A card that isn’t in the list, or
 has no Scryfall ID, loses its saved price, so an old price never sits under a newer date.

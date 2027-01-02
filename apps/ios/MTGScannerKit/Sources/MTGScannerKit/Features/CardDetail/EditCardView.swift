@@ -59,10 +59,9 @@ struct EditCardView: View {
         }
         .sheet(item: $picker) { selection in
             AddCardView(
-                confirmTitle: "Use Card",
                 initialName: selection == .printing ? draft.printing.name : nil,
                 initialFinish: draft.finishToKeep,
-                onPick: { draft.select($0, finish: $1) }, onAdd: { _ in }
+                onPick: { draft.select($0, finish: $1) }
             )
         }
         .alert("Merge with existing card?", isPresented: $showMergeConfirmation) {

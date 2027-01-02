@@ -1,3 +1,4 @@
+import Observation
 import SwiftData
 import XCTest
 @testable import MTGScannerKit
@@ -13,6 +14,18 @@ final class CardPriceUpdateTests: XCTestCase {
         XCTAssertEqual(item.priceBuy, "$0.50")
         XCTAssertEqual(item.qtyBuying, 12)
         XCTAssertEqual(item.duplicate().qtyBuying, 12)
+    }
+
+    func testApplyingTheSamePriceWritesNothing() {
+        let item = makeItem()
+        item.apply(price: price, matching: PriceFetchRequest(item: item))
+        let written = expectation(description: "written")
+        written.isInverted = true
+        withObservationTracking {
+            _ = (item.priceRetail, item.priceBuy, item.qtyBuying)
+        } onChange: { written.fulfill() }
+        XCTAssertTrue(item.apply(price: price, matching: PriceFetchRequest(item: item)))
+        wait(for: [written], timeout: 0)
     }
 
     func testResponseWithUnknownQuantityClearsPreviousAvailability() {

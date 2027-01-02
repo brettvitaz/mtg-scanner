@@ -16,7 +16,7 @@ The iOS code is split into two parts:
 2. `CardDetectionEngine` processes frames on `visionQueue` (one in flight at a time — drops excess frames).
 3. **Scan mode**: `LiveRectangleSearch` (Vision rectangles in the whole frame, plus one of six overlapping parts per frame) → `RectangleFilter`, with throttled YOLO validation through `ScanYOLOValidationState`.
 4. **Photos** (manual capture and import): `CardCropService` finds every complete card with the card model, by searching overlapping tiles of the full photo at several turns. It crops them in reading order, turns upside-down cards over, and leaves out card backs and cards cut off by the photo's edge.
-5. **Auto Scan mode**: `YOLOCardDetector` detects cards for the scanning-station flow. Convert its top-left-origin boxes into Vision bottom-left-origin coordinates before tracking.
+5. **Auto Scan mode**: `CardDetectionEngine` ignores the frames, because Station shows no outlines. `CardPresenceTracker` compares frames and runs `YOLOCardDetector` only after motion that looks like an arriving card. Convert its top-left-origin boxes into Vision bottom-left-origin coordinates before comparing them with the detection zone.
 6. `CardTracker` smooths results with EMA on positions + presence hysteresis, and follows a clear move of the whole card at once. Scan mode has a longer grace period, because each part is searched only every sixth frame.
 7. `DetectionOverlayRenderer` draws `CAShapeLayer` overlays on the preview layer (main thread).
 

@@ -217,7 +217,7 @@ Returns a `CardPriceResponse` with `price_retail`, `qty_retail`, `price_buy`, `q
 ## iOS app
 
 The app provides a full scanning pipeline:
-1. **Table / Station** — capture with camera (live detection overlays) or pick from photo library
+1. **Table / Station** — capture with the camera (Table shows live card outlines) or, in Table, pick from the photo library
 2. **Results list** — card thumbnails with title, set, and collector number
 3. **Card detail** — tap a card to see its full details:
    - Card image from Scryfall (tap for fullscreen, toggle to on-device crop image)

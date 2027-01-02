@@ -15,7 +15,7 @@
 
 ## iOS detection
 - **Scan mode**: `VNDetectRectanglesRequest` → `RectangleFilter`, with throttled YOLO validation.
-- **Auto Scan mode** (Station): `YOLOCardDetector` detects cards for the scanning-station flow. Flip its top-left-origin boxes into Vision bottom-left-origin coordinates before tracking.
+- **Auto Scan mode** (Station): `CardDetectionEngine` ignores the frames, because Station shows no outlines. `CardPresenceTracker` runs `YOLOCardDetector` only after motion that looks like an arriving card. Flip its top-left-origin boxes into Vision bottom-left-origin coordinates before comparing them with the detection zone.
 - Station decides when to capture in `CardPresenceTracker`, through `StationCardSearch`. It searches the frame turned upright first, then as delivered (sideways) whenever no upright box is accepted. The model misses many borderless cards in one direction, so keep both.
 - `StationCardSearch.minimumCardArea(zoom:)` is the smallest box that counts as a card: 6% of the picture from 1.5x zoom, less below that. It keeps the hole in the station's floor from passing for a card. Check a change at 1x and at 1.5x or more.
 - An automatic Station photo without a card-sized box is dropped. A manual one is always kept.

@@ -183,6 +183,11 @@ final class CardPresenceTracker: @unchecked Sendable {
         }
     }
 
+    /// Loads the card model in the background, so that the first card doesn't have to wait for it.
+    func prepareDetector() {
+        presenceQueue.async { [weak self] in _ = self?.loadDetector() }
+    }
+
     /// Updates the reference frame to the most recently processed frame.
     ///
     /// Call this immediately after each successful capture so the next card drop

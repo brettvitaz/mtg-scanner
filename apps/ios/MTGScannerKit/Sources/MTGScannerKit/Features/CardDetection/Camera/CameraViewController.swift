@@ -17,8 +17,6 @@ final class CameraViewController: UIViewController {
 
     // MARK: - Public
 
-    /// Called on the main thread whenever the detected card list changes.
-    var onDetectedCardsChanged: (([DetectedCard]) -> Void)?
     /// Called on the main thread whenever the zoom factor changes.
     var onZoomFactorChanged: ((CGFloat) -> Void)?
     /// Called on the session queue for every camera frame when in Auto Scan mode.
@@ -302,11 +300,10 @@ final class CameraViewController: UIViewController {
     private func wireComponents() {
         engine.onDetection = { [weak self] cards in
             guard let self, !self.isZoomMoving, let previewLayer = self.previewLayer else { return }
-            // Only show green detection overlay in scan mode, not auto mode (which uses YOLO)
+            // Outlines found just before a switch to Station must not show up there.
             if self.engine.currentDetectionMode == .scan {
                 self.renderer?.update(detections: cards, previewLayer: previewLayer)
             }
-            self.onDetectedCardsChanged?(cards)
         }
     }
 }

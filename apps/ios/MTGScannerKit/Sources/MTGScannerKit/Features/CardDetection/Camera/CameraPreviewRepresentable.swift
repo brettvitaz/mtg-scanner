@@ -3,14 +3,12 @@ import SwiftUI
 
 /// Bridges `CameraViewController` into SwiftUI.
 ///
-/// Passes `detectionMode` updates down to the controller, forwards
-/// detected card changes back up, and wires the capture coordinator.
+/// Passes `detectionMode` updates down to the controller and wires the capture coordinator.
 struct CameraPreviewRepresentable: UIViewControllerRepresentable {
 
     @Binding var detectionMode: DetectionMode
     var camera: AutoScanCamera = .standard
     var sessionManager: CameraSessionManager?
-    var onDetectedCardsChanged: (([DetectedCard]) -> Void)?
     var captureCoordinator: CameraCaptureCoordinator?
     var onZoomFactorChanged: ((CGFloat) -> Void)?
     var onCameraReadyChanged: ((Bool) -> Void)?
@@ -46,7 +44,6 @@ struct CameraPreviewRepresentable: UIViewControllerRepresentable {
     }
     func connect(_ vc: CameraViewController) {
         vc.camera = camera
-        vc.onDetectedCardsChanged = onDetectedCardsChanged
         vc.onZoomFactorChanged = onZoomFactorChanged
         vc.onCameraReadyChanged = onCameraReadyChanged
         vc.shouldChangeZoom = shouldChangeZoom

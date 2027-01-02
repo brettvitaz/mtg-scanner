@@ -27,6 +27,18 @@ final class AutoScanViewModelTests: XCTestCase {
         XCTAssertEqual(vm.captureState, .watching)
     }
 
+    func testStartLoadsTheCardModelBeforeAnythingMoves() async {
+        let loaded = expectation(description: "The card model is loaded")
+        let vm = AutoScanViewModel(detectorProvider: { @Sendable in
+            loaded.fulfill()
+            return nil
+        })
+
+        vm.start()
+
+        await fulfillment(of: [loaded], timeout: 2)
+    }
+
     func testStopDeactivatesViewModel() {
         let vm = AutoScanViewModel(detector: nil)
         vm.start()

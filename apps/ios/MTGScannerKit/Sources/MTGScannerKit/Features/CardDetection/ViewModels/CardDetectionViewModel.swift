@@ -6,15 +6,10 @@ import SwiftUI
 @Observable
 final class CardDetectionViewModel {
 
-    var detectedCardCount: Int = 0
     var cameraPermissionDenied = false
     var cameraPermissionGranted = false
     var zoomFactor: CGFloat = 1.0
     var torchLevel: Float = 0
-
-    func handleDetectedCards(_ cards: [DetectedCard]) {
-        detectedCardCount = cards.count
-    }
 
     func updateCameraPermission(granted: Bool) {
         cameraPermissionDenied = !granted

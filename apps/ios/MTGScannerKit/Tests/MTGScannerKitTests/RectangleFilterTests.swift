@@ -52,14 +52,12 @@ final class RectangleFilterTests: XCTestCase {
         XCTAssertEqual(result.count, 1)
     }
 
-    func testFilterAcceptsLandscapeCardAspectRatioInPortraitMode() {
-        // Portrait device: card lying flat (landscape in buffer, short/long ≈ 0.716) — accepted.
-        let ratio = RectangleFilter.targetAspectRatio
-        let width: CGFloat = 0.4
-        let height = width * ratio  // height < width → landscape bounding box
+    func testACardStandingUprightLiesOnItsSideInTheFrameOfAnUprightPhone() {
+        let width: CGFloat = 0.3
+        let height = width * RectangleFilter.bufferAspectRatio * RectangleFilter.targetAspectRatio
         let obs = makeObservation(box: CGRect(x: 0.1, y: 0.1, width: width, height: height), confidence: 0.9)
-        let result = filter.filter([obs], isLandscape: false)
-        XCTAssertEqual(result.count, 1)
+        XCTAssertEqual(filter.filter([obs], isLandscape: false).count, 1)
+        XCTAssertEqual(filter.filter([obs], isLandscape: true).count, 0)
     }
 
     // MARK: - Aspect ratio — landscape device (isLandscape: true)
@@ -161,7 +159,7 @@ final class RectangleFilterTests: XCTestCase {
         (isLandscape: true, card: CGRect(x: 0.2, y: 0.2, width: 0.12, height: 0.153))
     ]
 
-    func testPartsOfACardLyingAcrossThePhoneGetNoOutline() {
+    func testACardLyingAcrossThePhoneGetsAnOutlineAndItsPartsDoNot() {
         for (isLandscape, card) in turnedCards {
             // The art spans most of the card's short side and less than half of its long side.
             let isTall = !isLandscape
@@ -173,7 +171,7 @@ final class RectangleFilterTests: XCTestCase {
 
             let found = filter.filter([makeObservation(box: card, confidence: 0.9), art], isLandscape: isLandscape)
 
-            XCTAssertTrue(found.isEmpty, "landscape \(isLandscape)")
+            XCTAssertEqual(found.map(\.boundingBox), [card], "landscape \(isLandscape)")
         }
     }
 
@@ -212,7 +210,7 @@ final class RectangleFilterTests: XCTestCase {
         let found = filter.filter(
             [card, art, textBox].map { makeObservation(box: $0, confidence: 0.9) }, isLandscape: false)
 
-        XCTAssertTrue(found.isEmpty)
+        XCTAssertEqual(found.map(\.boundingBox), [card])
     }
 
     func testARowOfThreeCardsIsNoTurnedCard() {

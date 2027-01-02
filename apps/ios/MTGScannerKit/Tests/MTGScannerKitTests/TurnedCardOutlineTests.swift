@@ -19,7 +19,9 @@ final class TurnedCardOutlineTests: XCTestCase {
                 let text = turnedOutline(textSize, above: -90, by: angle, isLandscape: isLandscape)
                 let message = "\(angle) degrees, landscape \(isLandscape)"
 
-                XCTAssertTrue(filter.filter([art, text], isLandscape: isLandscape).isEmpty, message)
+                if abs(angle) <= 20 {
+                    XCTAssertTrue(filter.filter([art, text], isLandscape: isLandscape).isEmpty, message)
+                }
                 let found = filter.filter([art, text, card], isLandscape: isLandscape)
                 XCTAssertEqual(found.count, 1, message)
                 XCTAssertTrue(found.first === card, message)
@@ -33,17 +35,32 @@ final class TurnedCardOutlineTests: XCTestCase {
         XCTAssertEqual(filter.filter([card], isLandscape: false).count, 1)
     }
 
-    func testACardLyingAcrossThePhoneNeedsTheCardModel() {
+    /// On its own, such an outline can also be the art of an upright card.
+    func testACardLyingAcrossThePhoneNeedsASign() {
         for isLandscape in [false, true] {
-            for angle in [55.0, 70, 90, 120] {
+            for angle in [70.0, 80, 90, 100, 110] {
                 let card = turnedOutline(cardSize, by: angle, isLandscape: isLandscape)
                 let art = turnedOutline(artSize, above: 64, by: angle, isLandscape: isLandscape)
                 let message = "\(angle) degrees, landscape \(isLandscape)"
 
-                XCTAssertTrue(filter.filter([card, art], isLandscape: isLandscape).isEmpty, message)
-                let found = filter.filter([card, art], isLandscape: isLandscape, modelCards: [card.boundingBox])
-                XCTAssertEqual(found.count, 1, message)
-                XCTAssertTrue(found.first === card, message)
+                XCTAssertTrue(filter.filter([card], isLandscape: isLandscape).isEmpty, message)
+                let seenByModel = filter.filter([card], isLandscape: isLandscape, modelCards: [card.boundingBox])
+                XCTAssertEqual(seenByModel.count, 1, message)
+                let withArt = filter.filter([art, card], isLandscape: isLandscape)
+                XCTAssertEqual(withArt.count, 1, message)
+                XCTAssertTrue(withArt.first === card, message)
+            }
+        }
+    }
+
+    /// The model misses many of these.
+    func testACardLyingAskewNeedsNoSign() {
+        for isLandscape in [false, true] {
+            for angle in [-60.0, -50, 50, 60, 120, 130] {
+                let card = turnedOutline(cardSize, by: angle, isLandscape: isLandscape)
+                XCTAssertEqual(
+                    filter.filter([card], isLandscape: isLandscape).count, 1,
+                    "\(angle) degrees, landscape \(isLandscape)")
             }
         }
     }

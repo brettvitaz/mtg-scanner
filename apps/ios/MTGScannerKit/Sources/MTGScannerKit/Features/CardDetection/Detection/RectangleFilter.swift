@@ -24,8 +24,11 @@ struct RectangleFilter {
     /// The sides that run most nearly up the phone are the height. A phone that leans back sees a card shortened,
     /// at the limit wider than high.
     static let scanWidthsPerHeight: ClosedRange<CGFloat> = 0.604...1.2
-    /// A card's art lies across the card and has a card's shape too. So an outline that lies across the phone
-    /// only counts when the card model sees a card that covers the same place.
+    /// A card's art lies across the card and has a card's shape too. So an outline that lies across the phone only
+    /// counts with a sign that it is a card: the card model sees one in the same place, or the outline has art or a
+    /// text box inside. Otherwise it may be turned by this much from upright, in radians. The model misses many cards
+    /// that lie askew, and the art of a card that is turned less is left out once Vision finds the card's edge.
+    static let largestTurnWithoutSign: CGFloat = 65 * .pi / 180
     static let scanWidthsPerHeightAcross: ClosedRange<CGFloat> = (1 / 0.86)...(1 / 0.57)
     static let overlapWithModelCard: CGFloat = 0.6
     /// Art and text boxes cover at least this much of a card's box. Cards of a page cover less of the page.
@@ -121,8 +124,8 @@ struct RectangleFilter {
     /// Returns filtered, deduplicated, and sorted observations from the given array.
     ///
     /// `isLandscape` says how the phone is held, and so which way a card standing upright for the user lies in the
-    /// frame. Scan mode also accepts a card that lies across the phone if it is at one of `modelCards`, the places
-    /// where the card model last saw cards.
+    /// frame. `modelCards` are the places where the card model last saw cards, which
+    /// helps scan mode with cards that lie across the phone.
     ///
     /// Steps:
     /// 1. Drops observations below `minConfidence`.
@@ -140,14 +143,15 @@ struct RectangleFilter {
     func filterResult(
         _ observations: [VNRectangleObservation], isLandscape: Bool, modelCards: [CGRect] = []
     ) -> FilterResult {
+        let candidates = droppingPartsOfModelCards(
+            droppingPartsOfCards(observations), modelCards: modelCards, isLandscape: isLandscape)
         let result = rankedResult(
-            droppingPartsOfCards(observations).filter {
-                !isPartOfModelCard($0, among: observations, of: modelCards, isLandscape: isLandscape)
-            },
+            configuration.measuresInPixels ? candidates.filter {
+                isLiveCard($0, isLandscape: isLandscape, modelCards: modelCards, among: observations)
+            } : candidates,
             isLandscape: isLandscape,
             visionHint: nil,
-            preferSingle: false,
-            modelCards: modelCards
+            preferSingle: false
         )
         return FilterResult(
             observations: result.observations,
@@ -182,12 +186,11 @@ struct RectangleFilter {
         _ observations: [VNRectangleObservation],
         isLandscape: Bool,
         visionHint: CGRect?,
-        preferSingle: Bool,
-        modelCards: [CGRect] = []
+        preferSingle: Bool
     ) -> RankedResult {
         let candidates = observations
             .filter { $0.confidence >= Self.minConfidence }
-            .filter { hasCardShape($0, isLandscape: isLandscape, modelCards: modelCards) }
+            .filter { configuration.measuresInPixels || isCardAspectRatio($0, isLandscape: isLandscape) }
             .filter { isHintEligible($0, visionHint: visionHint, preferSingle: preferSingle) }
             .sorted {
                 score($0, isLandscape: isLandscape, visionHint: visionHint) >
@@ -222,30 +225,24 @@ private extension RectangleFilter {
     /// example when it lies across the phone. So its parts have to go before that.
     func droppingPartsOfCards(_ observations: [VNRectangleObservation]) -> [VNRectangleObservation] {
         let cards = observations.filter { $0.confidence >= Self.minConfidence && hasCardShapeInPixels($0) }
-        return observations.filter { part in
-            !cards.contains { card in
-                let parts = observations.filter { Self.isPart($0, ofCard: card) }
-                return parts.contains { $0 === part } && !Self.hasPair(of: part, among: parts)
-            }
-        }
+        let parts = Set(cards.flatMap { Self.parts(of: $0, among: observations) }.map(ObjectIdentifier.init))
+        return observations.filter { !parts.contains(ObjectIdentifier($0)) }
     }
 
     /// The same when Vision misses the card's own edge, but the card model sees the card.
-    func isPartOfModelCard(
-        _ part: VNRectangleObservation, among observations: [VNRectangleObservation], of modelCards: [CGRect],
-        isLandscape: Bool
-    ) -> Bool {
-        modelCards.contains { card in
+    func droppingPartsOfModelCards(
+        _ observations: [VNRectangleObservation], modelCards: [CGRect], isLandscape: Bool
+    ) -> [VNRectangleObservation] {
+        let parts = Set(modelCards.flatMap { card -> [VNRectangleObservation] in
             let width = card.width * Self.bufferAspectRatio
             let widthPerHeight = isLandscape ? width / card.height : card.height / width
-            guard widthPerHeight >= Self.narrowestBoxAroundArt else { return false }
-            let parts = observations.filter { observation in
-                let share = Self.area(of: observation.boundingBox) / max(Self.area(of: card), .leastNormalMagnitude)
-                return share >= Self.smallestPartOfModelCard && share <= Self.largestPartOfCard
-                    && Self.containmentRatio(of: observation.boundingBox, in: card) >= Self.containmentThreshold
-            }
-            return parts.contains { $0 === part } && !Self.hasPair(of: part, among: parts)
-        }
+            guard widthPerHeight >= Self.narrowestBoxAroundArt else { return [] }
+            return Self.withoutPairs(observations.filter {
+                Self.area(of: $0.boundingBox) >= Self.area(of: card) * Self.smallestPartOfModelCard
+                    && Self.isSmallAndInside($0.boundingBox, card)
+            })
+        }.map(ObjectIdentifier.init))
+        return observations.filter { !parts.contains(ObjectIdentifier($0)) }
     }
 
     /// A row of three cards (0.47) is no card (0.72).
@@ -254,21 +251,28 @@ private extension RectangleFilter {
         return abs(ratio / Self.targetAspectRatio - 1) <= Self.cropAspectRatioTolerance
     }
 
-    static func hasPair(of one: VNRectangleObservation, among parts: [VNRectangleObservation]) -> Bool {
-        parts.contains { areAPair($0.boundingBox, one.boundingBox) }
+    /// The art and text box inside an outline.
+    static func parts(
+        of card: VNRectangleObservation, among observations: [VNRectangleObservation]
+    ) -> [VNRectangleObservation] {
+        withoutPairs(observations.filter {
+            isSmallAndInside($0.boundingBox, card.boundingBox) && span(of: $0, alongShortSideOf: card) >= partSpan
+        })
+    }
+
+    private static func withoutPairs(_ parts: [VNRectangleObservation]) -> [VNRectangleObservation] {
+        parts.filter { part in !parts.contains { areAPair($0.boundingBox, part.boundingBox) } }
+    }
+
+    private static func isSmallAndInside(_ part: CGRect, _ card: CGRect) -> Bool {
+        area(of: part) <= area(of: card) * largestPartOfCard
+            && containmentRatio(of: part, in: card) >= containmentThreshold
     }
 
     /// Two cards side by side, which together look like one turned card. A card's art and text box differ more in size.
     static func areAPair(_ one: CGRect, _ other: CGRect) -> Bool {
         let areas = [area(of: one), area(of: other)].sorted()
         return areas[0] >= areas[1] * smallestShareInPair && iou(one, other) < overlapInPair
-    }
-
-    static func isPart(_ part: VNRectangleObservation, ofCard card: VNRectangleObservation) -> Bool {
-        guard area(of: part.boundingBox) <= area(of: card.boundingBox) * largestPartOfCard,
-              containmentRatio(of: part.boundingBox, in: card.boundingBox) >= containmentThreshold
-        else { return false }
-        return span(of: part, alongShortSideOf: card) >= partSpan
     }
 
     private func applyNMS(to candidates: [VNRectangleObservation]) -> [VNRectangleObservation] {
@@ -323,11 +327,14 @@ private extension RectangleFilter {
         return max(0, 1 - relativeError / configuration.aspectRatioTolerance)
     }
 
-    private func hasCardShape(_ obs: VNRectangleObservation, isLandscape: Bool, modelCards: [CGRect]) -> Bool {
-        guard configuration.measuresInPixels else { return isCardAspectRatio(obs, isLandscape: isLandscape) }
-        return isUprightCard(obs, isLandscape: isLandscape)
-            || (liesAcross(obs, isLandscape: isLandscape)
-                && modelCards.contains { Self.iou($0, obs.boundingBox) >= Self.overlapWithModelCard })
+    private func isLiveCard(
+        _ obs: VNRectangleObservation, isLandscape: Bool, modelCards: [CGRect], among all: [VNRectangleObservation]
+    ) -> Bool {
+        if isUprightCard(obs, isLandscape: isLandscape) { return true }
+        guard liesAcross(obs, isLandscape: isLandscape) else { return false }
+        return Self.turnOfLongSide(of: obs, isLandscape: isLandscape) <= Self.largestTurnWithoutSign
+            || modelCards.contains { Self.iou($0, obs.boundingBox) >= Self.overlapWithModelCard }
+            || !Self.parts(of: obs, among: all).isEmpty
     }
 
     private func isUprightCard(_ obs: VNRectangleObservation, isLandscape: Bool) -> Bool {
@@ -494,6 +501,14 @@ private extension RectangleFilter {
         let (up, across) = upness(sides.width) > upness(sides.height)
             ? (sides.width, sides.height) : (sides.height, sides.width)
         return length(up) > 0 ? length(across) / length(up) : nil
+    }
+
+    /// The angle between the card's long side and the direction that is up for the user, from 0 to a quarter turn.
+    static func turnOfLongSide(of card: VNRectangleObservation, isLandscape: Bool) -> CGFloat {
+        let sides = sidesInPixels(of: card)
+        let long = length(sides.width) > length(sides.height) ? sides.width : sides.height
+        let (up, across) = isLandscape ? (long.dy, long.dx) : (long.dx, long.dy)
+        return atan2(abs(across), abs(up))
     }
 
     /// How much of the card's short side the part covers, also when the card is turned.

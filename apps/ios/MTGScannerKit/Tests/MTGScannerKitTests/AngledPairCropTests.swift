@@ -25,6 +25,32 @@ final class AngledPairCropTests: MultiCardCropTestCase {
         }
     }
 
+    /// Beside two whole cards, one is turned by 70 degrees and reaches over the photo's left edge with 12% of its
+    /// length. A box around its name and art is card-shaped and doesn't reach the edge.
+    func testCutOffCardDoesNotComeBackAsItsUpperHalf() async throws {
+        let page = try loadSample("binder_page_1.jpg")
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        func card(_ place: CGRect) -> UIImage {
+            UIGraphicsImageRenderer(size: place.size, format: format).image { _ in
+                page.draw(at: CGPoint(x: -place.minX, y: -place.minY))
+            }
+        }
+        let witness = card(CGRect(x: 1983, y: 409, width: 747, height: 1040))
+        let squee = card(CGRect(x: 1127, y: 2608, width: 766, height: 1082))
+        let width: CGFloat = 420, height = width * 88 / 63, angle = 70 * CGFloat.pi / 180
+        let reach = (cos(angle) * width + sin(angle) * height) / 2
+        let picture = drawnTable([
+            PlacedCard(image: squee, center: CGPoint(x: reach - 0.12 * height, y: 1000), degrees: 70),
+            PlacedCard(image: witness, center: CGPoint(x: 1180, y: 420)),
+            PlacedCard(image: squee, center: CGPoint(x: 1180, y: 1400))
+        ], cardWidth: width, size: CGSize(width: 1500, height: 2000))
+
+        let crops = try await makeService().detectAndCrop(image: picture).crops
+
+        XCTAssertEqual(crops.count, 2)
+    }
+
     /// `cards` are places in `binder_page_1.jpg`.
     private func table(with cards: [CGRect], movedLeftBy shift: CGFloat) throws -> UIImage {
         let page = try loadSample("binder_page_1.jpg")

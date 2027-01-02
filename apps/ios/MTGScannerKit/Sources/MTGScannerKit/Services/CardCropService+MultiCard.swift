@@ -133,11 +133,15 @@ extension CardCropService {
         let isInsidePhoto: Bool
         /// How far to turn the photo, in degrees clockwise, for the card to stand as in `image`.
         var turn: CGFloat
+        /// The same for the sides of its box to be upright.
+        let boxTurn: CGFloat
 
         var area: CGFloat { size.width * size.height }
         var box: CGRect {
             CGRect(x: center.x - size.width / 2, y: center.y - size.height / 2, width: size.width, height: size.height)
         }
+
+        var turnedBox: TurnedBox { TurnedBox(center: center, size: size, degrees: boxTurn) }
 
         /// True for the whole split card that `other` is one half of.
         func isWhole(ofHalf other: FoundCard) -> Bool {
@@ -220,17 +224,19 @@ extension CardCropService {
         insteadOf card: FoundCard, in views: [SearchedView], of cgImage: CGImage, besides cards: [FoundCard],
         detect: CardBoxDetector
     ) -> FoundCard? {
-        let areas = cards.map(\.area)
         let boxes = views.flatMap { view in view.cards.map { (view: view, rect: $0.rect) } }.filter { view, rect in
             view.photo.isInsidePhoto(rect)
                 && card.covers(view.photo.photoPoint(CGPoint(x: rect.midX, y: rect.midY)))
         }.sorted { $0.view.photo.photoArea($0.rect) < $1.view.photo.photoArea($1.rect) }
         for (view, rect) in boxes {
-            guard let photo = TurnedPhoto(cgImage, degrees: view.degrees) else { continue }
-            let box = view.photo.convert(rect, to: photo)
-            if isSeenOften(rect, of: view.photo, in: views) || isConfirmed(box, in: photo, detect: detect),
-               let whole = foundCard(box, in: photo, from: cgImage),
-               whole.isInsidePhoto, MultiCardSearch.isTypicalArea(whole.area, among: areas),
+            let whole = autoreleasepool { () -> FoundCard? in
+                guard let photo = TurnedPhoto(cgImage, degrees: view.degrees) else { return nil }
+                let box = view.photo.convert(rect, to: photo)
+                let isCard = isSeenOften(rect, of: view.photo, in: views) || isConfirmed(box, in: photo, detect: detect)
+                return isCard ? foundCard(box, in: photo, from: cgImage) : nil
+            }
+            if let whole, whole.isInsidePhoto, MultiCardSearch.isTypicalArea(whole.area, among: cards.map(\.area)),
+               card.turnedBox.isCovered(by: whole.turnedBox),
                !cards.contains(where: { $0.covers(whole.center) }) { return whole }
         }
         return nil
@@ -437,7 +443,7 @@ extension CardCropService {
             image: crop.image, center: photo.photoPoint(CGPoint(x: box.midX, y: box.midY)),
             size: photo.photoSize(box.size), outline: crop.outline.map(photo.photoSize),
             isInsidePhoto: photo.isInsidePhoto(box),
-            turn: photo.degrees + (shape.width > shape.height ? Self.sidewaysTurn : 0)
+            turn: photo.degrees + (shape.width > shape.height ? Self.sidewaysTurn : 0), boxTurn: photo.degrees
         )
     }
 
@@ -461,7 +467,7 @@ extension CardCropService {
         return FoundCard(
             image: image, center: CGPoint(x: box.midX, y: box.midY),
             size: box.size, outline: box.size, isInsidePhoto: true,
-            turn: box.width > box.height ? Self.sidewaysTurn : 0
+            turn: box.width > box.height ? Self.sidewaysTurn : 0, boxTurn: 0
         )
     }
 
@@ -620,8 +626,4 @@ extension CardCropService {
             + side(observation.topRight, observation.bottomRight)
         return CGSize(width: width / 2, height: height / 2)
     }
-}
-
-private extension CGPoint {
-    func isInside(_ size: CGSize) -> Bool { CGRect(origin: .zero, size: size).contains(self) }
 }

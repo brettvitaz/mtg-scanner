@@ -81,3 +81,34 @@ struct TurnedPhoto {
         ].allSatisfy { inner.contains(photoPoint($0)) }
     }
 }
+
+extension CGPoint {
+    func isInside(_ size: CGSize) -> Bool { CGRect(origin: .zero, size: size).contains(self) }
+}
+
+/// A box in a turned photo, placed in the original. Its sides are upright when the photo is turned by `degrees`.
+struct TurnedBox {
+    let center: CGPoint
+    let size: CGSize
+    let degrees: CGFloat
+
+    /// True when `other`, from another view, shows as much of the card. Whole cards covered at least 97% of a box in
+    /// which they leaned. Cards that really were cut off covered at most 91%, by a box around only the name and the art.
+    func isCovered(by other: TurnedBox) -> Bool { share(coveredBy: other) >= 0.95 }
+
+    private var area: CGFloat { size.width * size.height }
+    private var rect: CGRect {
+        CGRect(x: -size.width / 2, y: -size.height / 2, width: size.width, height: size.height)
+    }
+
+    /// The share of this box inside the smallest box, turned the same way, that holds `other`.
+    func share(coveredBy other: TurnedBox) -> CGFloat {
+        let offset = CGPoint(x: other.center.x - center.x, y: other.center.y - center.y)
+            .applying(CGAffineTransform(rotationAngle: degrees * .pi / 180))
+        let covered = other.rect
+            .applying(CGAffineTransform(rotationAngle: (degrees - other.degrees) * .pi / 180))
+            .offsetBy(dx: offset.x, dy: offset.y)
+            .intersection(rect)
+        return covered.isNull ? 0 : covered.width * covered.height / area
+    }
+}

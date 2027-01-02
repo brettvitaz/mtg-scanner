@@ -19,7 +19,7 @@ parts=("${second[*]/#/-skip-testing:}" "${second[*]/#/-only-testing:}")
 # The package tests in groups of about the same length. The first is again everything the others leave out.
 kit_tests=MTGScannerKitTests
 photos=("$kit_tests/BinderPageCropTests" "$kit_tests/MixedLayoutCropTests $kit_tests/FaceDownCardCropTests"
-  "$kit_tests/TablePhotoCropTests $kit_tests/SplitCardCropTests")
+  "$kit_tests/TablePhotoCropTests $kit_tests/SplitCardCropTests $kit_tests/AngledPairCropTests")
 
 derived=tmp/ios-all-derived
 out=tmp/ios-all-tests

@@ -203,7 +203,6 @@ public struct ResultsView: View {
                 onNavigate: { verify(from: item) },
                 onShowDetails: { appModel.resultsNavigationPath.append(item.toRecognizedCard()) }
             )
-            .simultaneousGesture(TapGesture(count: 2).onEnded { toggleFoil(item) })
         }
     }
 

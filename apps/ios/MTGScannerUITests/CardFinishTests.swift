@@ -53,6 +53,28 @@ final class CardFinishTests: XCTestCase {
         capture("relaunched-detail")
     }
 
+    func testAFoilOnlyPrintingExplainsItsFinish() {
+        closeAppAtEnd()
+        showFixture("foil-marks", in: app)
+        let marks = app.buttons.matching(identifier: "verify-foil")
+        XCTAssertTrue(marks.element(boundBy: 1).appears(within: 5))
+        capture("foil-marks")
+        marks.element(boundBy: 1).tap()
+        XCTAssertTrue(app.descendants(matching: .any)["verify-finish-reason"].firstMatch.appears(within: 5))
+        capture("foil-only-reason")
+    }
+
+    func testADoubleTapInResultsKeepsTheFinish() {
+        closeAppAtEnd()
+        showFixture("selection-results", in: app)
+        let row = app.cells.element(boundBy: 1)
+        XCTAssertTrue(row.appears(within: 5))
+        row.doubleTap()
+        let foil = app.buttons["verify-foil"]
+        XCTAssertTrue(foil.appears(within: 5))
+        XCTAssertFalse(foil.isSelected, "A habitual double tap must not change the card being checked")
+    }
+
     /// Call before adding other teardown blocks: the first one added runs last, and it runs even when a check in
     /// another one fails. The next test would take an app left open for the one that shows fixtures.
     private func closeAppAtEnd() {

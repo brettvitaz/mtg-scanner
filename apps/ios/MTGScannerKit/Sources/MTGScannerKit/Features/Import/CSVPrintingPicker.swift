@@ -47,7 +47,7 @@ struct CSVPrintingPicker: View {
             viewModel.printings = printings
         } catch {
             guard !Task.isCancelled else { return }
-            viewModel.errorMessage = "Failed to load printings. Retry or search for another name."
+            viewModel.errorMessage = error.localizedDescription
         }
         guard !Task.isCancelled else { return }
         viewModel.isLoadingPrintings = false

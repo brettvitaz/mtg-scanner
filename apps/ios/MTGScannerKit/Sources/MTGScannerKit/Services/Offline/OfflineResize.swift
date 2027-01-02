@@ -31,7 +31,6 @@ LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE
 OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
 PERFORMANCE OF THIS SOFTWARE.
 */
-#if DEBUG
   import Foundation
 
   // Fixed-point Pillow-compatible bicubic kernel from the audited shared preprocessing bridge.
@@ -110,4 +109,3 @@ PERFORMANCE OF THIS SOFTWARE.
       return result
     }
   }
-#endif

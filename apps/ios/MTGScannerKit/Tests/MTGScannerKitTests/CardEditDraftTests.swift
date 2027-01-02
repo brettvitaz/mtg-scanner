@@ -193,31 +193,25 @@ final class CardEditDraftTests: XCTestCase {
     }
 
     func testPrintingLoadFailureLeavesDraftUntouched() async {
-        let appModel = AppModel()
-        let originalURL = appModel.apiBaseURL
-        defer { appModel.apiBaseURL = originalURL }
-        appModel.apiBaseURL = "invalid://cards"
+        let appModel = AppModel(feedbackUploader: RecognitionFeedbackUploader(), cardData: OfflinePrintings(root: nil))
         let item = CollectionItem(title: "Original", edition: "Original set")
         let draft = CardEditDraft(card: item.toRecognizedCard())
         let picker = AddCardViewModel()
         picker.selectName("Lightning Bolt", using: appModel)
         await picker.printingTask?.value
-        XCTAssertEqual(picker.errorMessage, "Failed to load printings.")
+        XCTAssertEqual(picker.errorMessage, OfflineError.missingAssets.errorDescription)
         XCTAssertFalse(picker.isLoadingPrintings)
         XCTAssertEqual(draft.printing.name, "Original")
         XCTAssertEqual(item.title, "Original")
     }
 
     func testSearchFailureCanBeRetried() async {
-        let appModel = AppModel()
-        let originalURL = appModel.apiBaseURL
-        defer { appModel.apiBaseURL = originalURL }
-        appModel.apiBaseURL = "invalid://cards"
+        let appModel = AppModel(feedbackUploader: RecognitionFeedbackUploader(), cardData: OfflinePrintings(root: nil))
         let picker = AddCardViewModel()
         picker.searchText = "Bolt"
         picker.updateSearch(using: appModel)
         await picker.searchTask?.value
-        XCTAssertEqual(picker.searchError, "Could not search cards.")
+        XCTAssertEqual(picker.searchError, OfflineError.missingAssets.errorDescription)
         XCTAssertFalse(picker.isSearching)
         picker.updateSearch(using: appModel)
         XCTAssertNil(picker.searchError)

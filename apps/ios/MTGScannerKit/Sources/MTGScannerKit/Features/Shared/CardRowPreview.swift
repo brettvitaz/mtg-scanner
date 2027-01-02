@@ -18,7 +18,7 @@ struct CardRowPreview: View {
     }
 
     var accessibilitySummary: String {
-        [item.title, item.edition, printingSummary, item.foil ? "Foil" : "Non-Foil"]
+        [item.title, item.edition, printingSummary, item.finishName()]
             .filter { !$0.isEmpty }.joined(separator: ", ")
     }
 

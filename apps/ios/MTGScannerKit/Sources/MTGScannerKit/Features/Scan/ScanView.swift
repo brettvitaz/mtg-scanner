@@ -305,7 +305,7 @@ struct ScanView: View {
         guard autoScanViewModel.canCaptureManually else { return }
         triggerShutterFeedback()
         Task {
-            captureError = await autoScanViewModel.captureTablePhoto(cropEnabled: appModel.onDeviceCropEnabled)
+            captureError = await autoScanViewModel.captureTablePhoto()
         }
     }
 }
@@ -337,7 +337,7 @@ private extension ScanView {
                 image: uiImage,
                 supportedContentTypes: item.supportedContentTypes
             ) else {
-                photoLoadError = "Failed to prepare the selected image for upload."
+                photoLoadError = "Failed to prepare the selected image."
                 return
             }
             await enqueueForRecognition(payload)
@@ -348,7 +348,7 @@ private extension ScanView {
 
     @MainActor
     func enqueueForRecognition(_ payload: RecognitionImagePayload) async {
-        await autoScanViewModel.enqueueCapturedImage(payload, cropEnabled: appModel.onDeviceCropEnabled)
+        await autoScanViewModel.enqueueCapturedImage(payload)
     }
 
     private func storeAndTurnOffTorch() {

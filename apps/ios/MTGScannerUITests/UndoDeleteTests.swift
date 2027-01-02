@@ -49,6 +49,30 @@ final class UndoDeleteTests: XCTestCase {
         XCTAssertTrue(card.appears(within: 3))
     }
 
+    func testUndoMakesWayForSelectingAndComesBack() {
+        openCollection()
+        XCTAssertTrue(card.appears(within: 5))
+        swipeToDeleteCard()
+        let undo = undoButton(in: "Trade Binder")
+        XCTAssertTrue(undo.appears(within: 3))
+        app.buttons["Select"].tap()
+        XCTAssertTrue(undo.disappears(within: 3))
+        app.buttons["Done"].tap()
+        XCTAssertTrue(undo.appears(within: 3))
+    }
+
+    func testTheLastCardScrollsClearOfUndo() {
+        openCollection()
+        XCTAssertTrue(card.appears(within: 5))
+        swipeToDeleteCard()
+        let undo = undoButton(in: "Trade Binder")
+        XCTAssertTrue(undo.appears(within: 3))
+        for _ in 0..<6 { app.swipeUp(velocity: .fast) }
+        let last = app.cells.containing(.staticText, identifier: "Card 1: A long card name for selection layout checks")
+        XCTAssertTrue(last.firstMatch.exists)
+        XCTAssertLessThanOrEqual(last.firstMatch.frame.maxY, undo.frame.minY)
+    }
+
     private func assertDeleteWhileTypingCanBeUndone(in name: String, line: UInt = #line) {
         XCTAssertTrue(card.appears(within: 5), line: line)
         startSearch()
@@ -67,7 +91,7 @@ final class UndoDeleteTests: XCTestCase {
 
     /// Leaves the cursor in the search field. Typing fails when the field has no focus.
     private func startSearch() {
-        app.buttons["Search"].firstMatch.tap()
+        app.toggleListSearch()
         let field = app.textFields["Search by title or set"]
         XCTAssertTrue(field.waitUntil("hasKeyboardFocus == true", timeout: 3))
         field.typeText("Card 30")

@@ -32,11 +32,19 @@ struct CardSelectionToolbar<Actions: View>: ToolbarContent {
     private var selectItem: some ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {
             if selection.isSelecting {
-                Button("Done", systemImage: "checkmark") { selection.finish() }
+                Button("Done", systemImage: "checkmark") { selection.finish() }.prominentInBar()
             } else {
                 Button("Select") { selection.start() }
             }
         }
+    }
+}
+
+private extension View {
+    /// Blue, as iOS 18 already shows it.
+    @ViewBuilder
+    func prominentInBar() -> some View {
+        if #available(iOS 26, *) { buttonStyle(.glassProminent) } else { self }
     }
 }
 
@@ -53,12 +61,17 @@ private extension ToolbarContent {
 }
 
 extension View {
-    /// Shows the selection count as the title, and makes room for the actions by hiding Back and the tab bar.
-    func cardSelectionBars(
-        _ selection: CardListSelectionState, shown: @autoclosure () -> [CollectionItem]
+    /// Shows the title in the row of the buttons. Select mode shows the selection count instead, and makes room
+    /// for the actions by hiding Back and the tab bar.
+    func cardListBars(
+        title: String, isPushed: Bool = false, _ selection: CardListSelectionState,
+        shown: @autoclosure () -> [CollectionItem]
     ) -> some View {
-        navigationTitle(selection.navigationTitle(for: shown()))
-            .navigationBarTitleDisplayMode(.inline)
+        navigationTitle(selection.navigationTitle(title, for: shown()))
+            // Beside a Back button there is no room for the title, so it goes below. It stays there in select mode,
+            // because the list would move up without it.
+            .toolbarTitleDisplayMode(isPushed ? .large : selection.isSelecting ? .inline : .inlineLarge)
+            .hidesTitleRowOnScroll(!selection.isSelecting)
             .navigationBarBackButtonHidden(selection.isSelecting)
             .toolbar(selection.isSelecting ? .hidden : .automatic, for: .tabBar)
             .compressesTabBarFirst(selection.isSelecting)
@@ -68,6 +81,16 @@ extension View {
                     #selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil
                 )
             }
+    }
+
+    /// Scrolling down hides the title and its buttons, and scrolling up brings them back.
+    @ViewBuilder
+    func hidesTitleRowOnScroll(_ hides: Bool = true) -> some View {
+        if #available(iOS 27, *) {
+            toolbarMinimizationBehavior(hides ? .onScrollDown : .never, for: .navigationBar)
+        } else {
+            self
+        }
     }
 
     @ViewBuilder

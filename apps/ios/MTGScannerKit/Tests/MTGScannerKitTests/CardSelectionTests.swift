@@ -45,19 +45,19 @@ final class CardSelectionTests: XCTestCase {
         filter.searchText = "bolt"
         let shown = filter.apply(to: [bolt, island, ring])
         XCTAssertEqual(selection.selected(in: shown).map(\.title), ["Lightning Bolt"])
-        XCTAssertEqual(selection.navigationTitle(for: shown), "1 Selected")
+        XCTAssertEqual(selection.navigationTitle("Results", for: shown), "1 Selected")
         selection.transferSelected(from: shown, operation: .move)
         XCTAssertEqual(selection.transferRequest?.items.map(\.title), ["Lightning Bolt"])
         selection.sendSelected(from: shown)
         XCTAssertEqual(selection.sendRequest?.list.lines(format: .cardName), ["1 Lightning Bolt"])
-        XCTAssertEqual(selection.navigationTitle(for: [bolt, island, ring]), "2 Selected")
+        XCTAssertEqual(selection.navigationTitle("Results", for: [bolt, island, ring]), "2 Selected")
     }
 
     func testTitleAndStartAndFinish() {
         let selection = CardListSelectionState()
-        XCTAssertEqual(selection.navigationTitle(for: [bolt]), "")
+        XCTAssertEqual(selection.navigationTitle("Results", for: [bolt]), "Results")
         selection.start()
-        XCTAssertEqual(selection.navigationTitle(for: [bolt]), "Select Cards")
+        XCTAssertEqual(selection.navigationTitle("Results", for: [bolt]), "Select Cards")
         selection.toggleAll(of: [bolt])
         selection.finish()
         XCTAssertFalse(selection.isSelecting)

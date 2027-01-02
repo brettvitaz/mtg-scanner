@@ -41,9 +41,9 @@ final class CardListSelectionState {
         }
     }
 
-    /// Empty outside select mode, where the lists show their own large title.
-    func navigationTitle(for shown: @autoclosure () -> [CollectionItem]) -> String {
-        guard isSelecting else { return "" }
+    /// The list's name, or in select mode how many cards are picked.
+    func navigationTitle(_ name: String, for shown: @autoclosure () -> [CollectionItem]) -> String {
+        guard isSelecting else { return name }
         let count = selected(in: shown()).count
         return count == 0 ? "Select Cards" : "\(count) Selected"
     }

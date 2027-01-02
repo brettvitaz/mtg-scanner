@@ -10,7 +10,7 @@ final class CardDetailTabsTests: XCTestCase {
         let table = app.tabBars.buttons["Table"]
         XCTAssertTrue(table.appears(within: 5))
 
-        app.cells.firstMatch.tap()
+        app.cells.element(boundBy: 1).tap()
         XCTAssertTrue(app.buttons["card-detail-edit"].appears(within: 5))
         XCTAssertTrue(table.disappears(within: 5))
         let screen = XCTAttachment(screenshot: app.screenshot())

@@ -48,3 +48,23 @@ struct ListSearchField: View {
         }
     }
 }
+
+/// Opens the search field of a list, and closes it again with an empty search.
+struct ListSearchButton: View {
+    /// Before iOS 27 the title of a card list doesn't shrink, so there is no room beside it for this button.
+    static var isInCardListMenu: Bool {
+        if #available(iOS 27, *) { false } else { true }
+    }
+
+    @Binding var isSearching: Bool
+    @Binding var text: String
+
+    var body: some View {
+        Button(isSearching ? "Close search" : "Search", systemImage: isSearching ? "xmark" : "magnifyingglass") {
+            withAnimation(.smooth(duration: 0.2)) {
+                isSearching.toggle()
+                if !isSearching { text = "" }
+            }
+        }
+    }
+}

@@ -34,7 +34,7 @@ struct CardDeleteUndoModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .toolbar { undoToolbar }
+            .safeAreaInset(edge: .bottom, spacing: 0) { undoBar }
             .onAppear { pageVisible = true }
             .onDisappear { pageVisible = false; confirmation = nil }
             .onChange(of: scenePhase) { _, phase in if phase != .active { confirmation = nil } }
@@ -54,15 +54,15 @@ struct CardDeleteUndoModifier: ViewModifier {
             }
     }
 
-    @ToolbarContentBuilder
-    private var undoToolbar: some ToolbarContent {
+    /// An inset, so that the last card scrolls clear of the button and the keyboard lifts it.
+    @ViewBuilder
+    private var undoBar: some View {
         if let deletion = appModel.deleteUndo.deletion(in: scope), availability.allows(scope) {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button("Undo Delete", systemImage: "arrow.uturn.backward") { restore(deletion) }
-                    .labelStyle(.iconOnly)
-                    .accessibilityLabel("Undo delete in \(name)")
-                    .accessibilityHint(deletion.message(destination: name))
-            }
+            Button("Undo Delete", systemImage: "arrow.uturn.backward") { restore(deletion) }
+                .floatingButtonStyle()
+                .accessibilityLabel("Undo delete in \(name)")
+                .accessibilityHint(deletion.message(destination: name))
+                .padding(Spacing.sm)
         }
     }
 
@@ -99,6 +99,17 @@ struct CardDeleteUndoModifier: ViewModifier {
 }
 
 extension View {
+    @ViewBuilder
+    fileprivate func floatingButtonStyle() -> some View {
+        if #available(iOS 26, *) {
+            buttonStyle(.glass).controlSize(.large)
+        } else {
+            padding(.horizontal, Spacing.lg)
+                .frame(minHeight: 44)
+                .background(.regularMaterial, in: Capsule())
+        }
+    }
+
     func cardDeleteUndo(scope: CardDeleteUndoScope, name: String, blocked: Bool) -> some View {
         modifier(CardDeleteUndoModifier(scope: scope, name: name, blocked: blocked))
     }

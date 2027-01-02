@@ -115,9 +115,11 @@ final class CardFilterState {
     var priceBuyMax: Double?
     var sort: CardSortOption = .default
 
-    var isFilterActive: Bool {
-        !searchText.isEmpty
-            || !selectedSets.isEmpty
+    var isFilterActive: Bool { !searchText.isEmpty || hasFilters }
+
+    /// Like `isFilterActive`, without the search.
+    var hasFilters: Bool {
+        !selectedSets.isEmpty
             || !selectedRarities.isEmpty
             || foilOnly || ckBuyingOnly || lowConfidenceOnly || review != nil
             || !selectedColors.isEmpty
@@ -128,6 +130,14 @@ final class CardFilterState {
 
     var isActive: Bool {
         isFilterActive || sort != .default
+    }
+
+    /// Keeps the search and the order.
+    func resetFilters() {
+        let kept = (search: searchText, sort: sort)
+        reset()
+        searchText = kept.search
+        sort = kept.sort
     }
 
     func reset() {

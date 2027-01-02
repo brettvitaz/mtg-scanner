@@ -42,27 +42,22 @@ struct DeckDetailView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            if !selection.isSelecting || isDeleted {
-                CardListTitleHeader(title: isDeleted ? "Deck Removed" : deck.name)
-            }
-            Group {
-                if isDeleted {
-                    ContentUnavailableView(
-                        "Deck Removed", systemImage: "rectangle.stack",
-                        description: Text("Finish the list action to return to Library.")
-                    )
-                } else if deck.items.isEmpty {
-                    emptyState
-                } else {
-                    cardListWithToolbar
-                }
+        Group {
+            if isDeleted {
+                ContentUnavailableView(
+                    "Deck Removed", systemImage: "rectangle.stack",
+                    description: Text("Finish the list action to return to Library.")
+                )
+            } else if deck.items.isEmpty {
+                emptyState
+            } else {
+                cardListWithToolbar
             }
         }
         .cardDeleteUndo(scope: .deck(deck.id), name: deck.name, blocked: undoIsBlocked)
-        .cardSelectionBars(selection, shown: displayedItems)
-        .toolbarBackground(Color.dsBackground, for: .navigationBar)
-        .toolbarBackground(.visible, for: .navigationBar)
+        .cardListBars(
+            title: isDeleted ? "Deck Removed" : deck.name, isPushed: true, selection, shown: displayedItems
+        )
         .navigationDestination(item: $selectedCard) { card in
             CardDetailView(card: card)
         }
@@ -125,21 +120,24 @@ struct DeckDetailView: View {
 
     // MARK: - Top Toolbar
 
+    private var searchButton: ListSearchButton {
+        ListSearchButton(isSearching: $showSearch, text: $filterState.searchText)
+    }
+
     @ToolbarContentBuilder
     private var topToolbar: some ToolbarContent {
-        ToolbarItemGroup(placement: .topBarTrailing) {
-            if !selection.isSelecting, !deck.items.isEmpty {
-                Button { toggleSearch() } label: {
-                    Image(systemName: showSearch ? "xmark" : "magnifyingglass")
-                }
-                .accessibilityLabel(showSearch ? "Close search" : "Search")
+        if !selection.isSelecting, !deck.items.isEmpty {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                CardListSortFilterMenu(filterState: filterState, showFilterSheet: $showFilterSheet)
+                if !ListSearchButton.isInCardListMenu { searchButton }
                 CardListOverflowMenu(
                     items: deck.items,
                     name: deck.name,
                     exportFile: $exportFile,
                     onAdd: { showAddCard = true },
                     onImport: { showCSVImport = true },
-                    onListOperation: { showListOperation = true }
+                    onListOperation: { showListOperation = true },
+                    search: searchButton
                 )
             }
         }
@@ -179,6 +177,10 @@ private extension DeckDetailView {
     var cardListWithToolbar: some View {
         List(selection: $selection.selectedItems) {
             Section {
+                CardListSummaryRow(
+                    shown: displayedItems, totalQuantity: deck.items.totalQuantity,
+                    hidesPrices: selection.isSelecting
+                )
                 ForEach(displayedItems) { cardRowView(for: $0) }
                     .listRowInsets(EdgeInsets())
                     .listRowSeparator(.hidden)
@@ -194,25 +196,12 @@ private extension DeckDetailView {
         .scrollContentBackground(.hidden)
         .background(Color.dsBackground)
         .environment(\.editMode, selection.isSelecting ? .constant(.active) : .constant(.inactive))
-        .safeAreaInset(edge: .top, spacing: 0) { cardListHeader }
-    }
-
-    var cardListHeader: some View {
-        VStack(spacing: 0) {
+        .safeAreaInset(edge: .top, spacing: 0) {
             if showSearch {
                 ListSearchField(text: $filterState.searchText)
                     .transition(.move(edge: .top).combined(with: .opacity))
             }
-            if !selection.isSelecting {
-                SortFilterChipRow(
-                    filterState: filterState,
-                    showFilterSheet: $showFilterSheet,
-                    displayedItems: displayedItems,
-                    totalQuantity: deck.items.totalQuantity
-                )
-            }
         }
-        .background(Color.dsBackground)
     }
 
     @ViewBuilder
@@ -230,13 +219,6 @@ private extension DeckDetailView {
                 onSwipeToggleFoil: { toggleFoil(item) },
                 onNavigate: { selectedCard = item.toRecognizedCard() }
             )
-        }
-    }
-
-    func toggleSearch() {
-        withAnimation(.smooth(duration: 0.2)) {
-            showSearch.toggle()
-            if !showSearch { filterState.searchText = "" }
         }
     }
 }

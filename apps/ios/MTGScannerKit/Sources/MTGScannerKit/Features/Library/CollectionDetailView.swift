@@ -42,27 +42,22 @@ struct CollectionDetailView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            if !selection.isSelecting || isDeleted {
-                CardListTitleHeader(title: isDeleted ? "Collection Removed" : collection.name)
-            }
-            Group {
-                if isDeleted {
-                    ContentUnavailableView(
-                        "Collection Removed", systemImage: "folder",
-                        description: Text("Finish the list action to return to Library.")
-                    )
-                } else if collection.items.isEmpty {
-                    emptyState
-                } else {
-                    cardListWithToolbar
-                }
+        Group {
+            if isDeleted {
+                ContentUnavailableView(
+                    "Collection Removed", systemImage: "folder",
+                    description: Text("Finish the list action to return to Library.")
+                )
+            } else if collection.items.isEmpty {
+                emptyState
+            } else {
+                cardListWithToolbar
             }
         }
         .cardDeleteUndo(scope: .collection(collection.id), name: collection.name, blocked: undoIsBlocked)
-        .cardSelectionBars(selection, shown: displayedItems)
-        .toolbarBackground(Color.dsBackground, for: .navigationBar)
-        .toolbarBackground(.visible, for: .navigationBar)
+        .cardListBars(
+            title: isDeleted ? "Collection Removed" : collection.name, isPushed: true, selection, shown: displayedItems
+        )
         .navigationDestination(item: $selectedCard) { card in
             CardDetailView(card: card)
         }
@@ -125,21 +120,24 @@ struct CollectionDetailView: View {
 
     // MARK: - Top Toolbar
 
+    private var searchButton: ListSearchButton {
+        ListSearchButton(isSearching: $showSearch, text: $filterState.searchText)
+    }
+
     @ToolbarContentBuilder
     private var topToolbar: some ToolbarContent {
-        ToolbarItemGroup(placement: .topBarTrailing) {
-            if !selection.isSelecting, !collection.items.isEmpty {
-                Button { toggleSearch() } label: {
-                    Image(systemName: showSearch ? "xmark" : "magnifyingglass")
-                }
-                .accessibilityLabel(showSearch ? "Close search" : "Search")
+        if !selection.isSelecting, !collection.items.isEmpty {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                CardListSortFilterMenu(filterState: filterState, showFilterSheet: $showFilterSheet)
+                if !ListSearchButton.isInCardListMenu { searchButton }
                 CardListOverflowMenu(
                     items: collection.items,
                     name: collection.name,
                     exportFile: $exportFile,
                     onAdd: { showAddCard = true },
                     onImport: { showCSVImport = true },
-                    onListOperation: { showListOperation = true }
+                    onListOperation: { showListOperation = true },
+                    search: searchButton
                 )
             }
         }
@@ -165,6 +163,10 @@ private extension CollectionDetailView {
     var cardListWithToolbar: some View {
         List(selection: $selection.selectedItems) {
             Section {
+                CardListSummaryRow(
+                    shown: displayedItems, totalQuantity: collection.items.totalQuantity,
+                    hidesPrices: selection.isSelecting
+                )
                 ForEach(displayedItems) { cardRowView(for: $0) }
                     .listRowInsets(EdgeInsets())
                     .listRowSeparator(.hidden)
@@ -180,25 +182,12 @@ private extension CollectionDetailView {
         .scrollContentBackground(.hidden)
         .background(Color.dsBackground)
         .environment(\.editMode, selection.isSelecting ? .constant(.active) : .constant(.inactive))
-        .safeAreaInset(edge: .top, spacing: 0) { cardListHeader }
-    }
-
-    var cardListHeader: some View {
-        VStack(spacing: 0) {
+        .safeAreaInset(edge: .top, spacing: 0) {
             if showSearch {
                 ListSearchField(text: $filterState.searchText)
                     .transition(.move(edge: .top).combined(with: .opacity))
             }
-            if !selection.isSelecting {
-                SortFilterChipRow(
-                    filterState: filterState,
-                    showFilterSheet: $showFilterSheet,
-                    displayedItems: displayedItems,
-                    totalQuantity: collection.items.totalQuantity
-                )
-            }
         }
-        .background(Color.dsBackground)
     }
 
     @ViewBuilder
@@ -216,13 +205,6 @@ private extension CollectionDetailView {
                 onSwipeToggleFoil: { toggleFoil(item) },
                 onNavigate: { selectedCard = item.toRecognizedCard() }
             )
-        }
-    }
-
-    func toggleSearch() {
-        withAnimation(.smooth(duration: 0.2)) {
-            showSearch.toggle()
-            if !showSearch { filterState.searchText = "" }
         }
     }
 

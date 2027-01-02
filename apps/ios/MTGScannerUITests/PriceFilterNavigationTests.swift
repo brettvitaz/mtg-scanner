@@ -216,9 +216,8 @@ final class PriceFilterNavigationTests: XCTestCase {
     }
 
     private func openFilter(in app: XCUIApplication) -> XCUIElement {
-        let filter = app.buttons["Filter cards"]
-        XCTAssertTrue(filter.appears(within: 5))
-        filter.tap()
+        XCTAssertTrue(app.buttons["Sort and Filter"].appears(within: 5))
+        app.openListFilter()
         XCTAssertTrue(app.buttons["price-filter-done"].appears(within: 5))
         return revealMinimum(in: app)
     }

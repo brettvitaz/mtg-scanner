@@ -5,14 +5,16 @@ cards currently visible after searching and filtering. Buylist is Card Kingdom�
 listed offer to buy a card; Retail is its selling price. The same terminology is
 used in rows, details, sorting, and price filters.
 
-Retail appears above Buylist, matching the card rows. Sort and Filter are vertically
-centered beside the totals in a compact header, wrapping when screen width or text size
-requires it. **More options → Show price totals** hides them and restores the original
-count layout. This preference is shared across the three screens and survives
-relaunch. The summary is hidden while selecting cards. Below the totals, **Prices from**
+The count of cards and the totals are the first row of the list, so they scroll away with
+it, and wrap when screen width or text size requires it. **More options → Show price totals**
+hides the totals and leaves the count. This preference is shared across the three screens and
+survives relaunch. The totals are hidden while selecting cards. Below the count, **Prices from**
 says when Card Kingdom made the price list in use. Card details and Settings show it too.
 
-Missing prices are excluded and incomplete totals are marked **Partial**.
+The **Sort and Filter** button at the top is blue while a filter is on. Its menu sets the order,
+opens the filters, and resets them without changing the search or the order.
+
+Missing prices are excluded, and **Some cards have no price** appears below incomplete totals.
 VoiceOver includes the number of priced copies. No available prices displays a
 dash; no matching cards displays zero. Buying limits do not cap valuation totals.
 

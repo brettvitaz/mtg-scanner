@@ -59,20 +59,15 @@ public struct ResultsView: View {
     public var body: some View {
         @Bindable var appModel = appModel
         NavigationStack(path: $appModel.resultsNavigationPath) {
-            VStack(spacing: 0) {
-                if !selection.isSelecting { CardListTitleHeader(title: "Results") }
-                Group {
-                    if inboxItems.isEmpty {
-                        emptyState
-                    } else {
-                        cardListWithToolbar
-                    }
+            Group {
+                if inboxItems.isEmpty {
+                    emptyState
+                } else {
+                    cardListWithToolbar
                 }
             }
             .cardDeleteUndo(scope: .results, name: "Results", blocked: undoIsBlocked)
-            .cardSelectionBars(selection, shown: displayedItems)
-            .toolbarBackground(Color.dsBackground, for: .navigationBar)
-            .toolbarBackground(.visible, for: .navigationBar)
+            .cardListBars(title: "Results", selection, shown: displayedItems)
             .toolbar { topToolbar }
             .navigationDestination(for: RecognizedCard.self) { card in
                 CardDetailView(card: card, resultScope: true)
@@ -150,6 +145,9 @@ public struct ResultsView: View {
     private var cardListWithToolbar: some View {
         List(selection: $selection.selectedItems) {
             Section {
+                CardListSummaryRow(
+                    shown: displayedItems, totalQuantity: inboxItems.totalQuantity, hidesPrices: selection.isSelecting
+                )
                 ForEach(displayedItems) { cardRowView(for: $0) }
                     .listRowInsets(EdgeInsets())
                     .listRowSeparator(.hidden)
@@ -165,25 +163,12 @@ public struct ResultsView: View {
         .scrollContentBackground(.hidden)
         .background(Color.dsBackground)
         .environment(\.editMode, selection.isSelecting ? .constant(.active) : .constant(.inactive))
-        .safeAreaInset(edge: .top, spacing: 0) { cardListHeader }
-    }
-
-    private var cardListHeader: some View {
-        VStack(spacing: 0) {
+        .safeAreaInset(edge: .top, spacing: 0) {
             if showSearch {
                 ListSearchField(text: $filterState.searchText)
                     .transition(.move(edge: .top).combined(with: .opacity))
             }
-            if !selection.isSelecting {
-                SortFilterChipRow(
-                    filterState: filterState,
-                    showFilterSheet: $showFilterSheet,
-                    displayedItems: displayedItems,
-                    totalQuantity: inboxItems.totalQuantity
-                )
-            }
         }
-        .background(Color.dsBackground)
     }
 
     @ViewBuilder
@@ -209,24 +194,11 @@ public struct ResultsView: View {
 
     @ToolbarContentBuilder
     private var topToolbar: some ToolbarContent {
-        ToolbarItemGroup(placement: .topBarTrailing) {
-            if !selection.isSelecting, !inboxItems.isEmpty {
-                Button {
-                    withAnimation(.smooth(duration: 0.2)) {
-                        showSearch.toggle()
-                        if !showSearch { filterState.searchText = "" }
-                    }
-                } label: {
-                    Image(systemName: showSearch ? "xmark" : "magnifyingglass")
-                }
-                .accessibilityLabel(showSearch ? "Close search" : "Search")
-                CardListOverflowMenu(
-                    items: inboxItems,
-                    name: "results",
-                    exportFile: $exportFile,
-                    onVerify: displayedItems.isEmpty ? nil : { verify(from: nil) },
-                    onClearMarks: inboxItems.contains { $0.review != nil } ? { showClearMarks = true } : nil
-                )
+        if !selection.isSelecting, !inboxItems.isEmpty {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                CardListSortFilterMenu(filterState: filterState, showFilterSheet: $showFilterSheet)
+                if !ListSearchButton.isInCardListMenu { searchButton }
+                overflowMenu
             }
         }
         CardSelectionToolbar(
@@ -235,6 +207,20 @@ public struct ResultsView: View {
         )
     }
 
+    private var overflowMenu: CardListOverflowMenu {
+        CardListOverflowMenu(
+            items: inboxItems,
+            name: "results",
+            exportFile: $exportFile,
+            onVerify: displayedItems.isEmpty ? nil : { verify(from: nil) },
+            onClearMarks: inboxItems.contains { $0.review != nil } ? { showClearMarks = true } : nil,
+            search: searchButton
+        )
+    }
+
+    private var searchButton: ListSearchButton {
+        ListSearchButton(isSearching: $showSearch, text: $filterState.searchText)
+    }
 }
 
 // MARK: - Bottom Action Bar

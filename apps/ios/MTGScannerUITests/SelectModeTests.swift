@@ -14,7 +14,8 @@ final class SelectModeTests: XCTestCase {
         }
         attachScreenshot(of: app, named: "select-none")
 
-        for index in 0..<3 { app.cells.element(boundBy: index).tap() }
+        // The first cell is the count of cards.
+        for index in 1...3 { app.cells.element(boundBy: index).tap() }
         XCTAssertTrue(app.navigationBars["3 Selected"].appears(within: 5))
         for action in actions { XCTAssertTrue(app.buttons[action].isEnabled, action) }
         attachScreenshot(of: app, named: "select-three")
@@ -32,7 +33,7 @@ final class SelectModeTests: XCTestCase {
         let app = openResults()
         app.buttons["Select"].tap()
         XCTAssertTrue(app.navigationBars["Select Cards"].appears(within: 5))
-        app.cells.firstMatch.tap()
+        app.cells.element(boundBy: 1).tap()
         app.buttons["Delete"].tap()
         XCTAssertTrue(app.alerts.buttons["Delete"].appears(within: 5))
         app.alerts.buttons["Delete"].tap()
@@ -44,7 +45,7 @@ final class SelectModeTests: XCTestCase {
 
     func testSelectAllFollowsTheSearch() {
         let app = openResults()
-        app.buttons["Search"].tap()
+        app.toggleListSearch()
         XCTAssertTrue(app.textFields.firstMatch.appears(within: 5))
         app.typeText("Card 30")
         app.buttons["Select"].tap()
@@ -79,9 +80,9 @@ final class SelectModeTests: XCTestCase {
     func testOpeningSearchRaisesTheKeyboardEveryTime() {
         let app = openResults()
         for _ in 0..<2 {
-            app.buttons["Search"].tap()
+            app.toggleListSearch()
             XCTAssertTrue(app.keyboards.firstMatch.appears(within: 5))
-            app.buttons["Close search"].tap()
+            app.toggleListSearch()
             XCTAssertTrue(app.keyboards.firstMatch.disappears(within: 5))
         }
     }
@@ -101,7 +102,7 @@ final class SelectModeTests: XCTestCase {
     private func checkDeletingKeepsHiddenCard(in app: XCUIApplication) {
         let hidden = app.staticTexts["Card 30: A long card name for selection layout checks"]
         let deleted = app.staticTexts["Card 29: A long card name for selection layout checks"]
-        app.buttons["Search"].tap()
+        app.toggleListSearch()
         app.buttons["Select"].tap()
         XCTAssertTrue(app.navigationBars["Select Cards"].appears(within: 5))
         hidden.tap()
@@ -116,14 +117,14 @@ final class SelectModeTests: XCTestCase {
         app.buttons["Delete"].tap()
         XCTAssertTrue(app.alerts["Delete 1 card(s)?"].appears(within: 5))
         app.alerts.buttons["Delete"].tap()
-        XCTAssertTrue(app.buttons["Close search"].appears(within: 5))
-        app.buttons["Close search"].tap()
+        XCTAssertTrue(app.buttons["Select"].appears(within: 5))
+        app.toggleListSearch()
         XCTAssertTrue(hidden.appears(within: 5))
         XCTAssertFalse(deleted.exists)
     }
 
     private func checkSendingFromASearch(in app: XCUIApplication) {
-        app.buttons["Search"].tap()
+        app.toggleListSearch()
         XCTAssertTrue(app.textFields.firstMatch.appears(within: 5))
         app.typeText("Card 30")
         app.buttons["Select"].tap()

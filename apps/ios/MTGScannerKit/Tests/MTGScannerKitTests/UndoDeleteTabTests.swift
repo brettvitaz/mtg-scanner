@@ -7,11 +7,15 @@ import XCTest
 /// Uses the real tab bar, which decides the selected tab that Undo depends on.
 @MainActor
 final class UndoDeleteTabTests: XCTestCase {
+    // SwiftUI keeps the closed screen's queries for a while. Without their database, the next test that saves crashes.
+    private static var containers = [ModelContainer]()
+
     func testUndoAppearsInResultsAndRestoresTheCard() async throws {
         let container = try ModelContainer(
             for: CollectionItem.self, CardCollection.self, Deck.self,
             configurations: ModelConfiguration(isStoredInMemoryOnly: true)
         )
+        Self.containers.append(container)
         let context = container.mainContext
         let app = AppModel()
         app.modelContext = context

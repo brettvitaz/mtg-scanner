@@ -115,7 +115,10 @@ Results is the list of new scans. Verify checks them one at a time against the r
   default. (Brett, 2026-12-30) Uncertain printings always go by name only, so a guess isn't sent as fact.
   (Claude, 2026-12-30)
 - **Prices are downloaded straight to the phone**, without our server. (Claude suggested, Brett agreed, 2026-12-30)
-  The app checks once a day, on Wi-Fi only. (Claude, 2026-12-30)
+  The app checks once a day. (Claude, 2026-12-30)
+- **Prices also download over mobile data**, because the list is only about 50 MB, at most once a day. A switch in
+  Settings limits it to Wi-Fi. (Brett, 2027-01-02) The switch is off by default, and Low Data Mode always holds
+  downloads back. (Claude, 2027-01-02)
 - **The price download may run while the camera is in use.** (Brett, 2027-01-01) Brett wanted it unless a test showed a
   dramatic slowdown, and it didn't: a download and its import took about 2 seconds, the live outline kept its speed, and
   only the one or two cards recognized during the import took longer, by 6 to 29%.

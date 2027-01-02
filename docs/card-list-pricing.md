@@ -57,9 +57,10 @@ Reopening loads committed bounds.
 
 `CardKingdomPriceStore` keeps Card Kingdom’s public price list on the phone, so prices
 work without a signal. The app checks for a new list when the last check is
-more than a day old, and downloads it (about 48 MB) only if it has changed. This uses
-Wi-Fi only, not cellular, hotspots or Low Data Mode. A failed update keeps the last list
-and is tried again after 30 minutes at the earliest.
+more than a day old, and downloads it (about 48 MB) only if it has changed. This works
+on Wi-Fi and mobile data, but not in Low Data Mode. With “Download Only on Wi-Fi” on in
+Settings (off by default), it skips mobile data and personal hotspots. A failed update
+keeps the last list and is tried again after 30 minutes at the earliest.
 
 Checks happen when the app opens, when it returns to the foreground, and on switching
 tabs, also to Table or Station. An update that is already running continues when the user

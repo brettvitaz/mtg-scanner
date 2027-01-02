@@ -2,7 +2,7 @@ import Foundation
 import OSLog
 
 /// Keeps Card Kingdom's public price list on the phone, so prices work without a signal.
-/// The list is checked about once a day on Wi-Fi and downloaded only when it has changed.
+/// The list is checked about once a day and downloaded only when it has changed.
 actor CardKingdomPriceStore {
     typealias Fetch = @Sendable (URLRequest) async throws -> (URL, URLResponse)
 
@@ -44,23 +44,25 @@ actor CardKingdomPriceStore {
     }
 
     /// A failed update keeps the last copy and is tried again later.
-    func updateIfNeeded(now: Date = .now) async {
+    func updateIfNeeded(onlyOnWiFi: Bool = false, now: Date = .now) async {
         let due = version.map { $0.checkedAt.addingTimeInterval(Self.checkInterval) } ?? .distantPast
         guard !isUpdating, now >= due, now >= nextAttempt else { return }
         isUpdating = true
         defer { isUpdating = false }
         do {
-            try await update(now: now)
+            try await update(onlyOnWiFi: onlyOnWiFi, now: now)
         } catch {
             nextAttempt = now.addingTimeInterval(Self.retryInterval)
             log.info("Price update skipped: \(String(describing: error), privacy: .public)")
         }
     }
 
-    private func update(now: Date) async throws {
+    private func update(onlyOnWiFi: Bool, now: Date) async throws {
         var request = URLRequest(url: Self.source, cachePolicy: .reloadIgnoringLocalCacheData)
-        request.allowsCellularAccess = false
-        request.allowsExpensiveNetworkAccess = false
+        request.allowsCellularAccess = !onlyOnWiFi
+        // Hotspots, which are Wi-Fi to the phone but use another phone's mobile data.
+        request.allowsExpensiveNetworkAccess = !onlyOnWiFi
+        // Low Data Mode.
         request.allowsConstrainedNetworkAccess = false
         if let etag = version?.etag { request.setValue(etag, forHTTPHeaderField: "If-None-Match") }
         let (download, response) = try await fetch(request)

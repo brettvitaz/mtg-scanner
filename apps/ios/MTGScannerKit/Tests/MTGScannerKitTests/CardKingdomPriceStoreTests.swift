@@ -47,16 +47,35 @@ final class CardKingdomPriceStoreTests: XCTestCase {
         XCTAssertEqual(updated, Date(timeIntervalSince1970: 1_798_621_862))
     }
 
-    func testDownloadsWaitForWiFiAndRunOnceADay() async {
+    func testDownloadsRunOnAnyConnectionOnceADayButNotInLowDataMode() async {
         let site = FakePriceSite()
         let store = makeStore(site)
         await store.updateIfNeeded(now: start)
         await store.updateIfNeeded(now: start.addingTimeInterval(23 * 3600))
         let requests = await site.requests
         XCTAssertEqual(requests.count, 1)
-        XCTAssertEqual(requests.first?.allowsCellularAccess, false)
-        XCTAssertEqual(requests.first?.allowsExpensiveNetworkAccess, false)
+        XCTAssertEqual(requests.first?.allowsCellularAccess, true)
+        XCTAssertEqual(requests.first?.allowsExpensiveNetworkAccess, true)
         XCTAssertEqual(requests.first?.allowsConstrainedNetworkAccess, false)
+    }
+
+    @MainActor
+    func testTheSettingLimitsDownloadsToWiFi() async throws {
+        let name = "prices-\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        XCTAssertFalse(AppModel(preferences: defaults, priceStore: nil).downloadsPricesOnlyOnWiFi)
+        for onlyOnWiFi in [true, false] {
+            let site = FakePriceSite()
+            let folder = directory.appending(path: "\(onlyOnWiFi)")
+            let store = CardKingdomPriceStore(directory: folder) { try await site.fetch($0) }
+            AppModel(preferences: defaults, priceStore: nil).downloadsPricesOnlyOnWiFi = onlyOnWiFi
+            await AppModel(preferences: defaults, priceStore: store).updatePrices()
+            let request = await site.requests.first
+            XCTAssertEqual(request?.allowsCellularAccess, !onlyOnWiFi)
+            XCTAssertEqual(request?.allowsExpensiveNetworkAccess, !onlyOnWiFi, "Also hotspots")
+            XCTAssertEqual(request?.allowsConstrainedNetworkAccess, false)
+        }
     }
 
     func testAnUnchangedFileIsNotDownloadedAgain() async throws {

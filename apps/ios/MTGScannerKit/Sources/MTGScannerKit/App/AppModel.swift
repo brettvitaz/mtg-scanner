@@ -22,6 +22,10 @@ public final class AppModel {
             }
         }
     }
+    /// Off by default: the list is about 50 MB, at most once a day.
+    var downloadsPricesOnlyOnWiFi: Bool {
+        didSet { preferences.set(downloadsPricesOnlyOnWiFi, forKey: pricesOnlyOnWiFiKey) }
+    }
 #if DEBUG
     var debugSaveRawCapturesToPhotoLibrary: Bool {
         didSet { preferences.set(debugSaveRawCapturesToPhotoLibrary, forKey: debugSaveRawCapturesKey) }
@@ -57,6 +61,7 @@ public final class AppModel {
     private let cardData: OfflinePrintings
     private let correctionsStoreKey = "card_corrections"
     private let sendsExactPrintingsKey = "card_kingdom_send_exact_printings"
+    private let pricesOnlyOnWiFiKey = "card_kingdom_prices_only_on_wifi"
 #if DEBUG
     private let debugSaveRawCapturesKey = "debug_save_raw_captures_to_photo_library"
 #endif
@@ -91,6 +96,7 @@ public final class AppModel {
         self.showRecognitionNotifications =
             preferences.object(forKey: "show_recognition_notifications") as? Bool ?? true
         self.sendsExactPrintings = preferences.bool(forKey: sendsExactPrintingsKey)
+        self.downloadsPricesOnlyOnWiFi = preferences.bool(forKey: pricesOnlyOnWiFiKey)
 #if DEBUG
         self.debugSaveRawCapturesToPhotoLibrary =
             preferences.object(forKey: debugSaveRawCapturesKey) as? Bool ?? false
@@ -194,7 +200,7 @@ extension AppModel {
     func updatePrices() async {
         guard let priceStore else { return }
         pricesUpdatedAt = await priceStore.updatedAt
-        await priceStore.updateIfNeeded()
+        await priceStore.updateIfNeeded(onlyOnWiFi: downloadsPricesOnlyOnWiFi)
         pricesUpdatedAt = await priceStore.updatedAt
         priceListInstallCount = await priceStore.installCount
     }

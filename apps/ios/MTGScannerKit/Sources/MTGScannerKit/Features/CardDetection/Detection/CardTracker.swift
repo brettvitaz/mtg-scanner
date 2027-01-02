@@ -134,7 +134,7 @@ private final class Track {
         // An earlier look only says that the card is still there, not where it is now.
         guard detection.timestamp > smoothed.timestamp else { return }
         let edge = edgeHold.outerEdge(for: detection)
-        let move = CardEdgeHold.sharedMove(from: smoothed.boundingBox, to: edge.boundingBox)
+        let move = CardEdgeHold.sharedMove(from: smoothed, to: edge)
         let share = CardEdgeHold.share(of: move, in: smoothed.boundingBox)
         let rate = min(1, max(alpha, share / CardTracker.fullMove))
         smoothed = blend(from: smoothed, to: edge, alpha: rate, timestamp: detection.timestamp)

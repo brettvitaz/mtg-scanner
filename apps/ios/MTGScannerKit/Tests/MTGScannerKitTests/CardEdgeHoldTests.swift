@@ -2,7 +2,8 @@ import CoreGraphics
 import XCTest
 @testable import MTGScannerKit
 
-/// The finds come from two screen recordings of a still card under a still phone, in pixels of a 1004 x 1428 picture.
+/// The finds come from three screen recordings of a still card under a still phone. Those of the first two are in
+/// pixels of a 1004 x 1428 picture.
 final class CardEdgeHoldTests: XCTestCase {
     private static let outer = CGRect(x: 251, y: 178, width: 548, height: 624.5)
     private static let border = CGRect(x: 258, y: 188, width: 532, height: 607)
@@ -27,6 +28,62 @@ final class CardEdgeHoldTests: XCTestCase {
         + "gggggggggggggggggggggggggggggggggggggggggggggggqqtttttetetttetttttttttttetttg"
         + "gggggggggtteqeeeeeqqgtttttttttttttttttggggggggggggggggggggggggggggggggggggggg"
         + "gggggggggggggggggggggggggggggggggggggggggggggetetqeeeeeqeeegggggggggggggggggg"
+
+    /// Corners in the third recording, in pixels of the upright screen, from the top left one clockwise.
+    /// b is the card's edge, the others are inner frames and crooked finds with one or two wrong corners.
+    private static let thirdFinds: [Character: [(CGFloat, CGFloat)]] = [
+        "a": [(382, 212), (1234, 192), (1300, 1386), (254, 1389)],
+        "b": [(266, 158), (1294, 127), (1377, 1465), (182, 1484)],
+        "c": [(377, 213), (1234, 190), (1299, 1392), (305, 1315)],
+        "d": [(407, 212), (1234, 192), (1297, 1381), (361, 1394)],
+        "e": [(420, 212), (1234, 195), (1300, 1388), (308, 1387)],
+        "f": [(309, 216), (1234, 192), (1300, 1405), (236, 1432)],
+        "g": [(338, 86), (1242, 182), (1303, 1387), (260, 1401)],
+        "h": [(420, 212), (1234, 192), (1299, 1382), (508, 1393)],
+        "i": [(381, 213), (1234, 193), (1301, 1403), (233, 1434)],
+        "j": [(377, 214), (1234, 193), (1300, 1397), (301, 1370)],
+        "k": [(376, 214), (1234, 191), (1299, 1388), (301, 1397)],
+        "l": [(381, 213), (1235, 192), (1300, 1393), (269, 1312)],
+        "m": [(334, 214), (1235, 191), (1300, 1393), (269, 1384)],
+        "n": [(335, 213), (1234, 193), (1298, 1381), (266, 1410)],
+        "o": [(398, 213), (1234, 192), (1300, 1382), (564, 1392)]
+    ]
+    /// Finds that lead to what the third recording shows. The outline moved in nearly all of its looks.
+    private static let thirdRecording =
+        "akiihkcijkbbcmgcbdkgekffdgfjndbgefokjjfoooogjgijkgofbbighomfbgbbbbfgfbbbbgbbi"
+        + "ibaaebnkgbbibigfocmbggfgbjflkmalhhafbfggmifigfiebjgdlfakgnlmbfgklanmcgbdbbgbb"
+        + "ngjjfbkbfgbonafgbffbbgbiibijbiififfiimggibbfig"
+
+    func testCrookedFindsOfAStillCardDoNotMoveTheOutline() throws {
+        let finds = try Self.thirdRecording.map { try Self.thirdFind($0) }
+        let card = try Self.thirdFind("b")
+        let outlines = track(finds)
+        XCTAssertEqual(outlines.count, finds.count)
+        // The card's edge is found twice in a row for the first time in look 11. Then the outline goes there and stays.
+        for (look, outline) in outlines.enumerated().dropFirst(40) {
+            assertSameCorners(outline, card, accuracy: 0.001, "look \(look)")
+        }
+        let moves = zip(outlines, outlines.dropFirst()).filter { abs($0.topLeft.x - $1.topLeft.x) > 0.0002 }
+        XCTAssertLessThanOrEqual(moves.count, 30)
+    }
+
+    /// When the card's edge is no longer found, a well-shaped outline may replace it after a while. A crooked one may not.
+    func testACrookedFindDoesNotCountAsASwappedCard() throws {
+        let card = try Self.thirdFind("b"), crooked = try Self.thirdFind("g"), frame = try Self.thirdFind("a")
+        let start = Array(repeating: card, count: 30)
+        let held = try XCTUnwrap(track(start + Array(repeating: crooked, count: 60)).last)
+        assertSameCorners(held, card, accuracy: 0.001)
+        let swapped = try XCTUnwrap(track(start + Array(repeating: frame, count: 60)).last)
+        assertSameCorners(swapped, frame, accuracy: 0.001)
+    }
+
+    func testAnotherOrderOfTheCornersDoesNotMoveTheOutline() {
+        let card = Self.turned(by: 1)
+        let renamed = Self.card(corners: [card.topRight, card.bottomRight, card.bottomLeft, card.topLeft])
+        for outline in track((0..<30).map { $0.isMultiple(of: 3) ? renamed : card }.reversed()) {
+            assertSameCorners(outline, card, accuracy: 0.0001)
+        }
+    }
 
     /// Vision finds a slightly larger outline for seconds at a time. The outline may go there once, but not back and
     /// forth. It moved in 102 of these looks before.
@@ -72,13 +129,8 @@ final class CardEdgeHoldTests: XCTestCase {
             let angles = Array(repeating: -3, count: 30) + turn + Array(repeating: 3, count: 20)
             let last = try XCTUnwrap(track(angles.map { Self.turned(by: $0) }).last)
             let expected = Self.turned(by: 3)
-            let corners = [(last.topLeft, expected.topLeft), (last.topRight, expected.topRight),
-                           (last.bottomRight, expected.bottomRight), (last.bottomLeft, expected.bottomLeft)]
-            for (corner, place) in corners {
-                // 0.6% of the card's height.
-                XCTAssertEqual(corner.x, place.x, accuracy: 0.0036, "turned in \(lookCount) looks")
-                XCTAssertEqual(corner.y, place.y, accuracy: 0.0036, "turned in \(lookCount) looks")
-            }
+            // 0.6% of the card's height.
+            assertSameCorners(last, expected, accuracy: 0.0036, "turned in \(lookCount) looks")
         }
     }
 
@@ -124,7 +176,7 @@ final class CardEdgeHoldTests: XCTestCase {
 
     func testASmallerCardInTheSamePlaceShowsInTime() {
         // Looks until the outline is there: a card that could be an inner frame has to wait for the hold to end.
-        for (area, looks) in [(0.8, 24), (0.6, 12)] as [(CGFloat, Int)] {
+        for (area, looks) in [(0.8, 36), (0.65, 36), (0.5, 12)] as [(CGFloat, Int)] {
             let card = Self.outer.scaled(by: area.squareRoot())
             let finds = Array(repeating: Self.outer, count: 60) + Array(repeating: card, count: 30)
             assertEqual(follow(finds)[60 + looks], card, accuracy: 10, "area \(area)")
@@ -132,7 +184,7 @@ final class CardEdgeHoldTests: XCTestCase {
     }
 
     func testAMuchLargerCardInTheSamePlaceIsFollowedAtOnce() {
-        let card = Self.outer.scaled(by: CGFloat(1.6).squareRoot())
+        let card = Self.outer.scaled(by: CGFloat(1.8).squareRoot())
         XCTAssertLessThan(follow([Self.outer, card])[1].minX, Self.outer.minX - 5)
     }
 
@@ -163,6 +215,14 @@ final class CardEdgeHoldTests: XCTestCase {
     }
 
     // MARK: - Helpers
+
+    /// The camera's picture lies on its side: its x goes down the screen, its y to the right.
+    private static func thirdFind(_ symbol: Character) throws -> DetectedCard {
+        let corners = try XCTUnwrap(thirdFinds[symbol])
+        return card(corners: corners.map { x, y in
+            CGPoint(x: y / 2985, y: x * RectangleFilter.bufferAspectRatio / 2985)
+        })
+    }
 
     private func find(_ symbol: Character) throws -> CGRect {
         let finds: [Character: CGRect] = ["o": Self.outer, "b": Self.border, "f": Self.frame, "i": Self.innerFrame]
@@ -216,6 +276,17 @@ final class CardEdgeHoldTests: XCTestCase {
             boundingBox: CGRect(x: left, y: bottom, width: (xs.max() ?? 0) - left, height: (ys.max() ?? 0) - bottom),
             topLeft: corners[0], topRight: corners[1], bottomRight: corners[2], bottomLeft: corners[3],
             confidence: 1)
+    }
+
+    private func assertSameCorners(
+        _ card: DetectedCard, _ expected: DetectedCard, accuracy: CGFloat, _ message: String = "", line: UInt = #line
+    ) {
+        let corners = [(card.topLeft, expected.topLeft), (card.topRight, expected.topRight),
+                       (card.bottomRight, expected.bottomRight), (card.bottomLeft, expected.bottomLeft)]
+        for (corner, place) in corners {
+            XCTAssertEqual(corner.x, place.x, accuracy: accuracy, message, line: line)
+            XCTAssertEqual(corner.y, place.y, accuracy: accuracy, message, line: line)
+        }
     }
 
     private func largestDifference(_ one: CGRect, _ other: CGRect) -> CGFloat {

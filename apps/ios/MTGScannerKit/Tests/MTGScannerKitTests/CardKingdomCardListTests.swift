@@ -208,6 +208,7 @@ final class CardKingdomCardListTests: XCTestCase {
     func testSendRequestContainsOnlySelectedCards() throws {
         let chosen = CollectionItem(title: "Chosen", edition: "")
         let state = CardListSelectionState()
+        state.isSelecting = true
         state.selectedItems = [chosen.id]
         state.sendSelected(from: [CollectionItem(title: "Other", edition: ""), chosen])
         XCTAssertEqual(try XCTUnwrap(state.sendRequest).list.lines(format: .cardName), ["1 Chosen"])

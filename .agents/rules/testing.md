@@ -49,7 +49,8 @@ Run the tests that cover the change, not the full set. The full set runs once be
 | Confidence filter | `ConfidenceFilterTests` |
 | Verify page, card marks in lists | `VerifyModeTests` and `VerifyBackSwipeTests` |
 | Card details, card editor, Settings, saved storage | `CardFinishTests` and `CardDetailTabsTests` |
-| Card Kingdom sending, list selection | `CardKingdomSendTests` |
+| Card Kingdom sending | `CardKingdomSendTests` |
+| List selection | `SelectModeTests` and `CardKingdomSendTests` |
 | On-phone recognition (`Services/Offline`) | `MTGScannerTests`. `OfflineRecognitionBundleTests` in it is skipped unless the recognizer files are staged (`scripts/stage-offline-recognition.py`) |
 | Other services, models, or view models with no screen change | None |
 | Tests, docs, or backend only | The changed tests; no interface tests for docs or backend |

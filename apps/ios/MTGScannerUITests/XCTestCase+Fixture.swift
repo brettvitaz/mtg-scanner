@@ -7,6 +7,23 @@ private enum SharedFixtureApp {
     static var isReady = false
 }
 
+extension XCUIApplication {
+    /// Opens or closes the search of a card list. Before iOS 27 the button is in the menu of the list.
+    @MainActor
+    func toggleListSearch() {
+        let button = buttons.matching(NSPredicate(format: "label IN {'Search', 'Close search'}")).firstMatch
+        if !button.exists { buttons["More options"].firstMatch.tap() }
+        button.tap()
+    }
+
+    /// Opens the filters of a card list.
+    @MainActor
+    func openListFilter() {
+        buttons["Sort and Filter"].firstMatch.tap()
+        buttons["Filter…"].firstMatch.tap()
+    }
+}
+
 extension XCTestCase {
     /// Shows a preview route built from scratch. The app is launched only when it is not already running for
     /// fixtures; launching and quitting it for every route took longer than the checks themselves.

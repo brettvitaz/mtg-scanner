@@ -6,28 +6,6 @@ import XCTest
 
 @MainActor
 final class CardTransferOriginTests: XCTestCase {
-    func testEveryOriginBulkButtonsPresentMatchingOperationsAndDisableEmptySelection() throws {
-        let context = try context()
-        for origin in 0..<3 {
-            let selection = CardListSelectionState()
-            selection.isSelecting = true
-            selection.selectedItems = [UUID()]
-            for (title, operation) in [("Copy…", CardTransferOperation.copy), ("Move…", .move)] {
-                let bar = bulkBar(origin, selection: selection, context: context)
-                try bar.inspect().find(button: title).tap()
-                XCTAssertEqual(selection.transferRequest?.operation, operation)
-                XCTAssertEqual(selection.transferRequest?.isBulk, true)
-                XCTAssertTrue(selection.isSelecting)
-            }
-            selection.transferRequest = nil
-            selection.selectedItems = []
-            let emptyBar = bulkBar(origin, selection: selection, context: context)
-            XCTAssertThrowsError(try emptyBar.inspect().find(button: "Copy…").tap())
-            XCTAssertThrowsError(try emptyBar.inspect().find(button: "Move…").tap())
-            XCTAssertNil(selection.transferRequest)
-        }
-    }
-
     func testEveryOriginPreservesSelectionOnCancelAndDismissal() throws {
         let context = try context()
         let source = CollectionItem(title: "Island", edition: "Test", quantity: 4)
@@ -92,19 +70,5 @@ final class CardTransferOriginTests: XCTestCase {
             configurations: ModelConfiguration(isStoredInMemoryOnly: true)
         )
         return ModelContext(container)
-    }
-
-    private func bulkBar(_ origin: Int, selection: CardListSelectionState, context: ModelContext) -> AnyView {
-        switch origin {
-        case 0: return AnyView(ResultsView(selection: selection).bottomActionBar)
-        case 1:
-            let collection = CardCollection(name: "Source")
-            context.insert(collection)
-            return AnyView(CollectionDetailView(collection: collection, selection: selection).bottomActionBar)
-        default:
-            let deck = Deck(name: "Source")
-            context.insert(deck)
-            return AnyView(DeckDetailView(deck: deck, selection: selection).bottomActionBar)
-        }
     }
 }

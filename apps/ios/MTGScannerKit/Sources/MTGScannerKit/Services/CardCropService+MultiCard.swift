@@ -384,7 +384,7 @@ extension CardCropService {
     }
 
     private func foundCard(_ box: CGRect, in photo: TurnedPhoto, from cgImage: CGImage) -> FoundCard? {
-        guard let crop = crop(box: box, from: photo.image, photo: photo.size) else { return nil }
+        guard let crop = crop(box: box, from: photo) else { return nil }
         let shape = crop.outline ?? box.size
         return FoundCard(
             image: crop.image, center: photo.photoPoint(CGPoint(x: box.midX, y: box.midY)),
@@ -500,15 +500,29 @@ extension CardCropService {
     }
 
     /// `outline` is the size of the card's own outline, or nil when its corners weren't found.
-    private func crop(
-        box: CGRect, from cgImage: CGImage, photo: CGSize
-    ) -> (image: UIImage, outline: CGSize?)? {
-        let visionBox = visionBox(box, in: photo)
-        if let match = steadyCorners(near: visionBox, in: cgImage, photo: photo),
+    private func crop(box: CGRect, from photo: TurnedPhoto) -> (image: UIImage, outline: CGSize?)? {
+        let cgImage = photo.image
+        let visionBox = visionBox(box, in: photo.size)
+        if let match = steadyCorners(near: visionBox, in: cgImage, photo: photo.size),
            let image = cropCard(from: cgImage, observation: match) {
-            return (image, sides(of: match, photo: photo))
+            return (image, sides(of: match, photo: photo.size))
+        }
+        // A card that the photo's edge cuts off is as short as an angled one.
+        if photo.isInsidePhoto(box), let match = angledCorners(near: visionBox, in: cgImage),
+           let image = cropCard(from: cgImage, observation: match) {
+            // Its size doesn't show whether the card is whole, as it looks shorter than it is.
+            return (image, nil)
         }
         return axisAlignedVisionCrop(from: cgImage, visionBox: visionBox).map { ($0, nil) }
+    }
+
+    private func angledCorners(near box: CGRect, in cgImage: CGImage) -> VNRectangleObservation? {
+        let region = cornerRegion(around: box)
+        let regions = ([0] + Self.outlineSearchSteps).map { step in
+            region.insetBy(dx: -region.width * step, dy: -region.height * step)
+                .intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
+        }.filter { !$0.isEmpty }
+        return angledCorners(near: box, in: cgImage, regions: regions, minimumMatch: Self.minimumCropMatch)
     }
 
     /// The card's real corners, so that tilted cards are straightened.

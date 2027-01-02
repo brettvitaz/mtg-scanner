@@ -100,6 +100,11 @@ final class PriceFilterEditor {
         return invalid.isEmpty
     }
 
+    /// Ends editing without storing or checking what was typed.
+    func abandon() {
+        focusedField = nil
+    }
+
     func clear(_ field: Field) {
         drafts[field] = ""
         commit(field)

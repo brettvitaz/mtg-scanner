@@ -28,9 +28,78 @@ final class CardFinishTests: XCTestCase {
         openSavedCard()
         assertFinish("Non-foil")
         capture("initial-detail")
+        discardAFinishChange()
+        app.terminate()
+        launch(mode: "resume")
+        openSavedCard()
+        assertFinish("Non-foil")
 
-        app.buttons["card-detail-edit"].tap()
-        XCTAssertTrue(app.buttons["card-edit-save"].appears(within: 5))
+        openEditor()
+        switchFoil()
+        capture("editor")
+        saveButton.tap()
+        XCTAssertTrue(saveButton.disappears(within: 5), "Save must dismiss the editor")
+        assertFinish("Foil")
+        capture("saved-detail")
+
+        app.terminate()
+        launch(mode: "resume")
+        openSavedCard()
+        assertFinish("Foil")
+        capture("relaunched-detail")
+    }
+
+    func testClosingTheEditorAsksOnlyAboutUnsavedChanges() {
+        showFixture("card-detail", in: app)
+        openEditor()
+        closeButton.tap()
+        XCTAssertTrue(saveButton.disappears(within: 5), "Nothing changed, so the editor closes without asking")
+
+        openEditor()
+        switchFoil()
+        closeButton.tap()
+        XCTAssertTrue(app.buttons["Discard Changes"].appears(within: 5))
+        capture("discard-question-button")
+        keepEditing()
+        XCTAssertEqual(app.switches["card-edit-foil"].value as? String, "1", "Keep Editing must keep the change")
+
+        closeButton.tap()
+        app.buttons["Discard Changes"].tap()
+        XCTAssertTrue(saveButton.disappears(within: 5))
+        assertFinish("Non-foil")
+    }
+
+    func testSwipingTheEditorAwayAsksOnlyAboutUnsavedChanges() {
+        showFixture("card-detail", in: app)
+        openEditor()
+        capture("edit-card")
+        swipeEditorDown()
+        XCTAssertTrue(saveButton.disappears(within: 5), "Nothing changed, so the editor closes without asking")
+
+        openEditor()
+        switchFoil()
+        swipeEditorDown()
+        XCTAssertTrue(app.buttons["Discard Changes"].appears(within: 5))
+        capture("discard-question-swipe")
+        keepEditing()
+        swipeEditorDown()
+        app.buttons["Discard Changes"].tap()
+        XCTAssertTrue(saveButton.disappears(within: 5))
+        assertFinish("Non-foil")
+    }
+
+    private var saveButton: XCUIElement { app.buttons["card-edit-save"] }
+    private var closeButton: XCUIElement { app.navigationBars["Edit Card"].buttons["Cancel"] }
+
+    private func openEditor() {
+        let edit = app.buttons["card-detail-edit"]
+        XCTAssertTrue(edit.waitUntil("hittable == true", timeout: 5))
+        edit.tap()
+        XCTAssertTrue(saveButton.waitUntil("hittable == true", timeout: 5))
+        XCTAssertEqual(saveButton.label, "Save")
+    }
+
+    private func switchFoil() {
         // The artwork can leave Options below the screen, and the list only creates the switch once it is near.
         app.collectionViews.firstMatch.swipeUp()
         let foil = app.switches["card-edit-foil"]
@@ -40,17 +109,33 @@ final class CardFinishTests: XCTestCase {
         // SwiftUI exposes the whole row as a switch; its center is outside the thumb.
         foil.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
         XCTAssertTrue(foil.waitUntil("value == '1'", timeout: 5))
-        capture("editor")
-        app.buttons["card-edit-save"].tap()
-        XCTAssertTrue(foil.disappears(within: 5), "Save must dismiss the editor")
-        assertFinish("Foil")
-        capture("saved-detail")
+    }
 
-        app.terminate()
-        launch(mode: "resume")
-        openSavedCard()
-        assertFinish("Foil")
-        capture("relaunched-detail")
+    private func discardAFinishChange() {
+        openEditor()
+        switchFoil()
+        closeButton.tap()
+        XCTAssertTrue(app.buttons["Discard Changes"].appears(within: 5))
+        app.buttons["Discard Changes"].tap()
+        XCTAssertTrue(saveButton.disappears(within: 5))
+        assertFinish("Non-foil")
+    }
+
+    private func swipeEditorDown() {
+        let bar = app.navigationBars["Edit Card"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        bar.press(forDuration: 0.05, thenDragTo: bar.withOffset(CGVector(dx: 0, dy: 600)))
+    }
+
+    private func keepEditing() {
+        let keep = app.buttons["Keep Editing"]
+        if keep.exists {
+            keep.tap()
+        } else {
+            // A question shown as a popover has no cancel button; tapping outside it answers the same.
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)).tap()
+        }
+        XCTAssertTrue(app.buttons["Discard Changes"].disappears(within: 5))
+        XCTAssertTrue(saveButton.exists)
     }
 
     func testAFoilOnlyPrintingExplainsItsFinish() {

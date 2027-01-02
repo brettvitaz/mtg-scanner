@@ -26,7 +26,7 @@ struct CSVImportView: View {
                 .navigationTitle("Import CSV")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                    ToolbarItem(placement: .cancellationAction) { SheetCloseButton { dismiss() } }
                 }
                 .navigationDestination(isPresented: $showReview) {
                     if let operationViewModel {

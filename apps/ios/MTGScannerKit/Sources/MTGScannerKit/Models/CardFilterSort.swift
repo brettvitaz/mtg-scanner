@@ -136,6 +136,14 @@ final class CardFilterState {
 
     var isActive: Bool { filters != CardFilters() }
 
+    /// Like `isFilterActive`, without the search.
+    var hasFilters: Bool { filters != searchAndSort }
+
+    /// Keeps the search and the order.
+    func resetFilters() { filters = searchAndSort }
+
+    private var searchAndSort: CardFilters { CardFilters(searchText: self.searchText, sort: self.sort) }
+
     func reset() { filters = CardFilters() }
 
     func apply(to items: [CollectionItem]) -> [CollectionItem] {

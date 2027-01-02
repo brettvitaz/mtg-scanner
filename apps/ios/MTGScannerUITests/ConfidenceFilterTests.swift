@@ -31,7 +31,7 @@ final class ConfidenceFilterTests: XCTestCase {
     }
 
     private func openFilter(in app: XCUIApplication) {
-        app.buttons["Filter cards"].tap()
+        app.openListFilter()
         XCTAssertTrue(app.buttons["price-filter-done"].appears(within: 5))
     }
 

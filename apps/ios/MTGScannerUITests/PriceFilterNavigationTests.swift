@@ -270,9 +270,8 @@ final class PriceFilterNavigationTests: XCTestCase {
     }
 
     private func openFilterSheet(in app: XCUIApplication) {
-        let filter = app.buttons["Filter cards"]
-        XCTAssertTrue(filter.appears(within: 5))
-        filter.tap()
+        XCTAssertTrue(app.buttons["Sort and Filter"].appears(within: 5))
+        app.openListFilter()
         XCTAssertTrue(app.buttons["price-filter-done"].appears(within: 5))
     }
 

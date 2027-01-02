@@ -4,9 +4,9 @@ import UIKit
 import XCTest
 @testable import MTGScannerKit
 
-class FeedbackIntegrationTestCase: XCTestCase {
+class ResultIntegrationTestCase: XCTestCase {
     private var savedDefaults: [String: Any] = [:]
-    private let keys = ["api_base_url", "card_corrections"]
+    private let keys = ["card_corrections"]
 
     override func setUp() {
         super.setUp()
@@ -20,31 +20,29 @@ class FeedbackIntegrationTestCase: XCTestCase {
 }
 
 @MainActor
-func feedbackFixture() throws -> (ModelContext, CollectionItem) {
+func resultFixture() throws -> (ModelContext, CollectionItem) {
     let container = try ModelContainer(for: CollectionItem.self, CardCollection.self, Deck.self,
-                                      RecognitionFeedbackEvent.self,
                                       configurations: ModelConfiguration(isStoredInMemoryOnly: true))
     let context = ModelContext(container)
     let image = UIGraphicsImageRenderer(size: CGSize(width: 100, height: 140)).image { ctx in
         UIColor.blue.setFill()
         ctx.fill(CGRect(x: 0, y: 0, width: 100, height: 140))
     }
-    let card = RecognizedCard(title: "Island", edition: "Test", foil: false, confidence: 0.4,
-                              cropImageData: image.jpegData(compressionQuality: 1)?.base64EncodedString())
+    let card = RecognizedCard(title: "Island", edition: "Test", foil: false, confidence: 0.4)
     let item = CollectionItem(from: card)
-    item.attachResultEvidence(from: card)
+    item.resultScanJPEG = image.jpegData(compressionQuality: 1)
     context.insert(item)
     try context.save()
     return (context, item)
 }
 
 @MainActor
-func waitForFeedback(_ condition: () -> Bool) async throws {
+func waitForResult(_ condition: () -> Bool) async throws {
     for _ in 0..<300 {
         if condition() { return }
         try await Task.sleep(for: .milliseconds(10))
     }
-    XCTFail("Feedback integration condition did not settle")
+    XCTFail("The expected state did not settle")
     throw URLError(.timedOut)
 }
 
@@ -55,7 +53,7 @@ func trailingBarButtons(of item: UINavigationItem) -> [UIBarButtonItem] {
 }
 
 @MainActor
-func feedbackToolbarButton(in window: UIWindow, title: String) -> UIBarButtonItem? {
+func resultToolbarButton(in window: UIWindow, title: String) -> UIBarButtonItem? {
     func find(in view: UIView) -> UIBarButtonItem? {
         if let bar = view as? UINavigationBar, let item = bar.topItem {
             let isEditor = item.title == "Edit Card"
@@ -78,7 +76,7 @@ func feedbackToolbarButton(in window: UIWindow, title: String) -> UIBarButtonIte
 }
 
 @MainActor
-func activateFeedbackButton(_ button: UIBarButtonItem) throws {
+func activateToolbarButton(_ button: UIBarButtonItem) throws {
     let action = try XCTUnwrap(button.action)
     let target = try XCTUnwrap(button.target as? NSObject)
     XCTAssertTrue(target.responds(to: action))
@@ -86,30 +84,6 @@ func activateFeedbackButton(_ button: UIBarButtonItem) throws {
 }
 
 @MainActor
-@Observable
-final class FeedbackRecorder {
-    var attempts: [(RecognitionFeedbackPayload, String)] = []
-    var acknowledge = false
-    var fail = false
-
-    func upload(_ payload: RecognitionFeedbackPayload, baseURL: String) async throws -> UUID {
-        attempts.append((payload, baseURL))
-        if fail { throw URLError(.notConnectedToInternet) }
-        try await waitForFeedback { self.acknowledge }
-        return payload.eventID
-    }
-
-    func app() -> AppModel {
-        let app = AppModel(feedbackUploader: RecognitionFeedbackUploader(upload: { [self] payload, baseURL in
-            try await upload(payload, baseURL: baseURL)
-        }))
-        // Price refreshes reject this unsupported transport locally, without network access.
-        app.apiBaseURL = "feedback-test://configured"
-        return app
-    }
-}
-
-@MainActor
-func feedbackViews(in root: UIView) -> [UIView] {
-    [root] + root.subviews.flatMap(feedbackViews)
+func resultViews(in root: UIView) -> [UIView] {
+    [root] + root.subviews.flatMap(resultViews)
 }

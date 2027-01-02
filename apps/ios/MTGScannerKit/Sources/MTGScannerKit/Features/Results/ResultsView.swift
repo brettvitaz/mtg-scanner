@@ -345,8 +345,7 @@ private extension ResultsView {
 
     private func saveFinishChanges(_ items: [CollectionItem]) -> Bool {
         do {
-            try ResultCorrectionSave.toggleFoil(items: items, context: modelContext, baseURL: appModel.apiBaseURL)
-            Task { await appModel.retryRecognitionFeedback() }
+            try ResultCorrectionSave.toggleFoil(items: items, context: modelContext)
             return true
         } catch {
             print("[Results] Could not save finish correction: \(error)")
@@ -359,9 +358,7 @@ private extension ResultsView {
         await withTaskGroup(of: (UUID, CardPrice?).self) { group in
             for req in requests {
                 group.addTask {
-                    let price = try? await self.appModel.fetchPrice(
-                        name: req.name, scryfallId: req.scryfallId, isFoil: req.isFoil
-                    )
+                    let price = try? await self.appModel.fetchPrice(scryfallId: req.scryfallId, isFoil: req.isFoil)
                     return (req.id, price)
                 }
             }

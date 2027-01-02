@@ -1,40 +1,26 @@
 # iOS App
 
-SwiftUI iPhone client for the MTG scanner MVP.
+SwiftUI iPhone app of the MTG scanner.
 
-## What is implemented
-- Real Xcode project at `apps/ios/MTGScanner.xcodeproj`
-- SwiftUI tab app with Scan / Results / Settings screens
-- Camera capture plus Photo Library picker on the scan screen
-- Multipart upload to `POST /api/v1/recognitions`
-- Mocked recognition results rendered in the Results tab
+The app captures, crops and recognizes cards on the phone and needs no server.
 
 ## Run it
-1. Start the backend from the repo root:
+1. Stage the card data as described in the [main README](../../README.md). Without it a Debug
+   build still runs, but recognizes nothing.
+2. Open the workspace:
    ```bash
-   make api-bootstrap
-   make api-run
-   ```
-2. Open the app project:
-   ```bash
-   open apps/ios/MTGScanner.xcodeproj
+   open apps/ios/MTGScanner.xcworkspace
    ```
 3. Run the `MTGScanner` scheme in the simulator or on a device.
 
-## Local networking note
-- `127.0.0.1` works in the iOS simulator.
-- On a physical iPhone, update the API base URL in Settings to your Mac's LAN IP, for example `http://192.168.1.10:8000`.
-
-## Caveats
-- The backend still returns mocked/example recognition data.
-- Camera capture requires a device or simulator configuration that exposes a camera source. The app falls back to Photo Library when camera capture is unavailable.
+The simulator has no camera, so use the photo library there.
 
 ## CSV import for collections and decks
 
 Open a collection or deck and choose **Import CSV** from its More options menu,
 then select a CSV file. Empty collections and decks also have an **Import CSV**
-button. Import supports CSV files exported by this app; it requires the configured
-backend to resolve card printings and load their metadata.
+button. Import supports CSV files exported by this app; it finds
+card printings and their metadata in the card data inside the app.
 
 Required headers are `title`, `edition`, `quantity`, and `foil`. Quantity must be a
 positive whole number and foil must be `true` or `false`. Optional identity columns

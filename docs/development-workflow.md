@@ -55,7 +55,7 @@ git remote set-head origin -a
 
 ### iOS
 - Start by editing the Swift files under `apps/ios/MTGScannerKit/Sources/MTGScannerKit/`.
-- Keep UI state and network logic simple and obvious.
+- Keep UI state simple and obvious. The app works without a server; only Card Kingdom's price list and card pictures come from the network.
 - Transfer interaction tests use ViewInspector, a test-only Swift package dependency, to invoke production SwiftUI controls and check selection handling. Run them with `make ios-test`; the app target does not depend on ViewInspector.
 - iPhone uses portrait throughout the app, including scanning, sheets, and fullscreen card artwork. iPad supports portrait and landscape left/right. The orientation policy lives in the app shell’s `Info.plist`; camera sensor buffers and imported images retain their existing orientation handling.
 - Avoid introducing package managers or generated project complexity until the app shape stabilizes.
@@ -133,7 +133,7 @@ A photo capture already accepted by the camera, cropping, and queued recognition
 continue; successful identifications appear in Results. Switching capture tabs restores
 the incoming mode’s saved zoom and resets calibration. Returning to Station does
 not restart automatic capture. Its explicit Stop/reset still discards an unfinished
-capture, and the recognition badge's Cancel action cancels queued uploads.
+capture, and the recognition badge's Cancel action cancels recognitions that are still waiting.
 Zoom changes while watching/settling use a separate pause: thumbnail and queued jobs
 remain, settling is cancelled, and activity stays started. Detection resumes automatically
 with a fresh motion baseline after zoom ends; stale tracking callbacks are ignored.

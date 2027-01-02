@@ -63,30 +63,16 @@ public struct RootTabView: View {
             Task { await appModel.updatePrices() }
         }
         .background(NativeTabPresentation(value: appModel.resultsBadgeAccessibilityValue))
-        .onChange(of: appModel.shouldShowResults) { _, newValue in
-            if newValue {
-                appModel.selectTab(.results)
-                appModel.shouldShowResults = false
-            }
-        }
-        .alert("Server Unavailable", isPresented: $appModel.showConnectionAlert) {
-            Button("OK", role: .cancel) {}
-            Button("Settings") { appModel.selectTab(.settings) }
-        } message: {
-            Text(appModel.connectionAlertMessage)
-        }
         .task {
             appModel.modelContext = modelContext
 #if DEBUG
             OfflineCardDetails.completeSavedCards(in: modelContext)
 #endif
-            await appModel.retryRecognitionFeedback()
         }
         .task { await appModel.updatePrices() }
         .onChange(of: scenePhase) { _, phase in
             updateCameraVisibility()
             if phase == .active {
-                Task { await appModel.retryRecognitionFeedback() }
                 Task { await appModel.updatePrices() }
             }
         }

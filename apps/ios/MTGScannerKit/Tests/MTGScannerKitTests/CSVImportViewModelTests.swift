@@ -1,6 +1,10 @@
 import XCTest
 @testable import MTGScannerKit
 
+private struct PrintingList: Decodable {
+    let printings: [CardPrinting]
+}
+
 final class CSVImportViewModelTests: XCTestCase {
     @MainActor
     func testCardKingdomEditionAliasesResolveWithoutManualSelection() async throws {
@@ -17,7 +21,7 @@ final class CSVImportViewModelTests: XCTestCase {
            "collector_number":"ORI-221","scryfall_id":"810c91b8-6b2f-469f-8fd1-568885178c9b","finishes":"nonfoil"}
         ]}
         """.utf8)
-        let printings = try JSONDecoder().decode(CardPrintingsResponse.self, from: data).printings
+        let printings = try JSONDecoder().decode(PrintingList.self, from: data).printings
         let model = CSVImportViewModel()
         model.rows = try CSVImportService().parse(data: Data(csv.utf8))
         await model.resolve { title in printings.filter { $0.name == title } }

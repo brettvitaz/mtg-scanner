@@ -129,11 +129,15 @@ struct VerifyView: View {
                     .accessibilityIdentifier("verify-details")
                 if hasSideToolbar {
                     otherActions
-                } else {
+                } else if #unavailable(iOS 27) {
                     Menu("More Options", systemImage: "ellipsis") { otherActions }
                         .accessibilityIdentifier("verify-more")
                 }
             }
+        }
+        // The system's own menu, which also takes buttons that don't fit in the bar.
+        if #available(iOS 27, *), session.current != nil, !hasSideToolbar {
+            ToolbarOverflowMenu { otherActions }
         }
     }
 
@@ -219,7 +223,7 @@ struct VerifyView: View {
 
     private func toggleFoil(_ card: CollectionItem) {
         do {
-            try ResultCorrectionSave.toggleFoil(items: [card], context: modelContext, baseURL: appModel.apiBaseURL)
+            try ResultCorrectionSave.toggleFoil(items: [card], context: modelContext)
             updateAfterFix(card)
         } catch {
             session.errorMessage = "The finish could not be saved. Please try again."
@@ -229,8 +233,7 @@ struct VerifyView: View {
     private func apply(_ printing: CardPrinting, foil: Bool? = nil, to card: CollectionItem) {
         let draft = CardEditDraft(card: card.toRecognizedCard())
         if let foil { draft.select(printing, foil: foil) } else { draft.correct(to: printing) }
-        guard draft.save(item: card, context: modelContext, merge: false,
-                         feedbackBaseURL: appModel.apiBaseURL) else {
+        guard draft.save(item: card, context: modelContext, merge: false) else {
             session.errorMessage = draft.errorMessage
             return
         }
@@ -242,7 +245,6 @@ struct VerifyView: View {
     }
 
     private func updateAfterFix(_ card: CollectionItem) {
-        Task { await appModel.retryRecognitionFeedback() }
         Task { await appModel.refreshPrice(for: card) }
     }
 

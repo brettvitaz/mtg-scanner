@@ -59,6 +59,7 @@ struct RecognizedCard: Codable, Identifiable, Sendable {
     var isFoilAssumed = false
     /// True when the person chose etched for a saved foil copy; see `CollectionItem.isEtched`.
     var isEtched = false
+    var finish: CardFinish { CardFinish(isFoil: foil ?? false, isEtched: isEtched) }
     /// How often scans with evidence like this had the right printing. Nil when it was not measured.
     var printingConfidence: Double?
     /// What to check on a saved card, or nil for a sure match.

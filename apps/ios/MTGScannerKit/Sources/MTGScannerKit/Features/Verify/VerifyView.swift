@@ -88,8 +88,8 @@ struct VerifyView: View {
             PrintingPicker(card: card) { apply($0, to: card) }
         }
         .sheet(isPresented: $showCardSearch) {
-            AddCardView(confirmTitle: "Use Card", initialFoil: card.foil && !card.isFoilAssumed,
-                        onPick: { apply($0, foil: $1, to: card) }, onAdd: { _ in })
+            AddCardView(confirmTitle: "Use Card", initialFinish: card.isFoilAssumed ? .nonFoil : card.finish,
+                        onPick: { apply($0, finish: $1, to: card) }, onAdd: { _ in })
         }
     }
 
@@ -230,9 +230,9 @@ struct VerifyView: View {
         }
     }
 
-    private func apply(_ printing: CardPrinting, foil: Bool? = nil, to card: CollectionItem) {
+    private func apply(_ printing: CardPrinting, finish: CardFinish? = nil, to card: CollectionItem) {
         let draft = CardEditDraft(card: card.toRecognizedCard())
-        if let foil { draft.select(printing, foil: foil) } else { draft.correct(to: printing) }
+        if let finish { draft.select(printing, finish: finish) } else { draft.correct(to: printing) }
         guard draft.save(item: card, context: modelContext, merge: false,
                          feedbackBaseURL: appModel.apiBaseURL) else {
             session.errorMessage = draft.errorMessage

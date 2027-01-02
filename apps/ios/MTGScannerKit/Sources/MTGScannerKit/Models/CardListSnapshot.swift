@@ -69,7 +69,7 @@ struct CardItemSnapshot: Equatable, Identifiable {
     }
 
     func restoreValues(on item: CollectionItem) {
-        item.apply(printing: CardPrinting(card: card), foil: card.foil ?? false)
+        item.apply(printing: CardPrinting(card: card), finish: card.finish)
         item.setCode = card.setCode
         item.priceRetail = priceRetail
         item.priceBuy = priceBuy
@@ -81,7 +81,6 @@ struct CardItemSnapshot: Equatable, Identifiable {
         item.isPrintingUncertain = isPrintingUncertain
         item.isNameUncertain = card.isNameUncertain
         item.isFoilAssumed = card.isFoilAssumed
-        item.isEtched = card.isEtched
         item.printingConfidence = card.printingConfidence
         item.review = review
     }

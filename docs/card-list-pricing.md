@@ -70,6 +70,8 @@ Send to Card Kingdom page keeps the totals it opened with.
 
 With a list on the phone, only the exact printing counts. A card that isn’t in the list, or
 has no Scryfall ID, loses its saved price, so an old price never sits under a newer date.
+An etched copy has its own price, and none until the next price list arrives after the update
+that added the choice.
 Until the first list has been downloaded, prices come from the server. Failed refreshes
 retain cached data, and responses for an old identity or deleted item are discarded.
 
@@ -111,6 +113,7 @@ remembered. Turning the setting on starts from exact printing again:
 
 - **Exact printing** (default), such as `4 Plains [M20] 261 *F*`. If a finish is
   unavailable, CK may use another. A card with no known set or an uncertain printing goes
-  by name only, and the review counts those. The app records foil but not etched foil, so `*E*` is never sent.
+  by name only, and the review counts those. Etched copies are sent
+  as `*E*`: those marked as etched, and those of a printing that comes only in etched.
 - **Card name**, such as `4 Ancient Den`. CK chooses the printing and finish, so the
   review tells the user to check each one.

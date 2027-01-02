@@ -4,6 +4,8 @@ import Foundation
 enum CardFinish: CaseIterable, Sendable {
     case nonFoil, foil, etched
 
+    init(isFoil: Bool, isEtched: Bool) { self = isFoil ? (isEtched ? .etched : .foil) : .nonFoil }
+
     var title: String {
         switch self {
         case .nonFoil: "Non-foil"

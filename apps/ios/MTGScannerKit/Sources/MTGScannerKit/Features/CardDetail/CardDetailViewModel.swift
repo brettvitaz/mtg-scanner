@@ -43,7 +43,7 @@ final class CardDetailViewModel {
             scryfallId: displayPrinting.scryfallId, isFoil: editFoil, isEtched: card.isEtched)
     }
 
-    private var finish: CardFinish { editFoil ? (card.isEtched ? .etched : .foil) : .nonFoil }
+    private var finish: CardFinish { CardFinish(isFoil: editFoil, isEtched: card.isEtched) }
 
     var displayTitle: String {
         editTitle.nonEmpty ?? displayPrinting.name
@@ -101,7 +101,7 @@ final class CardDetailViewModel {
 
     var displayCardKingdomUrl: URL? {
         // A printing's own links lead to the ordinary foil.
-        if finish == .etched, let url = cardPrice?.url { return URL(string: url) }
+        if finish == .etched { return cardPrice?.url.flatMap { URL(string: $0) } }
         let foil = editFoil
         let foilUrl = displayPrinting.cardKingdomFoilUrl
         let normalUrl = displayPrinting.cardKingdomUrl

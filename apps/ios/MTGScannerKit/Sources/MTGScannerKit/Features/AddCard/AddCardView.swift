@@ -13,16 +13,16 @@ struct AddCardView: View {
     let onAdd: (CollectionItem) -> Void
     private var isPicking: Bool { onPick != nil }
     let initialName: String?
-    let initialFoil: Bool
-    let onPick: ((CardPrinting, Bool) -> Void)?
+    let initialFinish: CardFinish
+    let onPick: ((CardPrinting, CardFinish) -> Void)?
 
     init(
-        confirmTitle: String = "Add to Collection", initialName: String? = nil, initialFoil: Bool = false,
-        onPick: ((CardPrinting, Bool) -> Void)? = nil,
+        confirmTitle: String = "Add to Collection", initialName: String? = nil, initialFinish: CardFinish = .nonFoil,
+        onPick: ((CardPrinting, CardFinish) -> Void)? = nil,
         onAdd: @escaping (CollectionItem) -> Void) {
         self.confirmTitle = confirmTitle
         self.initialName = initialName
-        self.initialFoil = initialFoil
+        self.initialFinish = initialFinish
         self.onPick = onPick
         self.onAdd = onAdd
     }
@@ -43,7 +43,8 @@ struct AddCardView: View {
                 }
         }
         .task {
-            viewModel.isFoil = initialFoil
+            viewModel.isFoil = initialFinish != .nonFoil
+            viewModel.isEtched = initialFinish == .etched
             guard let initialName else { return }
             viewModel.selectName(initialName, using: appModel)
             navigationPath = [.printings]
@@ -156,6 +157,9 @@ struct AddCardView: View {
                     Stepper("Quantity: \(viewModel.quantity)", value: $vm.quantity, in: 1...99)
                 }
                 foilToggle(for: printing, isFoil: $vm.isFoil)
+                if viewModel.hasEtchedChoice(for: printing) {
+                    Toggle(CardFinish.etched.title, isOn: $vm.isEtched).accessibilityIdentifier("card-add-etched")
+                }
             }
         }
         .navigationTitle(confirmTitle)
@@ -169,7 +173,7 @@ struct AddCardView: View {
         ToolbarItem(placement: .confirmationAction) {
             Button(isPicking ? "Use Card" : "Add") {
                 if let onPick {
-                    onPick(printing, viewModel.isFoil)
+                    onPick(printing, viewModel.finish(of: printing))
                 } else {
                     onAdd(viewModel.buildCollectionItem(from: printing))
                 }

@@ -55,6 +55,21 @@ final class FoilTreatmentsTests: XCTestCase {
         XCTAssertEqual(model.finishName, "Non-foil")
     }
 
+    @MainActor
+    func testAnEtchedCardNeverLinksToTheOrdinaryFoil() {
+        let item = CollectionItem(title: "A", edition: "", foil: true, scryfallId: "a1")
+        item.cardKingdomUrl = "https://example.com/foil"
+        var card = item.toRecognizedCard()
+        card.isEtched = true
+        let model = CardDetailViewModel(card: card, cropImage: nil)
+        XCTAssertNil(model.displayCardKingdomUrl)
+        model.cardPrice = CardPrice(priceRetail: nil, qtyRetail: nil, priceBuy: nil, qtyBuying: nil,
+                                    url: "https://example.com/etched")
+        XCTAssertEqual(model.displayCardKingdomUrl?.absoluteString, "https://example.com/etched")
+        model.editFoil = false
+        XCTAssertEqual(model.displayCardKingdomUrl?.absoluteString, "https://example.com/foil")
+    }
+
     private func treatments(from json: String) throws -> FoilTreatments {
         try Data(json.utf8).write(to: url)
         return FoilTreatments(url: url)

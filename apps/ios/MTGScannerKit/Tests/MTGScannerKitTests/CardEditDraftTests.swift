@@ -195,6 +195,16 @@ final class CardEditDraftTests: XCTestCase {
         XCTAssertEqual(item.finish, .foil)
     }
 
+    func testChoosingTheSamePrintingAgainKeepsEtched() {
+        let item = CollectionItem(from: printing(), foil: true, quantity: 1)
+        item.isEtched = true
+        let draft = CardEditDraft(card: item.toRecognizedCard())
+        draft.select(printing(), finish: draft.finishToKeep)
+        XCTAssertEqual(draft.finish, .etched)
+        draft.correct(to: printing())
+        XCTAssertEqual(draft.finish, .etched)
+    }
+
     func testAnEtchedDraftFindsOnlyEtchedDuplicates() {
         let collection = CardCollection(name: "Collection")
         let foil = CollectionItem(from: printing(), foil: true, quantity: 1)
@@ -223,7 +233,7 @@ final class CardEditDraftTests: XCTestCase {
         let item = CollectionItem(from: printing(), foil: false, quantity: 2)
         item.priceRetail = "1.50"
         item.priceBuy = "0.75"
-        item.apply(printing: printing(), foil: false)
+        item.apply(printing: printing(), finish: .nonFoil)
         XCTAssertEqual(item.priceRetail, "1.50")
         XCTAssertEqual(item.priceBuy, "0.75")
     }

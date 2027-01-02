@@ -77,11 +77,11 @@ final class PrintingFinishTests: XCTestCase {
         let item = try savedGuess(isFoilAssumed: true).item
         let draft = CardEditDraft(card: item.toRecognizedCard())
         XCTAssertTrue(draft.isFoil)
-        XCTAssertFalse(draft.foilToKeep)
+        XCTAssertEqual(draft.finishToKeep, .nonFoil)
         await draft.loadFinishes { _, _ in "foil" }
-        XCTAssertFalse(draft.foilToKeep, "The printing is still the guess")
+        XCTAssertEqual(draft.finishToKeep, .nonFoil, "The printing is still the guess")
         draft.select(printing("ordinary", finishes: "nonfoil,foil"), foil: true)
-        XCTAssertTrue(draft.foilToKeep, "The person chose foil")
+        XCTAssertEqual(draft.finishToKeep, .foil, "The person chose foil")
     }
 
     func testAssumedFoilStaysKnownInCopiesUntilSomeoneChoosesTheFinish() throws {

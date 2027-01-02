@@ -202,7 +202,7 @@ public final class CollectionItem {
     }
 
     /// What was chosen for this copy. An only etched printing counts as foil here; see `foilTreatment`.
-    var finish: CardFinish { foil ? (isEtched ? .etched : .foil) : .nonFoil }
+    var finish: CardFinish { CardFinish(isFoil: foil, isEtched: isEtched) }
 
     func setFinish(_ finish: CardFinish) {
         foil = finish != .nonFoil

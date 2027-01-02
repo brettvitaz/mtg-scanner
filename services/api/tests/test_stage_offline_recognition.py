@@ -70,6 +70,14 @@ def test_a_new_foil_treatment_is_not_staged_as_ordinary_foil() -> None:
         stage.foil_treatment(PROMO | {"promo_types": ["sparklefoil"]})
 
 
+def test_a_new_foil_treatment_also_stops_a_printing_sold_both_ways(tmp_path: Path) -> None:
+    (tmp_path / stage.CATALOG).mkdir()
+    card = PROMO | {"finishes": ["foil", "etched"], "promo_types": ["sparklefoil"]}
+    (tmp_path / stage.CATALOG / "paper-catalog.json").write_text(json.dumps([card]))
+    with pytest.raises(ValueError, match="sparklefoil"):
+        stage.write_treatments(tmp_path, tmp_path)
+
+
 def test_treatments_are_listed_by_printing(tmp_path: Path) -> None:
     (tmp_path / stage.CATALOG).mkdir()
     cards = [PROMO, PROMO | {"id": "a", "promo_types": ["halofoil"]}, PROMO | {"id": "b", "finishes": ["etched"]},

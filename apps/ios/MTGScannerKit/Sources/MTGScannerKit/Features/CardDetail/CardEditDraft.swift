@@ -31,10 +31,12 @@ final class CardEditDraft {
         isFoil && (isEtched || treatments.hasEtchedChoice(scryfallId: printing.scryfallId))
     }
 
-    private var finish: CardFinish { isFoil ? (isEtched ? .etched : .foil) : .nonFoil }
+    var finish: CardFinish { CardFinish(isFoil: isFoil, isEtched: isEtched) }
 
     /// The finish to start with when another card is chosen.
-    var foilToKeep: Bool { isFoil && !isFoilAssumed }
+    var finishToKeep: CardFinish { isFoilAssumed && finish == .foil ? .nonFoil : finish }
+
+    private var foilToKeep: Bool { finishToKeep != .nonFoil }
 
     /// Changes only the printing. Foil goes along if it is known, not if it came from the old printing.
     func correct(to printing: CardPrinting) {
@@ -49,6 +51,11 @@ final class CardEditDraft {
         isEtched = false
         show(printing, foil: foil)
         if !printing.isFoilOnly { isFoilAssumed = false }
+    }
+
+    func select(_ printing: CardPrinting, finish: CardFinish) {
+        select(printing, foil: finish != .nonFoil)
+        isEtched = finish == .etched
     }
 
     private func show(_ printing: CardPrinting, foil: Bool) {
@@ -87,7 +94,7 @@ final class CardEditDraft {
         do {
             try context.save()
             let previous = FeedbackIdentification(item)
-            item.apply(printing: printing, foil: isFoil, isEtched: finish == .etched)
+            item.apply(printing: printing, finish: finish)
             item.isFoilAssumed = finish == .foil && isFoilAssumed
             if item.isInResults { item.review = .accepted }
             for match in matches {
@@ -126,15 +133,16 @@ extension CardPrinting {
 }
 
 extension CollectionItem {
-    func apply(printing: CardPrinting, foil: Bool, isEtched: Bool = false) {
+    func apply(printing: CardPrinting, finish: CardFinish) {
+        let foil = finish != .nonFoil
         let request = PriceFetchRequest(item: self)
         title = printing.name
         edition = printing.setName ?? printing.setCode
         setCode = printing.setCode
         collectorNumber = printing.collectorNumber
         self.foil = foil
+        isEtched = finish == .etched
         isFoilAssumed = false
-        self.isEtched = isEtched
         scryfallId = printing.scryfallId
         imageUrl = printing.imageUrl
         setSymbolUrl = printing.setSymbolUrl

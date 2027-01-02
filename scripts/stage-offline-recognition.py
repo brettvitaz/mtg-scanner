@@ -145,9 +145,10 @@ def write_treatments(research: Path, bundle: Path) -> None:
     """The printings of each foil treatment, and those sold both in foil and etched; see FoilTreatments."""
     printings: dict[str, list[str]] = {}
     for card in json.loads((research / CATALOG / "paper-catalog.json").read_text()):
+        treatment = foil_treatment(card)
         if {"foil", "etched"} <= set(card["finishes"]):
             printings.setdefault("foil_or_etched", []).append(card["id"])
-        elif treatment := foil_treatment(card):
+        elif treatment:
             printings.setdefault(treatment, []).append(card["id"])
     put_json(bundle / "treatments.json", printings)
 

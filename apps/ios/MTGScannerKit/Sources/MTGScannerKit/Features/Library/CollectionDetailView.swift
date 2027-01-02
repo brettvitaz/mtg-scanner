@@ -287,18 +287,14 @@ private extension CollectionDetailView {
     func deleteSelectedItems() {
         let items = collection.items.filter { selection.selectedItems.contains($0.id) }
         registerUndo(for: items)
-        for item in items {
-            modelContext.delete(item)
-        }
-        collection.updatedAt = Date()
+        CardListReference.collection(collection).deleteItems(items, in: modelContext)
         exitSelecting()
     }
 
     func deleteItem(_ item: CollectionItem) {
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         registerUndo(for: [item])
-        modelContext.delete(item)
-        collection.updatedAt = Date()
+        CardListReference.collection(collection).deleteItems([item], in: modelContext)
     }
 
     func toggleFoil(_ item: CollectionItem) {

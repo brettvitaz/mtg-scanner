@@ -4,14 +4,14 @@ Monorepo for an iPhone-first Magic: The Gathering card scanning system.
 
 ## Goals
 - Capture one or more MTG cards from iPhone
-- Upload photos to a backend recognition service
+- Recognize each card on the phone, without a network connection
 - Return structured card metadata with confidence
 - Support human review/correction for uncertain recognitions
 - Build an evaluation loop that improves recognition quality over time
 
 ## Repository layout
 - `apps/ios/` — SwiftUI app and runnable Xcode project
-- `services/api/` — FastAPI backend scaffold
+- `services/api/` — FastAPI recognition backend, which the app does not use
 - `packages/schemas/` — versioned JSON schemas and example payloads
 - `docs/` — architecture, plan, workflow, and decision records
 - `prompts/` — AI extraction prompts and variants
@@ -42,7 +42,7 @@ still runs, but recognizes nothing. A Release build fails if it is missing or da
 Run the `MTGScanner` scheme in Xcode. The app flow is:
 1. Capture an image with the camera (live detection overlays) or pick from the photo library
 2. On-device card detection and perspective-corrected cropping
-3. Each card is recognized on the phone, without the backend
+3. Each card is recognized on the phone
 4. View results list with card thumbnails; tap a card to verify it, and from there open its details with metadata, edition picker, and purchase links
 
 The five native tabs are **Table**, **Station**, **Results**, **Library**, and **Settings**.
@@ -167,7 +167,17 @@ See `docs/feature-workflow.md` for the preferred low-token workflow for feature 
 ### Recognition
 - `POST /api/v1/recognitions` — upload a single image for card recognition
 - `POST /api/v1/recognitions/batch` — upload multiple pre-cropped card images
-- `POST /api/v1/recognition-feedback` — persist an image-backed identification correction; retries with the same event UUID are acknowledged as duplicates
+- `POST /api/v1/recognition-feedback` — persist an image-backed identification correction; retries with the same event UUID are acknowledged as duplicates (the app no longer sends these)
+
+The feedback endpoint accepts JSON matching
+[`recognition-feedback-request.schema.json`](packages/schemas/v1/recognition-feedback-request.schema.json)
+and returns [`recognition-feedback-response.schema.json`](packages/schemas/v1/recognition-feedback-response.schema.json).
+The `scan_jpeg` field contains base64 JPEG data. The backend stores `scan.jpg` and `metadata.json`
+(original, previous, and corrected identification plus capture and server timestamps) under
+`<artifacts-dir>/recognition-feedback/<event-uuid>/`. Complete events are published atomically;
+duplicate submissions never overwrite the first event. Captures are kept
+with no automatic cleanup. Actual model training and a training-data management
+interface are outside this feature.
 
 The two recognition endpoints return a `RecognitionResponse` containing a list of recognized cards. Each card includes identity fields (title, edition, collector number, foil) plus enriched metadata when the card matches the MTGJSON database:
 
@@ -212,7 +222,7 @@ The app provides a full scanning pipeline:
    - Edition picker with all printings from the card data in the app
    - Mana cost, type line, oracle text, power/toughness or loyalty or defense (with labeled stat badges)
    - Rarity badge, foil toggle, confidence bar
-   - Card Kingdom buy/sell prices with stock quantities
+   - Card Kingdom buy/sell prices with stock quantities, from a price list the app downloads once a day
    - "Buy on Card Kingdom" button (opens purchase URL)
    - Save correction for manual edits
 
@@ -260,30 +270,10 @@ Tap the scan to pinch zoom and pan around the collector number, then tap **Close
 Scans are JPEGs with a maximum long edge of 1,000 pixels, quality 85%, preserving the full
 crop and aspect ratio without upscaling. Older results, manual additions, and unusable or
 missing crops show artwork only and remain editable.
-Full-image uploads also retain the detected crop when one detected region maps to
-one recognized card; ambiguous results do not receive an assumed scan association.
 
 Scans stay in Results: copies retain evidence on the original only, full moves remove it,
 and partial moves keep it with the remaining result. Deletion Undo restores the result's scan.
 Collections and decks never show scan controls.
-
-Saving an identification or finish change (including Results foil shortcuts) queues a training
-capture in the same local transaction. It includes the original recognition, previous and corrected
-identifications, timestamp, event UUID, and scan JPEG. Cancel, unchanged saves, quantity changes,
-and failed saves create no capture. Correction saving does not wait for upload. Pending captures
-survive restarts and result deletion, retry after correction saves and app activation, and retain
-the backend URL configured when each event was created. Acknowledged events leave the local outbox;
-failed uploads remain queued until a later retry.
-
-The feedback endpoint accepts JSON matching
-[`recognition-feedback-request.schema.json`](packages/schemas/v1/recognition-feedback-request.schema.json)
-and returns [`recognition-feedback-response.schema.json`](packages/schemas/v1/recognition-feedback-response.schema.json).
-The `scan_jpeg` field contains base64 JPEG data. The backend stores `scan.jpg` and `metadata.json`
-(original, previous, and corrected identification plus capture and server timestamps) under
-`<artifacts-dir>/recognition-feedback/<event-uuid>/`. Complete events are published atomically;
-duplicate submissions never overwrite the first event. Captures are retained independently of
-Results with no automatic backend cleanup. Actual model training and a training-data management
-interface are outside this feature.
 
 ### Importing CSV files
 

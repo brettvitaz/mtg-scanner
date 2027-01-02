@@ -28,8 +28,7 @@ public final class CollectionItem {
     public var addedAt: Date
     public var quantity: Int
     @Attribute(.externalStorage) public var resultScanJPEG: Data?
-    public var originalRecognition: Data?
-    /// True when local recognition could not settle the printing or the server reported a low confidence.
+    /// True when recognition could not settle the printing.
     /// Editing the card clears it.
     public var isPrintingUncertain: Bool = false
     /// Counts only while `isPrintingUncertain` is set: the card itself may be wrong, not just its printing.

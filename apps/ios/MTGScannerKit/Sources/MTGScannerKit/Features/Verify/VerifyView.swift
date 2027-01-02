@@ -38,7 +38,7 @@ struct VerifyView: View {
             try? await Task.sleep(for: .milliseconds(600))
             isOpening = false
         }
-        // Without this, iOS goes back when a swipe to the right starts beside the picture.
+        // High priority, so that a swipe that starts on a button decides the card too.
         .highPriorityGesture(swipe, including: session.current == nil ? .subviews : .all)
         .onChange(of: isDragging) { if !isDragging { dragStopped() } }
         // Here rather than on the page, which goes away when its card is moved out of Results.
@@ -47,6 +47,7 @@ struct VerifyView: View {
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
+        .blocksBackSwipe()
         .toolbar { toolbar }
         .alert("Something went wrong", isPresented: Binding(
             get: { session.errorMessage != nil }, set: { if !$0 { session.errorMessage = nil } }
@@ -223,7 +224,7 @@ struct VerifyView: View {
 
     private func setFinish(_ finish: CardFinish, of card: CollectionItem) {
         do {
-            try ResultCorrectionSave.setFinish(finish, of: card, context: modelContext, baseURL: appModel.apiBaseURL)
+            try ResultCorrectionSave.setFinish(finish, of: card, context: modelContext)
             updateAfterFix(card)
         } catch {
             session.errorMessage = "The finish could not be saved. Please try again."
@@ -233,8 +234,7 @@ struct VerifyView: View {
     private func apply(_ printing: CardPrinting, finish: CardFinish? = nil, to card: CollectionItem) {
         let draft = CardEditDraft(card: card.toRecognizedCard())
         if let finish { draft.select(printing, finish: finish) } else { draft.correct(to: printing) }
-        guard draft.save(item: card, context: modelContext, merge: false,
-                         feedbackBaseURL: appModel.apiBaseURL) else {
+        guard draft.save(item: card, context: modelContext, merge: false) else {
             session.errorMessage = draft.errorMessage
             return
         }
@@ -246,7 +246,6 @@ struct VerifyView: View {
     }
 
     private func updateAfterFix(_ card: CollectionItem) {
-        Task { await appModel.retryRecognitionFeedback() }
         Task { await appModel.refreshPrice(for: card) }
     }
 

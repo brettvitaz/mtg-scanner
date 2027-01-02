@@ -339,6 +339,32 @@ final class CardSortAndStateTests: XCTestCase {
 
     // MARK: - isActive and reset
 
+    func testEveryFilterCountsAsActiveAndCanBeRestoredOrReset() {
+        let changes: [(CardFilterState) -> Void] = [
+            { $0.searchText = "bolt" }, { $0.selectedSets = ["M10"] }, { $0.selectedRarities = [.rare] },
+            { $0.foilOnly = true }, { $0.ckBuyingOnly = true }, { $0.lowConfidenceOnly = true },
+            { $0.review = ScanReviewFilter.allCases.first }, { $0.selectedColors = [.red] },
+            { $0.selectedCardTypes = ["Instant"] }, { $0.priceRetailMin = 1 }, { $0.priceRetailMax = 2 },
+            { $0.priceBuyMin = 3 }, { $0.priceBuyMax = 4 },
+            { $0.sort = CardSortOption(field: .title, direction: .ascending) }
+        ]
+        XCTAssertEqual(Mirror(reflecting: CardFilters()).children.count, changes.count, "Add the new filter here")
+        for change in changes {
+            let state = CardFilterState()
+            let opened = state.filters
+            change(state)
+            let changed = state.filters
+            XCTAssertTrue(state.isActive)
+            XCTAssertEqual(state.isFilterActive, state.sort == .default)
+            state.filters = opened
+            XCTAssertFalse(state.isActive)
+            state.filters = changed
+            XCTAssertEqual(state.filters, changed)
+            state.reset()
+            XCTAssertEqual(state.filters, CardFilters())
+        }
+    }
+
     func testIsActiveIsFalseByDefault() {
         XCTAssertFalse(CardFilterState().isActive)
     }

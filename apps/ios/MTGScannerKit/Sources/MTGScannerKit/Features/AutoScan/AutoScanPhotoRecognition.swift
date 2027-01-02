@@ -17,9 +17,7 @@ extension AutoScanViewModel {
         }
         for crop in crops {
             recognitionQueue.enqueue(
-                image: crop, isCropped: true, apiBaseURL: apiBaseURL, modelContext: modelContext,
-                offlineStation: true, photoTakenAt: photoTakenAt
-            )
+                image: crop, isCropped: true, modelContext: modelContext, photoTakenAt: photoTakenAt)
         }
     }
 
@@ -74,9 +72,7 @@ extension AutoScanViewModel {
     ) {
         let crop = cropped.flatMap(RecognitionImagePayload.generatedJPEG(from:))
         recognitionQueue.enqueue(
-            payload: crop ?? payload, isCropped: crop != nil, apiBaseURL: apiBaseURL,
-            modelContext: modelContext, offlineStation: true, automatic: automatic,
-            sessionID: sessionID
-        )
+            payload: crop ?? payload, isCropped: crop != nil, modelContext: modelContext, automatic: automatic,
+            sessionID: sessionID)
     }
 }

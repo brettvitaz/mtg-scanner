@@ -72,7 +72,7 @@ final class CardKingdomPriceDatabase {
             CREATE TABLE version (etag TEXT, updated INTEGER, checked INTEGER);
             BEGIN;
             """)
-        // A few variations share one Scryfall ID. The first listed one counts, as it does on the server.
+        // A few variations share one Scryfall ID. The first listed one counts.
         let query = "INSERT OR IGNORE INTO prices VALUES (?, ?, ?, ?, ?, ?, ?)"
         try database.insert(query, products.lazy.compactMap {
             guard let id = $0.id, !id.isEmpty else { return nil }

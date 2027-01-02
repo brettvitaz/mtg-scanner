@@ -22,12 +22,12 @@ struct CardListOperationView: View {
             .navigationTitle("Apply a List")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    if viewModel.receipt == nil {
+                if viewModel.receipt == nil {
+                    ToolbarItem(placement: .cancellationAction) {
                         SheetCloseButton { dismiss() }
-                    } else {
-                        Button("Done") { dismiss() }
                     }
+                } else {
+                    SheetCheckmark(title: "Done", identifier: "list-operation-done") { dismiss() }
                 }
             }
             .navigationDestination(for: CardListPickerRole.self) { role in
@@ -37,8 +37,8 @@ struct CardListOperationView: View {
                 }
             }
             .bottomBar {
-                if viewModel.tool != nil || viewModel.receipt != nil {
-                    CardListOperationFooter(viewModel: viewModel) { dismiss() }
+                if (viewModel.tool != nil || viewModel.receipt != nil) && !viewModel.wasUndone {
+                    CardListOperationFooter(viewModel: viewModel)
                 }
             }
         }

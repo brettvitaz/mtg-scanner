@@ -9,7 +9,7 @@ final class RootTabBadgeTests: XCTestCase {
     func testCaptureDestinationsAreIndependentNativeTabs() async throws {
         let app = AppModel()
         let container = try ModelContainer(
-            for: CollectionItem.self, CardCollection.self, Deck.self, RecognitionFeedbackEvent.self,
+            for: CollectionItem.self, CardCollection.self, Deck.self,
             configurations: ModelConfiguration(isStoredInMemoryOnly: true)
         )
         let context = container.mainContext
@@ -27,7 +27,6 @@ final class RootTabBadgeTests: XCTestCase {
         XCTAssertEqual(controller.tabBar.items?.map(\.title), ["Table", "Station", "Results", "Library", "Settings"])
         XCTAssertEqual(controller.selectedIndex, 0)
         try await waitForScanCount { app.modelContext != nil }
-        await app.retryRecognitionFeedback()
     }
 
     func testNativeResultsSelectionClearsBadgeAndSuppressesLateCards() async throws {
@@ -72,7 +71,7 @@ final class RootTabBadgeTests: XCTestCase {
         XCTAssertEqual(item.badgeValue, "99+")
         XCTAssertEqual(item.accessibilityValue, "1000 newly scanned cards")
 
-        app.shouldShowResults = true
+        app.selectTab(.results)
         _ = try await waitForBadge(in: window, badge: nil, accessibility: "")
         XCTAssertEqual(app.selectedTab, .results)
         XCTAssertNil(item.badgeValue)

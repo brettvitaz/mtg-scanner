@@ -118,7 +118,7 @@ struct CardListOperationReview: View {
                 Text("\(plan.unavailableQuantity) requested copies were unavailable.")
             }
         } footer: {
-            Text("Undo is available until you leave this screen.")
+            if !viewModel.wasUndone { Text("Undo is available until you leave this screen.") }
         }
     }
 }
@@ -126,16 +126,12 @@ struct CardListOperationReview: View {
 struct CardListOperationFooter: View {
     @Environment(\.modelContext) private var modelContext
     @Bindable var viewModel: CardListOperationViewModel
-    let onDone: () -> Void
 
     var body: some View {
         VStack(spacing: 12) {
             if viewModel.receipt != nil {
-                if !viewModel.wasUndone {
-                    Button("Undo") { viewModel.undo(context: modelContext, commit: modelContext.save) }
-                        .buttonStyle(.bordered).disabled(viewModel.isApplying)
-                }
-                Button("Done", action: onDone).buttonStyle(.borderedProminent)
+                Button("Undo") { viewModel.undo(context: modelContext, commit: modelContext.save) }
+                    .buttonStyle(.bordered).disabled(viewModel.isApplying)
             } else {
                 if !viewModel.isCSV, let plan = viewModel.plan, plan.unavailableQuantity > 0 {
                     Label(

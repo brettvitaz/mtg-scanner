@@ -103,15 +103,14 @@ final class CardKingdomPriceStoreTests: XCTestCase {
         let name = "prices-\(UUID())"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
         defer { defaults.removePersistentDomain(forName: name) }
-        let model = AppModel(
-            feedbackUploader: RecognitionFeedbackUploader(), preferences: defaults, priceStore: store)
+        let model = AppModel(preferences: defaults, priceStore: store)
         XCTAssertNil(model.pricesUpdatedAt)
         model.selectTab(.results)
         await model.updatePrices()
         XCTAssertNotNil(model.pricesUpdatedAt)
-        let price = try await model.fetchPrice(name: "Lightning Bolt", scryfallId: bolt, finish: .foil)
-        XCTAssertEqual(price.priceRetail, "3.00")
-        let unknownPrinting = try await model.fetchPrice(name: "Lightning Bolt", scryfallId: nil, finish: .nonFoil)
+        let price = try await model.fetchPrice(scryfallId: bolt, finish: .foil)
+        XCTAssertEqual(price?.priceRetail, "3.00")
+        let unknownPrinting = try await model.fetchPrice(scryfallId: nil, finish: .nonFoil)
         XCTAssertEqual(unknownPrinting, .unlisted, "A card without a known printing has no price")
 
         let item = CollectionItem(

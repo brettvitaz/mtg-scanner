@@ -32,11 +32,11 @@ final class OfflineReplacementSessionTests: XCTestCase {
         let model = AppModel(preferences: try XCTUnwrap(UserDefaults(suiteName: name)))
         addTeardownBlock { UserDefaults.standard.removePersistentDomain(forName: name) }
         let container = try ModelContainer(
-            for: CollectionItem.self, CardCollection.self, Deck.self, RecognitionFeedbackEvent.self,
+            for: CollectionItem.self, CardCollection.self, Deck.self,
             configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         containers.append(container)
         let first = UUID()
-        let queue = RecognitionQueue(recognizeOffline: { _, automatic in
+        let queue = RecognitionQueue(recognize: { _, automatic in
             XCTAssertTrue(automatic, "Only automatic captures can replace a card")
             return OfflineScan(
                 card: RecognizedCard(title: "Storm Crow", confidence: 0.99), id: first, replaces: first)

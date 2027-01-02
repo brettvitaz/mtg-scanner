@@ -41,8 +41,10 @@
 - `CollectionItem.isPrintingUncertain` marks a saved card whose match confidence was below 85% (`RecognizedCard.isLowConfidence`), or whose printing on-phone recognition could not settle. It shows how likely the printing is when `printingConfidence` is known, and goes to Card Kingdom by name only.
 - Saving an edit clears the mark. Combining rows keeps it only when every copy has it (`CollectionItem.addCopies`, `CardItemSnapshot.confirm`). Code that combines rows must do the same.
 
-## On-phone recognition (Debug builds only)
-- **Settings → Diagnostics → On-Device Recognition**, off by default, recognizes new Station and Table captures and imported photos without the API. Release must contain none of its code or data.
+## On-phone recognition
+- The app recognizes every Station and Table capture and imported photo on the phone, and looks up card names and printings there, in Debug and Release. Nothing falls back to the API. Files still named `Offline…` or `DebugOfflineEngine` are this engine.
+- A Release build fails without the staged card data. A Debug build works without it, but recognizes nothing.
+- The run log, which keeps every picture, is Debug only.
 - Design, accuracy, asset staging and known limits: `docs/plans/offline-recognition-debug.md`.
 
 ## MTGJSON validation

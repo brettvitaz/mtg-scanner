@@ -1,5 +1,4 @@
-#if DEBUG
-  import Foundation
+import Foundation
 
   /// A split card in an upright crop, with its two halves printed sideways. Old ones have small print and marks
   /// under each half. Since 2015 these stand where other cards have them, so both places are searched.
@@ -55,9 +54,9 @@
     }
 
     /// The mark is printed as large as on other cards.
-    func listMark(_ mark: OfflineListMark) throws -> Double? {
+    func listMark(_ mark: OfflineListMark) throws -> OfflineListMark.Reading? {
       let old = try halves.first.flatMap { try mark.score($0, cardHeight: card.height) }
-      return [try mark.score(card), old].compactMap { $0 }.max()
+      return [try mark.score(card), old].compactMap { $0 }.max().map { OfflineListMark.Reading(score: $0) }
     }
 
     /// Both halves of a promo carry the stamp.
@@ -65,4 +64,3 @@
       try halves.compactMap { try OfflinePromoStamp.score($0) }.max()
     }
   }
-#endif

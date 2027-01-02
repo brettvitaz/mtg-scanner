@@ -1,5 +1,4 @@
-#if DEBUG
-  import Foundation
+import Foundation
 
   /// Finds the shooting star at the lower left of the text box on most old-frame foils from 1999 to 2003.
   /// Often nothing else tells such a foil from the ordinary card. `OfflineCatalogRow.foilStar` says which have it.
@@ -72,4 +71,3 @@
       965aR1JVWVpaXGNudHFtbW9vcnVtZ2t1ipOEjIqDeXBraGRjZWtwdXhzaVxaXFtbWFBNesb386tbSlRaX2FcW2FtdHRvbnBydHRrY2NmcoGE
       """
   }
-#endif

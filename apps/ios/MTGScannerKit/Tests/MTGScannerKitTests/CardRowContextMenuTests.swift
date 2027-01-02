@@ -99,7 +99,7 @@ final class CardRowContextMenuTests: XCTestCase {
         item.collectorNumber = nil
         item.foil = false
         XCTAssertEqual(CardRowPreview(item: item).accessibilitySummary,
-                       "Island, Foundations, Non-Foil")
+                       "Island, Foundations, Non-foil")
     }
 
     // On a folded iPhone Duo, a row swiped under the tab bar kept changing size and froze the app.

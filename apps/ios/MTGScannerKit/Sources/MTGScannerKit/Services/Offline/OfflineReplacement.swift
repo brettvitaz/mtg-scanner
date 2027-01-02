@@ -1,5 +1,4 @@
-#if DEBUG
-  import Foundation
+import Foundation
 
   /// A recognized card for the queue, which may take the place of an earlier capture.
   struct OfflineScan: Sendable {
@@ -117,4 +116,3 @@
       return largest
     }
   }
-#endif

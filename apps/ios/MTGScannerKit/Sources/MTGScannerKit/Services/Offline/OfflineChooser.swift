@@ -425,7 +425,10 @@ import Foundation
     /// cut off after its first year, and cards without a year are from 1994 or before, so those years say nothing.
     /// Neither does the year of a foreign card, which may be a printing that isn't in the card data.
     private func isRuledOutByYear(_ row: OfflineCatalogRow, best: OfflineCatalogRow, _ footer: OfflineFooter) -> Bool {
-      best.year >= 1995 && footer.years == [best.year] && !footer.isForeign && abs(row.year - best.year) > 1
+      // A promo can print the year of the ordinary card it copies, two years after that came out.
+      let distance = row.promo ? 3 : 2
+      return best.year >= 1995 && footer.years == [best.year] && !footer.isForeign
+        && abs(row.year - best.year) >= distance
     }
 
     private static func canHaveStar(_ row: OfflineCatalogRow) -> Bool {

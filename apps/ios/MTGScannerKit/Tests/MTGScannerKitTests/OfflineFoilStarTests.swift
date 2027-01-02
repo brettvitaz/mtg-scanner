@@ -112,22 +112,40 @@
     }
 
     func testAnUnclearStarDoesNotMatterWhenTheFoilIsFromAnotherYearThanPrinted() throws {
-      let later = row("later", set: "8ed", number: "160★", year: 2003, foil: true, foilStar: true)
+      let later = row("later", set: "7ed", number: "160★", year: 2001, foil: true, foilStar: true)
       let sixth = row("sixth", set: "6ed", number: "160", year: 1999, foil: nil)
       XCTAssertTrue(try choose([sixth, later], star: 0.47, footer: "© 1993-1999 Wizards").confident)
-      // No year, a range cut off after its first year, a year that fits neither and a foreign card say nothing.
       let unhelpful = [
-        "Wizards of the Coast", "© 1993- Wizards", "© 1993-1996 Wizards", "© 1993-1999 Wizards, todos los der"
+        "Wizards of the Coast", "© 1993- Wizards", "© 1993-1996 Wizards", "© 1993-1999 Wizards, todos los der",
+        "© 1993-1999 Wizards, allerechte vorbehalten", "© 1993-1999 Wizards, los derechos reservados"
       ]
       for footer in unhelpful {
         XCTAssertFalse(try choose([sixth, later], star: 0.47, footer: footer).confident, footer)
       }
     }
 
+    /// A range that starts in 1993 can be cut off after its first year.
+    func testAYearBefore1995DoesNotRuleOutAFoil() throws {
+      let later = row("later", set: "7ed", number: "160★", year: 2001, foil: true, foilStar: true)
+      let first = row("first", set: "2ed", number: "160", year: 1993, foil: nil)
+      XCTAssertFalse(try choose([first, later], star: 0.47, footer: "© 1993- Wizards").confident)
+    }
+
     func testAnUnclearStarStillMattersForAFoilFromTheYearAfterThePrintedOne() throws {
       let later = row("later", set: "7ed", number: "160★", year: 2000, foil: true, foilStar: true)
       let sixth = row("sixth", set: "6ed", number: "160", year: 1999, foil: nil)
       XCTAssertFalse(try choose([sixth, later], star: 0.47, footer: "© 1993-1999 Wizards").confident)
+    }
+
+    /// The Arena foil of Duress came out in 2000 and prints the year and number of the ordinary card from 1998.
+    func testAnUnclearStarStillMattersForAPromoFromTwoYearsAfterThePrintedOne() throws {
+      let saga = row("saga", set: "usg", number: "132", year: 1998, foil: nil)
+      for (year, isSure) in [(2000, false), (2001, true)] {
+        let arena = row("arena", set: "pal00", number: "2", year: year, promo: true, foil: true, foilStar: true)
+        let choice = try choose([saga, arena], scores: [0.9, 0.95], star: 0.47, footer: "© 1993-1998 Wizards 132/350")
+        XCTAssertEqual(choice.row.id, "saga")
+        XCTAssertEqual(choice.confident, isSure, "\(year)")
+      }
     }
 
     func testAMissingStarDoesNotRuleOutAFoilThatNeverHadOne() throws {
@@ -260,11 +278,11 @@
     }
 
     private func row(
-      _ id: String, set: String, number: String, year: Int, foil: Bool?, foilStar: Bool? = nil,
-      mayHaveFoilStar: Bool? = nil
+      _ id: String, set: String, number: String, year: Int, promo: Bool = false, foil: Bool?,
+      foilStar: Bool? = nil, mayHaveFoilStar: Bool? = nil
     ) -> OfflineCatalogRow {
       OfflineCatalogRow(
-        id: id, name: "terror", set: set, collectorNumber: number, artist: "", year: year, promo: false, odd: false,
+        id: id, name: "terror", set: set, collectorNumber: number, artist: "", year: year, promo: promo, odd: false,
         foil: foil, foilStar: foilStar, mayHaveFoilStar: mayHaveFoilStar)
     }
   }

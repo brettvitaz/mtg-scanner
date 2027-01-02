@@ -23,19 +23,20 @@ final class ResultEditorIntegrationTests: ResultIntegrationTestCase {
         XCTAssertEqual(saved.resultScanJPEG, scan)
     }
 
+    /// The question that a changed card brings up, and discarding, need a real screen: see `CardFinishTests`.
     func testProductionEditorCancelAndUnchangedSaveLeaveTheCard() async throws {
-        for cancel in [true, false] {
+        for (title, changed) in [("Cancel", true), ("Cancel", false), ("Save", false)] {
             let (context, item) = try resultFixture()
             let app = AppModel()
             app.modelContext = context
             let draft = CardEditDraft(card: item.toRecognizedCard())
             let window = try await editor(item, draft: draft, context: context, app: app)
             defer { closeEditorWindow(window) }
-            draft.isFoil = cancel
-            let title = cancel ? "Cancel" : "Save"
+            draft.isFoil = changed
             try activateToolbarButton(XCTUnwrap(resultToolbarButton(in: window, title: title)))
             await Task.yield()
             XCTAssertFalse(item.foil)
+            XCTAssertFalse(context.hasChanges)
             XCTAssertEqual(try savedItem(context)?.foil, false)
         }
     }

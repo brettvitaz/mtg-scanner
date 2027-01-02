@@ -51,7 +51,8 @@ struct CardDetailView: View {
         .onChange(of: appModel.priceListInstallCount) { _, _ in Task { await refreshPrice() } }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button("Edit") { showEditor = true }
+                // The folded iPhone Duo shows only buttons with an icon in the bar along its side.
+                Button("Edit", systemImage: "pencil") { showEditor = true }
                     .accessibilityIdentifier("card-detail-edit")
             }
         }

@@ -77,11 +77,16 @@ final class CardEdgeHoldTests: XCTestCase {
         assertSameCorners(swapped, frame, accuracy: 0.001)
     }
 
-    func testAnotherOrderOfTheCornersDoesNotMoveTheOutline() {
-        let card = Self.turned(by: 1)
-        let renamed = Self.card(corners: [card.topRight, card.bottomRight, card.bottomLeft, card.topLeft])
-        for outline in track((0..<30).map { $0.isMultiple(of: 3) ? renamed : card }.reversed()) {
-            assertSameCorners(outline, card, accuracy: 0.0001)
+    func testAMovingCardIsFollowedAlsoWhenItsCornersAreNamedInAnotherOrder() {
+        let start = Self.turned(by: 1).cornersInOrder
+        let places = (0..<30).map { look in
+            start.map { CGPoint(x: $0.x + 0.004 * CGFloat(look), y: $0.y) }
+        }
+        let finds = places.enumerated().map { look, corners in
+            Self.card(corners: look % 3 == 2 ? Array(corners.dropFirst() + corners.prefix(1)) : corners)
+        }
+        for (look, outline) in track(finds).enumerated() {
+            assertSameCorners(outline, Self.card(corners: places[look]), accuracy: 0.015, "look \(look)")
         }
     }
 
@@ -310,6 +315,10 @@ final class CardEdgeHoldTests: XCTestCase {
         XCTAssertEqual(box.minY, expected.minY, accuracy: accuracy, message, line: line)
         XCTAssertEqual(box.maxY, expected.maxY, accuracy: accuracy, message, line: line)
     }
+}
+
+private extension DetectedCard {
+    var cornersInOrder: [CGPoint] { [topLeft, topRight, bottomRight, bottomLeft] }
 }
 
 private extension CGRect {

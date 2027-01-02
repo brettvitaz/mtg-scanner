@@ -28,7 +28,7 @@ struct RectangleFilter {
     /// counts with a sign that it is a card: the card model sees one in the same place, or the outline has art or a
     /// text box inside. Otherwise it may be turned by this much from upright, in radians. The model misses many cards
     /// that lie askew, and the art of a card that is turned less is left out once Vision finds the card's edge.
-    static let largestTurnWithoutSign: CGFloat = 65 * .pi / 180
+    static let largestTurnWithoutSign: CGFloat = 72 * .pi / 180
     static let scanWidthsPerHeightAcross: ClosedRange<CGFloat> = (1 / 0.86)...(1 / 0.57)
     static let overlapWithModelCard: CGFloat = 0.6
     /// Art and text boxes cover at least this much of a card's box. Cards of a page cover less of the page.

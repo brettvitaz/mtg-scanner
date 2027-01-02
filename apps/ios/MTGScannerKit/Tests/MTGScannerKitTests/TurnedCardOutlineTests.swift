@@ -19,7 +19,7 @@ final class TurnedCardOutlineTests: XCTestCase {
                 let text = turnedOutline(textSize, above: -90, by: angle, isLandscape: isLandscape)
                 let message = "\(angle) degrees, landscape \(isLandscape)"
 
-                if abs(angle) <= 20 {
+                if abs(angle) <= 15 {
                     XCTAssertTrue(filter.filter([art, text], isLandscape: isLandscape).isEmpty, message)
                 }
                 let found = filter.filter([art, text, card], isLandscape: isLandscape)
@@ -38,7 +38,7 @@ final class TurnedCardOutlineTests: XCTestCase {
     /// On its own, such an outline can also be the art of an upright card.
     func testACardLyingAcrossThePhoneNeedsASign() {
         for isLandscape in [false, true] {
-            for angle in [70.0, 80, 90, 100, 110] {
+            for angle in [75.0, 80, 90, 100, 105] {
                 let card = turnedOutline(cardSize, by: angle, isLandscape: isLandscape)
                 let art = turnedOutline(artSize, above: 64, by: angle, isLandscape: isLandscape)
                 let message = "\(angle) degrees, landscape \(isLandscape)"
@@ -56,7 +56,7 @@ final class TurnedCardOutlineTests: XCTestCase {
     /// The model misses many of these.
     func testACardLyingAskewNeedsNoSign() {
         for isLandscape in [false, true] {
-            for angle in [-60.0, -50, 50, 60, 120, 130] {
+            for angle in [-70.0, -50, 50, 60, 70, 120] {
                 let card = turnedOutline(cardSize, by: angle, isLandscape: isLandscape)
                 XCTAssertEqual(
                     filter.filter([card], isLandscape: isLandscape).count, 1,

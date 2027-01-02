@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import MTGScannerKit
 
@@ -33,6 +34,44 @@ final class AddCardViewModelTests: XCTestCase {
             colorIdentity: "R",
             finishes: finishes
         )
+    }
+
+    // MARK: - Last page
+
+    @MainActor
+    func testTheLastPageSaysWhatItDoesAndConfirmsWithACheckMark() async throws {
+        let printing = makePrinting()
+        var picked: [CardPrinting] = []
+        var added: [String] = []
+        try await confirm(AddCardView(initialFoil: false) { card, _ in picked.append(card) }, printing,
+                          title: "Change Card", button: "Use Card")
+        try await confirm(AddCardView { added.append($0.title) }, printing, title: "Add to Collection", button: "Add")
+        try await confirm(AddCardView(confirmTitle: "Add to Deck") { added.append($0.title) }, printing,
+                          title: "Add to Deck", button: "Add")
+        XCTAssertEqual(picked, [printing])
+        XCTAssertEqual(added, [printing.name, printing.name])
+    }
+
+    @MainActor
+    private func confirm(
+        _ sheet: AddCardView, _ printing: CardPrinting, title: String, button name: String
+    ) async throws {
+        let window = makeScanCountWindow(view: NavigationStack { sheet.confirmView(printing: printing) })
+        defer { closeScanCountWindow(window) }
+        try await waitForFeedback { navigationItem(in: window)?.title == title }
+        let buttons = navigationItem(in: window).map(trailingBarButtons) ?? []
+        XCTAssertEqual(buttons.map(\.title), [name])
+        XCTAssertNotNil(buttons.first?.image, "A check mark instead of the words")
+        try activateFeedbackButton(XCTUnwrap(buttons.first))
+    }
+
+    @MainActor
+    private func navigationItem(in window: UIWindow) -> UINavigationItem? {
+        func find(in view: UIView) -> UINavigationBar? {
+            view as? UINavigationBar ?? view.subviews.lazy.compactMap(find).first
+        }
+        window.layoutIfNeeded()
+        return find(in: window)?.topItem
     }
 
     // MARK: - filteredPrintings

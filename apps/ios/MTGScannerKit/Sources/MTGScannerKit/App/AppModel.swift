@@ -32,9 +32,6 @@ public final class AppModel {
         }
     }
 #if DEBUG
-    var debugOfflineStationRecognition: Bool {
-        didSet { preferences.set(debugOfflineStationRecognition, forKey: debugOfflineStationRecognitionKey) }
-    }
     var debugSaveRawCapturesToPhotoLibrary: Bool {
         didSet { preferences.set(debugSaveRawCapturesToPhotoLibrary, forKey: debugSaveRawCapturesKey) }
     }
@@ -81,12 +78,12 @@ public final class AppModel {
     let feedbackUploader: RecognitionFeedbackUploader
     private let apiClient = APIClient()
     private let cropService = CardCropService()
+    private let cardData: OfflinePrintings
     private let correctionsStoreKey = "card_corrections"
     private let apiBaseURLStoreKey = "api_base_url"
     private let onDeviceCropStoreKey = "on_device_crop_enabled"
     private let sendsExactPrintingsKey = "card_kingdom_send_exact_printings"
 #if DEBUG
-    private let debugOfflineStationRecognitionKey = "debug_offline_station_recognition"
     private let debugSaveRawCapturesKey = "debug_save_raw_captures_to_photo_library"
 #endif
     private let autoScanCaptureDelayKey = "auto_scan_capture_delay"
@@ -115,8 +112,9 @@ public final class AppModel {
 
     init(
         feedbackUploader: RecognitionFeedbackUploader, preferences: UserDefaults = .standard,
-        priceStore: CardKingdomPriceStore? = nil
+        priceStore: CardKingdomPriceStore? = nil, cardData: OfflinePrintings = .shared
     ) {
+        self.cardData = cardData
         self.priceStore = priceStore
         self.feedbackUploader = feedbackUploader
         self.preferences = preferences
@@ -126,7 +124,6 @@ public final class AppModel {
         self.onDeviceCropEnabled = preferences.object(forKey: onDeviceCropStoreKey) as? Bool ?? true
         self.sendsExactPrintings = preferences.bool(forKey: sendsExactPrintingsKey)
 #if DEBUG
-        self.debugOfflineStationRecognition = preferences.bool(forKey: debugOfflineStationRecognitionKey)
         self.debugSaveRawCapturesToPhotoLibrary =
             preferences.object(forKey: debugSaveRawCapturesKey) as? Bool ?? false
 #endif
@@ -348,18 +345,14 @@ private extension AppModel {
 // MARK: - Card Search and Printings
 
 extension AppModel {
+    /// Throws only when the card data is missing from the app.
     func searchCardNames(query: String) async throws -> [String] {
-#if DEBUG
-        if let names = await OfflinePrintings.shared.names(matching: query) { return names }
-#endif
-        return try await apiClient.searchCardNames(query: query, baseURL: apiBaseURL)
+        try await cardData.names(matching: query)
     }
 
+    /// Empty for an unknown card. Throws only when the card data is missing from the app.
     func fetchPrintings(name: String) async throws -> [CardPrinting] {
-#if DEBUG
-        if let printings = await OfflinePrintings.shared.printings(of: name) { return printings }
-#endif
-        return try await apiClient.fetchPrintings(name: name, baseURL: apiBaseURL)
+        try await cardData.printings(of: name)
     }
 
     /// The finishes of one printing, which saved cards don't keep. Nil when they can't be found.
@@ -368,14 +361,9 @@ extension AppModel {
         return printings.first { $0.scryfallId == scryfallId }?.finishes
     }
 
-    /// False when the printing has no other finish. Lists use only the card data in the app, so a
-    /// change never waits for the server.
+    /// False when the printing has no other finish.
     func canToggleFoil(_ item: CollectionItem) async -> Bool {
-#if DEBUG
-        return item.canToggleFoil(among: await OfflinePrintings.shared.printings(of: item.title) ?? [])
-#else
-        return true
-#endif
+        item.canToggleFoil(among: (try? await fetchPrintings(name: item.title)) ?? [])
     }
 }
 

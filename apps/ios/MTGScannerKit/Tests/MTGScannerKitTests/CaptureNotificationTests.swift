@@ -35,10 +35,12 @@ final class CaptureNotificationTests: XCTestCase {
         let app = AppModel(preferences: preferences)
         XCTAssertTrue(app.showRecognitionNotifications)
         let context = try makeScanCountContext()
-        let queue = RecognitionQueue(recognize: { _, _, _, _ in
-            RecognitionResult(cards: [RecognizedCard(title: "Forest", edition: "Test")])
+        let queue = RecognitionQueue(recognizeOffline: { _, _ in
+            OfflineScan(card: RecognizedCard(title: "Forest", edition: "Test"))
         })
-        let model = AutoScanViewModel(detectorProvider: { nil }, recognitionQueue: queue)
+        let model = AutoScanViewModel(
+            detectorProvider: { nil }, recognitionQueue: queue,
+            cropImage: { image, _ in CardCropResult(crops: [image], detectedCount: 1) })
         model.appModel = app
         model.modelContext = context
         var announcements: [String] = []
@@ -47,11 +49,7 @@ final class CaptureNotificationTests: XCTestCase {
         XCTAssertFalse(AppModel(preferences: preferences).showRecognitionNotifications)
         for tab in [AppTab.table, .station] {
             app.selectTab(tab)
-            await model.enqueueCapturedImage(
-                RecognitionImagePayload(displayImage: UIImage(), uploadData: Data([1]),
-                                        contentType: "image/jpeg", preferredFilenameExtension: "jpg"),
-                cropEnabled: false
-            )
+            await model.enqueueCapturedImage(makeScanCountPhoto())
             try await waitForScanCount { queue.pendingCount == 0 }
         }
         XCTAssertEqual(try context.fetchCount(FetchDescriptor<CollectionItem>()), 2)

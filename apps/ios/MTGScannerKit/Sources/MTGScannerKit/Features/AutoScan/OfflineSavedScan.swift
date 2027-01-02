@@ -1,4 +1,3 @@
-#if DEBUG
 import Foundation
 import SwiftData
 
@@ -52,4 +51,3 @@ extension CollectionItem {
         return better
     }
 }
-#endif

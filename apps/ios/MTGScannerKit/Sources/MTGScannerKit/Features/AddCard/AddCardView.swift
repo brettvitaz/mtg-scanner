@@ -77,7 +77,7 @@ struct AddCardView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if let error = viewModel.searchError {
                 ContentUnavailableView {
-                    Label(error, systemImage: "wifi.exclamationmark")
+                    Label(error, systemImage: "exclamationmark.triangle")
                 } actions: {
                     Button("Retry") { viewModel.updateSearch(using: appModel) }
                 }

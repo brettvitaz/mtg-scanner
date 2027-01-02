@@ -17,7 +17,9 @@ struct AddCardView: View {
     let onPick: ((CardPrinting, CardFinish) -> Void)?
 
     /// Adds a new card.
-    init(confirmTitle: String = "Add to Collection", onAdd: @escaping (CollectionItem) -> Void) {
+    init(confirmTitle: String = "Add to Collection", viewModel: AddCardViewModel = AddCardViewModel(),
+         onAdd: @escaping (CollectionItem) -> Void) {
+        _viewModel = State(initialValue: viewModel)
         self.confirmTitle = confirmTitle
         self.onAdd = onAdd
         initialName = nil
@@ -26,7 +28,9 @@ struct AddCardView: View {
     }
 
     /// Picks another card or printing for an existing one.
-    init(initialName: String? = nil, initialFinish: CardFinish, onPick: @escaping (CardPrinting, CardFinish) -> Void) {
+    init(initialName: String? = nil, initialFinish: CardFinish, viewModel: AddCardViewModel = AddCardViewModel(),
+         onPick: @escaping (CardPrinting, CardFinish) -> Void) {
+        _viewModel = State(initialValue: viewModel)
         confirmTitle = "Change Card"
         onAdd = { _ in }
         self.initialName = initialName
@@ -34,7 +38,7 @@ struct AddCardView: View {
         self.onPick = onPick
     }
 
-    @State private var viewModel = AddCardViewModel()
+    @State private var viewModel: AddCardViewModel
     @State private var navigationPath: [AddCardRoute] = []
 
     var body: some View {

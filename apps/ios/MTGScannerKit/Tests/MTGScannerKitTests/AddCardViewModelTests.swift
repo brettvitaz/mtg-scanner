@@ -43,11 +43,17 @@ final class AddCardViewModelTests: XCTestCase {
         let printing = makePrinting()
         var picked: [CardPrinting] = []
         var added: [String] = []
-        try await confirm(AddCardView(initialFinish: .nonFoil) { card, _ in picked.append(card) }, printing,
-                          title: "Change Card", button: "Use Card")
-        try await confirm(AddCardView { added.append($0.title) }, printing, title: "Add to Collection", button: "Add")
-        try await confirm(AddCardView(confirmTitle: "Add to Deck") { added.append($0.title) }, printing,
-                          title: "Add to Deck", button: "Add")
+        // Outside its sheet, the page keeps only a view model that it was given.
+        let change = AddCardView(initialFinish: .nonFoil, viewModel: AddCardViewModel()) { card, _ in
+            picked.append(card)
+        }
+        try await confirm(change, printing, title: "Change Card", button: "Use Card")
+        let addToCollection = AddCardView(viewModel: AddCardViewModel()) { added.append($0.title) }
+        try await confirm(addToCollection, printing, title: "Add to Collection", button: "Add")
+        let addToDeck = AddCardView(confirmTitle: "Add to Deck", viewModel: AddCardViewModel()) {
+            added.append($0.title)
+        }
+        try await confirm(addToDeck, printing, title: "Add to Deck", button: "Add")
         XCTAssertEqual(picked, [printing])
         XCTAssertEqual(added, [printing.name, printing.name])
     }

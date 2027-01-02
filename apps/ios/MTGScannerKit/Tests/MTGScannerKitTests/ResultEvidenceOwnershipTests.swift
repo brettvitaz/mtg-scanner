@@ -19,7 +19,6 @@ final class ResultEvidenceOwnershipTests: XCTestCase {
         let context = try context()
         let item = CollectionItem(title: "Island", edition: "Test", quantity: 4)
         item.resultScanJPEG = Data([1, 2, 3])
-        item.originalRecognition = Data([4, 5, 6])
         context.insert(item)
         let destination: MoveDestination = useDeck
             ? .deck(Deck(name: "Deck")) : .collection(CardCollection(name: "Binder"))
@@ -35,12 +34,10 @@ final class ResultEvidenceOwnershipTests: XCTestCase {
                                               destination: destination, context: context)
         let target = try XCTUnwrap(destination.items.first)
         XCTAssertNil(target.resultScanJPEG)
-        XCTAssertNil(target.originalRecognition)
         XCTAssertNil(target.resultScanImage)
         if operation == .copy || partial {
             XCTAssertTrue(result.removedSourceIDs.isEmpty)
             XCTAssertEqual(item.resultScanJPEG, Data([1, 2, 3]))
-            XCTAssertEqual(item.originalRecognition, Data([4, 5, 6]))
         } else {
             XCTAssertEqual(result.removedSourceIDs, [item.id])
             let allItems = try context.fetch(FetchDescriptor<CollectionItem>())
@@ -53,7 +50,6 @@ final class ResultEvidenceOwnershipTests: XCTestCase {
         let context = try context()
         let item = CollectionItem(title: "Island", edition: "Test")
         item.resultScanJPEG = Data([1, 2, 3])
-        item.originalRecognition = Data([4, 5, 6])
         context.insert(item)
         try context.save()
         let id = item.id
@@ -67,7 +63,6 @@ final class ResultEvidenceOwnershipTests: XCTestCase {
         let restored = try XCTUnwrap(context.fetch(FetchDescriptor<CollectionItem>()).first)
         XCTAssertEqual(restored.id, id)
         XCTAssertEqual(restored.resultScanJPEG, Data([1, 2, 3]))
-        XCTAssertEqual(restored.originalRecognition, Data([4, 5, 6]))
     }
 
     private func context() throws -> ModelContext {

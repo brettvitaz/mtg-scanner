@@ -13,7 +13,7 @@ public struct VerifyFixtureView: View {
         self.route = route
         items = Self.makeItems(scanData: scanData)
         container = try? ModelContainer(
-            for: CollectionItem.self, CardCollection.self, Deck.self, RecognitionFeedbackEvent.self,
+            for: CollectionItem.self, CardCollection.self, Deck.self,
             configurations: ModelConfiguration(isStoredInMemoryOnly: true)
         )
         for item in items { container?.mainContext.insert(item) }

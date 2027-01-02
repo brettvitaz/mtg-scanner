@@ -2,11 +2,6 @@ import Foundation
 import UIKit
 
 enum ResultScanEvidence {
-    static func prepare(base64: String?) -> Data? {
-        guard let base64, let data = Data(base64Encoded: base64), let image = UIImage(data: data) else { return nil }
-        return prepare(image: image)
-    }
-
     static func prepare(image: UIImage) -> Data? {
         guard image.size.width > 0, image.size.height > 0 else { return nil }
         let pixels = CGSize(width: image.size.width * image.scale, height: image.size.height * image.scale)
@@ -28,30 +23,10 @@ extension CollectionItem {
         return UIImage(data: resultScanJPEG)
     }
 
-    func attachResultEvidence(from card: RecognizedCard) {
-        guard let jpeg = ResultScanEvidence.prepare(base64: card.cropImageData) else { return }
-        do {
-            let data = try JSONEncoder().encode(card)
-            var snapshot = try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
-            // The compressed scan is stored separately; keep recognition metadata immutable.
-            snapshot.removeValue(forKey: "crop_image_data")
-            originalRecognition = try JSONSerialization.data(withJSONObject: snapshot, options: .sortedKeys)
-            resultScanJPEG = jpeg
-        } catch {
-            print("[Result evidence] Could not encode recognition: \(error)")
-        }
-    }
-
-    /// Keeps the scan without a recognition snapshot, so correcting the card never sends it to the server.
-    func attachOfflineResultEvidence(payload: RecognitionImagePayload) {
+    /// Keeps the picture, so that Results can show it beside the card.
+    func attachResultEvidence(payload: RecognitionImagePayload) {
         resultScanJPEG = payload.contentType == "image/jpeg"
             ? payload.uploadData
             : ResultScanEvidence.prepare(image: payload.displayImage)
-        originalRecognition = nil
-    }
-
-    func clearResultEvidence() {
-        resultScanJPEG = nil
-        originalRecognition = nil
     }
 }

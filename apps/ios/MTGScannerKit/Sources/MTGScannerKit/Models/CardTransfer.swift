@@ -79,7 +79,6 @@ enum CardTransfer {
                 source.item.deck = source.deck
                 source.item.review = source.before.review
                 source.item.resultScanJPEG = source.before.resultScanJPEG
-                source.item.originalRecognition = source.before.originalRecognition
             }
             context.rollback()
             throw error
@@ -129,7 +128,7 @@ enum CardTransfer {
             match.addCopies(quantity, of: item)
         } else if operation == .move && quantity == available {
             item.quantity = quantity
-            item.clearResultEvidence()
+            item.resultScanJPEG = nil
             item.review = nil
             destination.assign(item)
             return true

@@ -13,26 +13,25 @@ public struct ResultScanFixtureView: View {
         self.route = route
         let card = RecognizedCard(title: "Teferi’s Protection", edition: "Commander 2017", collectorNumber: "8",
                                   foil: false, confidence: 0.98, setCode: "C17", typeLine: "Instant",
-                                  imageUrl: "https://fixtures.invalid/result-artwork.jpg",
-                                  cropImageData: scanData.base64EncodedString())
+                                  imageUrl: "https://fixtures.invalid/result-artwork.jpg")
         let item = CollectionItem(from: card)
         self.item = item
         do {
             let container = try ModelContainer(
-                for: CollectionItem.self, CardCollection.self, Deck.self, RecognitionFeedbackEvent.self,
+                for: CollectionItem.self, CardCollection.self, Deck.self,
                 configurations: ModelConfiguration(isStoredInMemoryOnly: true)
             )
-            if route != "result-scan-missing" { item.attachResultEvidence(from: card) }
+            if route != "result-scan-missing" { item.resultScanJPEG = scanData }
             container.mainContext.insert(item)
             if route == "collection-scan-excluded" {
                 let collection = CardCollection(name: "Binder")
                 container.mainContext.insert(collection)
-                item.clearResultEvidence()
+                item.resultScanJPEG = nil
                 item.collection = collection
             } else if route == "deck-scan-excluded" {
                 let deck = Deck(name: "Deck")
                 container.mainContext.insert(deck)
-                item.clearResultEvidence()
+                item.resultScanJPEG = nil
                 item.deck = deck
             }
             try container.mainContext.save()

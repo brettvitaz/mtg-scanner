@@ -16,11 +16,11 @@ final class ListOperationDoneTests: XCTestCase {
         let window = makeScanCountWindow(view: CardListOperationView(target: model.target, viewModel: model)
             .environment(\.modelContext, context).environment(AppModel()))
         defer { closeScanCountWindow(window) }
-        try await waitForFeedback { buttons(in: window).leading == ["Cancel"] }
+        try await waitForResult { buttons(in: window).leading == ["Cancel"] }
         XCTAssertEqual(buttons(in: window).trailing, [])
 
         model.apply(context: context, commit: context.save)
-        try await waitForFeedback { buttons(in: window).trailing == ["Done"] }
+        try await waitForResult { buttons(in: window).trailing == ["Done"] }
         XCTAssertEqual(buttons(in: window).leading, [])
     }
 
@@ -34,18 +34,18 @@ final class ListOperationDoneTests: XCTestCase {
             }
         }.environment(\.modelContext, context))
         defer { closeScanCountWindow(window) }
-        try await waitForFeedback { bar(in: window)?.topItem?.title == "Review Changes" }
+        try await waitForResult { bar(in: window)?.topItem?.title == "Review Changes" }
         XCTAssertEqual(buttons(in: window).trailing, [])
         XCTAssertEqual(bar(in: window)?.topItem?.hidesBackButton, false)
 
         model.apply(context: context, commit: context.save)
-        try await waitForFeedback { buttons(in: window).trailing == ["Done"] }
+        try await waitForResult { buttons(in: window).trailing == ["Done"] }
         XCTAssertEqual(bar(in: window)?.topItem?.hidesBackButton, true)
-        try activateFeedbackButton(XCTUnwrap(trailingItems(in: window).first))
+        try activateToolbarButton(XCTUnwrap(trailingItems(in: window).first))
         XCTAssertTrue(finished)
 
         model.undo(context: context, commit: context.save)
-        try await waitForFeedback { bar(in: window)?.topItem?.hidesBackButton == false }
+        try await waitForResult { bar(in: window)?.topItem?.hidesBackButton == false }
     }
 
     func testUndoIsOfferedOnlyUntilItIsUsed() throws {

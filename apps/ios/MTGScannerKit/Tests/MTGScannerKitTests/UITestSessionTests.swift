@@ -15,7 +15,7 @@ final class UITestSessionTests: XCTestCase {
         XCTAssertEqual(items.count, 1)
         XCTAssertEqual(items.first?.title, "Lightning Bolt")
         XCTAssertEqual(items.first?.foil, false)
-        XCTAssertNil(fresh.preferences.string(forKey: "api_base_url"))
+        XCTAssertFalse(fresh.appModel.sendsExactPrintings)
         XCTAssertTrue(fresh.appModel.corrections.isEmpty)
     }
 
@@ -27,7 +27,7 @@ final class UITestSessionTests: XCTestCase {
         XCTAssertEqual(items.count, 1)
         XCTAssertEqual(items.first?.id, id)
         XCTAssertEqual(items.first?.foil, true)
-        XCTAssertEqual(resumed.appModel.apiBaseURL, "https://retained.invalid")
+        XCTAssertTrue(resumed.appModel.sendsExactPrintings)
         XCTAssertEqual(resumed.appModel.corrections[id]?.foil, true)
     }
 
@@ -38,7 +38,7 @@ final class UITestSessionTests: XCTestCase {
         let originalID = try changeSavedFinish()
         let other = try UITestSession(runID: otherID, mode: .fresh)
         XCTAssertEqual(try other.container.mainContext.fetch(FetchDescriptor<CollectionItem>()).first?.foil, false)
-        XCTAssertNotEqual(other.appModel.apiBaseURL, "https://retained.invalid")
+        XCTAssertFalse(other.appModel.sendsExactPrintings)
         XCTAssertTrue(other.appModel.corrections.isEmpty)
         try UITestSession.cleanup(runID: otherID)
         XCTAssertThrowsError(try UITestSession(runID: otherID, mode: .resume))
@@ -46,30 +46,35 @@ final class UITestSessionTests: XCTestCase {
         let item = try XCTUnwrap(resumed.container.mainContext.fetch(FetchDescriptor<CollectionItem>()).first)
         XCTAssertEqual(item.id, originalID)
         XCTAssertTrue(item.foil)
-        XCTAssertEqual(resumed.appModel.apiBaseURL, "https://retained.invalid")
+        XCTAssertTrue(resumed.appModel.sendsExactPrintings)
     }
 
     func testResumeWithoutFreshStoreFailsInsteadOfSeeding() {
         XCTAssertThrowsError(try UITestSession(runID: runID, mode: .resume))
     }
 
-    func testFeedbackEvidencePersistsInIsolatedTestStore() throws {
+    func testScanPicturePersistsInIsolatedTestStore() throws {
         defer { try? UITestSession.cleanup(runID: runID) }
-        let (_, sample) = try feedbackFixture()
+        let (_, sample) = try resultFixture()
         do {
             let session = try UITestSession(runID: runID, mode: .fresh)
-            let item = CardItemSnapshot(sample).makeItem()
-            session.container.mainContext.insert(item)
-            let draft = CardEditDraft(card: item.toRecognizedCard())
-            draft.isFoil = true
-            XCTAssertTrue(draft.save(item: item, context: session.container.mainContext, merge: false))
+            session.container.mainContext.insert(CardItemSnapshot(sample).makeItem())
+            try session.container.mainContext.save()
         }
         let resumed = try UITestSession(runID: runID, mode: .resume)
-        let events = try resumed.container.mainContext.fetch(FetchDescriptor<RecognitionFeedbackEvent>())
-        XCTAssertEqual(events.count, 1)
-        let payload = try XCTUnwrap(events.first).payload()
-        XCTAssertEqual(payload.scanJPEG, sample.resultScanJPEG)
-        XCTAssertTrue(payload.correctedIdentification.foil)
+        let items = try resumed.container.mainContext.fetch(FetchDescriptor<CollectionItem>())
+        XCTAssertEqual(items.first { $0.title == sample.title }?.resultScanJPEG, sample.resultScanJPEG)
+    }
+
+    func testTheSavedCardHasPricesInBothFinishes() async throws {
+        defer { try? UITestSession.cleanup(runID: runID) }
+        let session = try UITestSession(runID: runID, mode: .fresh)
+        await session.appModel.updatePrices()
+        let item = try XCTUnwrap(session.container.mainContext.fetch(FetchDescriptor<CollectionItem>()).first)
+        for isFoil in [false, true] {
+            let price = try await session.appModel.fetchPrice(scryfallId: item.scryfallId, isFoil: isFoil)
+            XCTAssertNotNil(price?.priceRetail)
+        }
     }
 
     @discardableResult
@@ -79,7 +84,7 @@ final class UITestSessionTests: XCTestCase {
         let draft = CardEditDraft(card: item.toRecognizedCard())
         draft.isFoil = true
         XCTAssertTrue(draft.save(item: item, context: session.container.mainContext, merge: false))
-        session.appModel.apiBaseURL = "https://retained.invalid"
+        session.appModel.sendsExactPrintings = true
         session.appModel.saveCorrection(CardCorrection(from: item.toRecognizedCard()))
         return item.id
     }

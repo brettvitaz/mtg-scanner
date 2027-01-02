@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted
+Replaced for photos by the card model search ([#150](https://github.com/brettvitaz/mtg-scanner/pull/150)). The approach
+below remains only as the fallback when the card model can't be loaded.
 
 ## Date
 

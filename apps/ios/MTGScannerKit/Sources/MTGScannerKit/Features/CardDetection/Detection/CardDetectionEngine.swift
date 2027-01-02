@@ -156,13 +156,20 @@ public final class CardDetectionEngine: @unchecked Sendable {
         #if DEBUG
         let start = ContinuousClock.now
         #endif
-        let finds = rectangleSearch.finds(in: pixelBuffer, at: timestamp, isLandscape: isLandscape)
+        let modelCards = scanYOLOValidationState.boxes
+        let finds = rectangleSearch.finds(
+            in: pixelBuffer, at: timestamp, isLandscape: isLandscape, modelCards: modelCards)
         let observations = finds.map(\.observation)
         #if DEBUG
         timings.record(.search, since: start)
         #endif
-        let filterResult = RectangleFilter().filterResult(observations, isLandscape: isLandscape)
+        let filterResult = RectangleFilter().filterResult(
+            observations, isLandscape: isLandscape, modelCards: modelCards)
         let filtered = filterResult.observations
+        if filtered.isEmpty, filterResult.needsCardModel {
+            // Nothing is left to validate, but the model's next look can change that.
+            _ = scanYOLOBoxes(pixelBuffer: pixelBuffer, timestamp: timestamp)
+        }
         let validationResult = validateScanObservations(
             filtered,
             pixelBuffer: pixelBuffer,

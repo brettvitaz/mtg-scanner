@@ -32,7 +32,7 @@ struct LiveRectangleSearch {
 
     /// Everything this frame shows, and what other parts showed when it was their turn.
     mutating func finds(
-        in pixelBuffer: CVPixelBuffer, at timestamp: TimeInterval, isLandscape: Bool
+        in pixelBuffer: CVPixelBuffer, at timestamp: TimeInterval, isLandscape: Bool, modelCards: [CGRect] = []
     ) -> [Find] {
         let picture = Self.request(
             minimumSize: Self.minimumSizeInPicture, minimumConfidence: RectangleFilter.minConfidence)
@@ -52,7 +52,7 @@ struct LiveRectangleSearch {
         let current = (picture.results ?? []) + inPart
         latest[nextPart] = []
         let earlier = updateEarlierFinds(
-            with: RectangleFilter().filter(current, isLandscape: isLandscape), at: timestamp)
+            with: RectangleFilter().filter(current, isLandscape: isLandscape, modelCards: modelCards), at: timestamp)
         latest[nextPart] = inPart.map { Find(observation: $0, seenAt: timestamp) }
         nextPart = (nextPart + 1) % Self.parts.count
         return current.map { Find(observation: $0, seenAt: timestamp) } + earlier

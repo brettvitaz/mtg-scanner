@@ -62,44 +62,6 @@ final class RectangleFilterTests: XCTestCase {
         XCTAssertEqual(result.count, 1)
     }
 
-    func testFilterAcceptsAtLowerToleranceBound() {
-        // Use a value just inside the lower bound to avoid floating-point boundary fragility.
-        let lower = RectangleFilter.targetAspectRatio * (1 - RectangleFilter.scanAspectRatioTolerance)
-        let height: CGFloat = 0.4
-        let width = height * (lower + 0.005)
-        let obs = makeObservation(box: CGRect(x: 0.1, y: 0.1, width: width, height: height), confidence: 0.9)
-        let result = filter.filter([obs], isLandscape: false)
-        XCTAssertEqual(result.count, 1)
-    }
-
-    func testFilterRejectsBelowLowerToleranceBound() {
-        let lower = RectangleFilter.targetAspectRatio * (1 - RectangleFilter.scanAspectRatioTolerance)
-        let height: CGFloat = 0.4
-        let width = height * (lower - 0.01)
-        let obs = makeObservation(box: CGRect(x: 0.1, y: 0.1, width: width, height: height), confidence: 0.9)
-        let result = filter.filter([obs], isLandscape: false)
-        XCTAssertEqual(result.count, 0)
-    }
-
-    func testFilterAcceptsAtUpperToleranceBound() {
-        // Use a value just inside the upper bound to avoid floating-point boundary fragility.
-        let upper = RectangleFilter.targetAspectRatio * (1 + RectangleFilter.scanAspectRatioTolerance)
-        let height: CGFloat = 0.4
-        let width = height * (upper - 0.005)
-        let obs = makeObservation(box: CGRect(x: 0.1, y: 0.1, width: width, height: height), confidence: 0.9)
-        let result = filter.filter([obs], isLandscape: false)
-        XCTAssertEqual(result.count, 1)
-    }
-
-    func testFilterRejectsAboveUpperToleranceBound() {
-        let upper = RectangleFilter.targetAspectRatio * (1 + RectangleFilter.scanAspectRatioTolerance)
-        let height: CGFloat = 0.4
-        let width = height * (upper + 0.01)
-        let obs = makeObservation(box: CGRect(x: 0.1, y: 0.1, width: width, height: height), confidence: 0.9)
-        let result = filter.filter([obs], isLandscape: false)
-        XCTAssertEqual(result.count, 0)
-    }
-
     // MARK: - Aspect ratio — landscape device (isLandscape: true)
 
     func testFilterAcceptsPortraitCardInLandscapeBuffer() {

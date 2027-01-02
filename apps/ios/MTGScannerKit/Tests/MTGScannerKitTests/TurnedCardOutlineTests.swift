@@ -1,0 +1,149 @@
+import CoreGraphics
+import Vision
+import XCTest
+@testable import MTGScannerKit
+
+/// Cards that lie turned on the table, in the live preview.
+final class TurnedCardOutlineTests: XCTestCase {
+    private let filter = RectangleFilter()
+
+    private let cardSize = CGSize(width: 252, height: 352)
+    private let artSize = CGSize(width: 216, height: 160)
+    private let textSize = CGSize(width: 216, height: 112)
+
+    func testATurnedCardGetsAnOutlineAndItsArtDoesNot() {
+        for isLandscape in [false, true] {
+            for angle in stride(from: -40.0, through: 40, by: 5) {
+                let card = turnedOutline(cardSize, by: angle, isLandscape: isLandscape)
+                let art = turnedOutline(artSize, above: 64, by: angle, isLandscape: isLandscape)
+                let text = turnedOutline(textSize, above: -90, by: angle, isLandscape: isLandscape)
+                let message = "\(angle) degrees, landscape \(isLandscape)"
+
+                XCTAssertTrue(filter.filter([art, text], isLandscape: isLandscape).isEmpty, message)
+                let found = filter.filter([art, text, card], isLandscape: isLandscape)
+                XCTAssertEqual(found.count, 1, message)
+                XCTAssertTrue(found.first === card, message)
+            }
+        }
+    }
+
+    /// The corners are from a photo with the phone leaning back.
+    func testACardTurnedByThirtyDegreesAndSeenAtAnAngleGetsAnOutline() {
+        let card = outline([(541, 563), (716, 660), (567, 889), (386, 771)], ofPhotoWithHeight: 1400)
+        XCTAssertEqual(filter.filter([card], isLandscape: false).count, 1)
+    }
+
+    func testACardLyingAcrossThePhoneNeedsTheCardModel() {
+        for isLandscape in [false, true] {
+            for angle in [55.0, 70, 90, 120] {
+                let card = turnedOutline(cardSize, by: angle, isLandscape: isLandscape)
+                let art = turnedOutline(artSize, above: 64, by: angle, isLandscape: isLandscape)
+                let message = "\(angle) degrees, landscape \(isLandscape)"
+
+                XCTAssertTrue(filter.filter([card, art], isLandscape: isLandscape).isEmpty, message)
+                let found = filter.filter([card, art], isLandscape: isLandscape, modelCards: [card.boundingBox])
+                XCTAssertEqual(found.count, 1, message)
+                XCTAssertTrue(found.first === card, message)
+            }
+        }
+    }
+
+    func testArtGetsNoOutlineWhenOnlyTheCardModelSeesTheCard() {
+        for isLandscape in [false, true] {
+            for angle in [50.0, 70, 90] {
+                let box = turnedOutline(cardSize, by: angle, isLandscape: isLandscape).boundingBox
+                let art = turnedOutline(artSize, above: 64, by: angle, isLandscape: isLandscape)
+                let message = "\(angle) degrees, landscape \(isLandscape)"
+
+                XCTAssertEqual(filter.filter([art], isLandscape: isLandscape).count, 1, message)
+                let result = filter.filterResult([art], isLandscape: isLandscape, modelCards: [box])
+                XCTAssertTrue(result.observations.isEmpty, message)
+                XCTAssertTrue(result.needsCardModel, "The model has to look again in case the card is gone, \(message)")
+            }
+        }
+    }
+
+    func testACardStaysWhenTheCardModelSeesThePageAroundIt() {
+        let page = CGSize(width: 440, height: 600)
+        for isLandscape in [false, true] {
+            let box = turnedOutline(page, by: 0, isLandscape: isLandscape).boundingBox
+            let card = turnedOutline(cardSize, by: 0, isLandscape: isLandscape)
+            XCTAssertEqual(filter.filter([card], isLandscape: isLandscape, modelCards: [box]).count, 1)
+        }
+    }
+
+    func testTheWidthLimitsAreTheSameHoweverThePhoneIsHeld() {
+        let limits = RectangleFilter.scanWidthsPerHeight
+        for isLandscape in [false, true] {
+            for (width, isCard) in [
+                (limits.lowerBound - 0.01, false), (limits.lowerBound + 0.01, true),
+                (limits.upperBound - 0.01, true), (limits.upperBound + 0.01, false)
+            ] {
+                let outline = turnedOutline(CGSize(width: width * 300, height: 300), by: 0, isLandscape: isLandscape)
+                XCTAssertEqual(
+                    filter.filter([outline], isLandscape: isLandscape).count, isCard ? 1 : 0,
+                    "width \(width), landscape \(isLandscape)")
+            }
+        }
+    }
+
+    /// The engine passes what the card model saw on to the filter.
+    func testACardLyingAcrossThePhoneShowsInThePreviewOnceTheCardModelSawIt() throws {
+        let card = CGRect(x: 700, y: 200, width: 430, height: 600)
+        let frame = try LiveFrame.make(showing: [card])
+        let box = CGRect(
+            x: card.minX / 1920, y: 1 - card.maxY / 1080, width: card.width / 1920, height: card.height / 1080)
+        for (modelCards, count) in [([], 0), ([box], 1)] {
+            let engine = CardDetectionEngine()
+            var state = CardDetectionEngine.ScanYOLOValidationState()
+            state.storeRefresh(boxes: modelCards, timestamp: 0, generation: state.generation)
+            engine.setScanYOLOValidationStateForTesting(state)
+            let feed = FrameFeed(engine: engine)
+
+            var outlines: [DetectedCard] = []
+            for _ in 0..<12 { outlines = try feed.outlines(of: frame) }
+
+            XCTAssertEqual(outlines.count, count)
+        }
+    }
+
+    // MARK: - Helpers
+
+    /// A rectangle turned on the table and seen from straight above, in the middle of the frame. Sizes are in pixels
+    /// as the user sees them. `above` moves it up the card, before the turn.
+    private func turnedOutline(
+        _ size: CGSize, above: CGFloat = 0, by degrees: Double, isLandscape: Bool
+    ) -> VNRectangleObservation {
+        let angle = CGFloat(degrees) * .pi / 180
+        let corners = [(-1, 1), (1, 1), (1, -1), (-1, -1)].map { (horizontal: CGFloat, vertical: CGFloat) in
+            let x = horizontal * size.width / 2, y = vertical * size.height / 2 + above
+            let right = x * cos(angle) - y * sin(angle), up = x * sin(angle) + y * cos(angle)
+            // Held upright, the phone sees the table a quarter turn from how it looks on the screen.
+            return isLandscape ? CGPoint(x: 0.5 + right / 1920, y: 0.5 + up / 1080)
+                : CGPoint(x: 0.5 - up / 1920, y: 0.5 + right / 1080)
+        }
+        return makeObservation(corners: corners)
+    }
+
+    /// Corners in an upright 9:16 photo, from the top left.
+    private func outline(
+        _ corners: [(x: CGFloat, y: CGFloat)], ofPhotoWithHeight height: CGFloat
+    ) -> VNRectangleObservation {
+        makeObservation(corners: corners.map {
+            CGPoint(x: $0.y / height, y: $0.x / (height / RectangleFilter.bufferAspectRatio))
+        })
+    }
+
+    /// Corners from the top left one clockwise, in Vision's coordinates.
+    private func makeObservation(corners: [CGPoint]) -> VNRectangleObservation {
+        let xs = corners.map(\.x), ys = corners.map(\.y)
+        let left = xs.min() ?? 0, bottom = ys.min() ?? 0
+        let observation = makeRectangleObservation(
+            box: CGRect(x: left, y: bottom, width: (xs.max() ?? 0) - left, height: (ys.max() ?? 0) - bottom),
+            confidence: 0.9)
+        for (corner, key) in zip(corners, ["topLeft", "topRight", "bottomRight", "bottomLeft"]) {
+            observation.setValue(corner, forKey: key)
+        }
+        return observation
+    }
+}

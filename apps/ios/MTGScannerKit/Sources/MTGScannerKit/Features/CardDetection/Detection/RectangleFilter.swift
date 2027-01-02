@@ -20,6 +20,19 @@ struct RectangleFilter {
 
     /// Relative tolerance used by live scan mode where perspective distortion is more common.
     static let scanAspectRatioTolerance: CGFloat = 0.30
+    /// Live scan mode measures the sides in pixels, so that the limits are the same however far a card is turned.
+    /// The sides that run most nearly up the phone are the height. A phone that leans back sees a card shortened,
+    /// at the limit wider than high.
+    static let scanWidthsPerHeight: ClosedRange<CGFloat> = 0.604...1.2
+    /// A card's art lies across the card and has a card's shape too. So an outline that lies across the phone
+    /// only counts when the card model sees a card that covers the same place.
+    static let scanWidthsPerHeightAcross: ClosedRange<CGFloat> = (1 / 0.86)...(1 / 0.57)
+    static let overlapWithModelCard: CGFloat = 0.6
+    /// Art and text boxes cover at least this much of a card's box. Cards of a page cover less of the page.
+    static let smallestPartOfModelCard: CGFloat = 0.2
+    /// The art of a card that stands up is refused for lying across the phone. So an outline that passes can only be
+    /// art if the card's box is at least this wide for its height. A narrower box may be a page around a card.
+    static let narrowestBoxAroundArt: CGFloat = 0.9
 
     /// The camera buffer is 1920×1080 (16:9) per CameraSessionManager's `.hd1920x1080` preset.
     /// In Vision normalized coordinates (0–1), 1 unit in x = 1920 pixels but 1 unit in y = only
@@ -35,6 +48,8 @@ struct RectangleFilter {
     ///
     /// `portraitInBufferRatio` is the center of the second band used only in landscape mode.
     /// Only ONE band is active at a time (chosen by `isLandscape`) to keep false positives low.
+    ///
+    /// Both bands only fit cards that lie straight. Live scan mode uses `scanWidthsPerHeight` instead.
     static let portraitInBufferRatio: CGFloat = targetAspectRatio * (1080.0 / 1920.0)
 
     /// Minimum Vision confidence required to consider an observation.
@@ -78,16 +93,20 @@ struct RectangleFilter {
         let aspectRatioTolerance: CGFloat
         let enablesContainmentSuppression: Bool
         let prefersContainedSingleCard: Bool
+        /// Live frames always have the same shape, so their outlines can be measured in pixels.
+        let measuresInPixels: Bool
 
         static let scan = Configuration(
             aspectRatioTolerance: RectangleFilter.scanAspectRatioTolerance,
             enablesContainmentSuppression: true,
-            prefersContainedSingleCard: false
+            prefersContainedSingleCard: false,
+            measuresInPixels: true
         )
         static let crop = Configuration(
             aspectRatioTolerance: RectangleFilter.cropAspectRatioTolerance,
             enablesContainmentSuppression: true,
-            prefersContainedSingleCard: true
+            prefersContainedSingleCard: true,
+            measuresInPixels: false
         )
     }
 
@@ -101,33 +120,42 @@ struct RectangleFilter {
 
     /// Returns filtered, deduplicated, and sorted observations from the given array.
     ///
-    /// `isLandscape` selects which aspect ratio band is active:
-    /// - `false` (portrait device): accepts observations whose normalized ratio falls in the
-    ///   landscape-in-buffer range centered on `targetAspectRatio` (~0.716, observed ≈ 0.785).
-    /// - `true` (landscape device): accepts observations whose normalized ratio falls in the
-    ///   portrait-in-buffer range centered on `portraitInBufferRatio` (~0.402).
+    /// `isLandscape` says how the phone is held, and so which way a card standing upright for the user lies in the
+    /// frame. Scan mode also accepts a card that lies across the phone if it is at one of `modelCards`, the places
+    /// where the card model last saw cards.
     ///
     /// Steps:
     /// 1. Drops observations below `minConfidence`.
-    /// 2. Drops observations whose aspect ratio falls outside the active band.
+    /// 2. Drops observations that don't have a card's shape.
     /// 3. Applies IoU-based NMS (higher-confidence observation wins ties).
     /// 4. Suppresses nested boxes. Scan mode prefers enclosing single-card candidates; crop mode
     ///    prefers contained single-card candidates to avoid bin/table edges winning crop selection.
     /// 5. Re-sorts in top-left → bottom-right reading order.
-    func filter(_ observations: [VNRectangleObservation], isLandscape: Bool) -> [VNRectangleObservation] {
-        filterResult(observations, isLandscape: isLandscape).observations
+    func filter(
+        _ observations: [VNRectangleObservation], isLandscape: Bool, modelCards: [CGRect] = []
+    ) -> [VNRectangleObservation] {
+        filterResult(observations, isLandscape: isLandscape, modelCards: modelCards).observations
     }
 
-    func filterResult(_ observations: [VNRectangleObservation], isLandscape: Bool) -> FilterResult {
+    func filterResult(
+        _ observations: [VNRectangleObservation], isLandscape: Bool, modelCards: [CGRect] = []
+    ) -> FilterResult {
         let result = rankedResult(
-            droppingPartsOfTurnedCards(observations, isLandscape: isLandscape),
+            droppingPartsOfCards(observations).filter {
+                !isPartOfModelCard($0, among: observations, of: modelCards, isLandscape: isLandscape)
+            },
             isLandscape: isLandscape,
             visionHint: nil,
-            preferSingle: false
+            preferSingle: false,
+            modelCards: modelCards
         )
         return FilterResult(
             observations: result.observations,
-            containmentSuppressionCount: result.containmentSuppressionCount
+            containmentSuppressionCount: result.containmentSuppressionCount,
+            needsCardModel: observations.contains {
+                $0.confidence >= Self.minConfidence
+                    && (isUprightCard($0, isLandscape: isLandscape) || liesAcross($0, isLandscape: isLandscape))
+            }
         )
     }
 
@@ -154,11 +182,12 @@ struct RectangleFilter {
         _ observations: [VNRectangleObservation],
         isLandscape: Bool,
         visionHint: CGRect?,
-        preferSingle: Bool
+        preferSingle: Bool,
+        modelCards: [CGRect] = []
     ) -> RankedResult {
         let candidates = observations
             .filter { $0.confidence >= Self.minConfidence }
-            .filter { isCardAspectRatio($0, isLandscape: isLandscape) }
+            .filter { hasCardShape($0, isLandscape: isLandscape, modelCards: modelCards) }
             .filter { isHintEligible($0, visionHint: visionHint, preferSingle: preferSingle) }
             .sorted {
                 score($0, isLandscape: isLandscape, visionHint: visionHint) >
@@ -189,27 +218,44 @@ struct RectangleFilter {
 }
 
 private extension RectangleFilter {
-    /// The art and text box of a card lying across the phone have an upright card's shape. The card itself
-    /// fails the shape check, so its parts have to go before that.
-    func droppingPartsOfTurnedCards(
-        _ observations: [VNRectangleObservation], isLandscape: Bool
-    ) -> [VNRectangleObservation] {
-        let turned = observations.filter {
-            $0.confidence >= Self.minConfidence && isCardAspectRatio($0, isLandscape: !isLandscape)
-                && hasCardShapeInPixels($0)
-        }
+    /// The art and text box of a card have a card's shape, and the card itself can fail the shape check, for
+    /// example when it lies across the phone. So its parts have to go before that.
+    func droppingPartsOfCards(_ observations: [VNRectangleObservation]) -> [VNRectangleObservation] {
+        let cards = observations.filter { $0.confidence >= Self.minConfidence && hasCardShapeInPixels($0) }
         return observations.filter { part in
-            !turned.contains { card in
-                let parts = observations.map(\.boundingBox).filter { Self.isPart($0, ofCard: card.boundingBox) }
-                return parts.contains(part.boundingBox) && !parts.contains { Self.areAPair($0, part.boundingBox) }
+            !cards.contains { card in
+                let parts = observations.filter { Self.isPart($0, ofCard: card) }
+                return parts.contains { $0 === part } && !Self.hasPair(of: part, among: parts)
             }
         }
     }
 
-    /// The shape check above is loose enough to take a row of three cards (0.47) for one card (0.72).
+    /// The same when Vision misses the card's own edge, but the card model sees the card.
+    func isPartOfModelCard(
+        _ part: VNRectangleObservation, among observations: [VNRectangleObservation], of modelCards: [CGRect],
+        isLandscape: Bool
+    ) -> Bool {
+        modelCards.contains { card in
+            let width = card.width * Self.bufferAspectRatio
+            let widthPerHeight = isLandscape ? width / card.height : card.height / width
+            guard widthPerHeight >= Self.narrowestBoxAroundArt else { return false }
+            let parts = observations.filter { observation in
+                let share = Self.area(of: observation.boundingBox) / max(Self.area(of: card), .leastNormalMagnitude)
+                return share >= Self.smallestPartOfModelCard && share <= Self.largestPartOfCard
+                    && Self.containmentRatio(of: observation.boundingBox, in: card) >= Self.containmentThreshold
+            }
+            return parts.contains { $0 === part } && !Self.hasPair(of: part, among: parts)
+        }
+    }
+
+    /// A row of three cards (0.47) is no card (0.72).
     func hasCardShapeInPixels(_ observation: VNRectangleObservation) -> Bool {
-        guard let ratio = edgeAspectRatio(observation, width: Self.bufferAspectRatio) else { return false }
+        guard let ratio = Self.ratioInPixels(of: observation) else { return false }
         return abs(ratio / Self.targetAspectRatio - 1) <= Self.cropAspectRatioTolerance
+    }
+
+    static func hasPair(of one: VNRectangleObservation, among parts: [VNRectangleObservation]) -> Bool {
+        parts.contains { areAPair($0.boundingBox, one.boundingBox) }
     }
 
     /// Two cards side by side, which together look like one turned card. A card's art and text box differ more in size.
@@ -218,11 +264,11 @@ private extension RectangleFilter {
         return areas[0] >= areas[1] * smallestShareInPair && iou(one, other) < overlapInPair
     }
 
-    static func isPart(_ part: CGRect, ofCard card: CGRect) -> Bool {
-        let isUpright = card.width * bufferAspectRatio < card.height
-        let span = isUpright ? part.width / card.width : part.height / card.height
-        return span >= partSpan && area(of: part) <= area(of: card) * largestPartOfCard
-            && containmentRatio(of: part, in: card) >= containmentThreshold
+    static func isPart(_ part: VNRectangleObservation, ofCard card: VNRectangleObservation) -> Bool {
+        guard area(of: part.boundingBox) <= area(of: card.boundingBox) * largestPartOfCard,
+              containmentRatio(of: part.boundingBox, in: card.boundingBox) >= containmentThreshold
+        else { return false }
+        return span(of: part, alongShortSideOf: card) >= partSpan
     }
 
     private func applyNMS(to candidates: [VNRectangleObservation]) -> [VNRectangleObservation] {
@@ -269,10 +315,27 @@ private extension RectangleFilter {
     }
 
     private func aspectCloseness(_ obs: VNRectangleObservation, isLandscape: Bool) -> CGFloat {
-        guard let ratio = edgeAspectRatio(obs) else { return 0 }
-        let center = isLandscape ? Self.portraitInBufferRatio : Self.targetAspectRatio
+        guard let ratio = configuration.measuresInPixels ? Self.ratioInPixels(of: obs) : edgeAspectRatio(obs)
+        else { return 0 }
+        let isSquashed = isLandscape && !configuration.measuresInPixels
+        let center = isSquashed ? Self.portraitInBufferRatio : Self.targetAspectRatio
         let relativeError = abs(ratio - center) / center
         return max(0, 1 - relativeError / configuration.aspectRatioTolerance)
+    }
+
+    private func hasCardShape(_ obs: VNRectangleObservation, isLandscape: Bool, modelCards: [CGRect]) -> Bool {
+        guard configuration.measuresInPixels else { return isCardAspectRatio(obs, isLandscape: isLandscape) }
+        return isUprightCard(obs, isLandscape: isLandscape)
+            || (liesAcross(obs, isLandscape: isLandscape)
+                && modelCards.contains { Self.iou($0, obs.boundingBox) >= Self.overlapWithModelCard })
+    }
+
+    private func isUprightCard(_ obs: VNRectangleObservation, isLandscape: Bool) -> Bool {
+        Self.widthPerHeight(of: obs, isLandscape: isLandscape).map(Self.scanWidthsPerHeight.contains) ?? false
+    }
+
+    private func liesAcross(_ obs: VNRectangleObservation, isLandscape: Bool) -> Bool {
+        Self.widthPerHeight(of: obs, isLandscape: isLandscape).map(Self.scanWidthsPerHeightAcross.contains) ?? false
     }
 
     private func isCardAspectRatio(_ obs: VNRectangleObservation, isLandscape: Bool) -> Bool {
@@ -283,9 +346,8 @@ private extension RectangleFilter {
         return ratio >= lower && ratio <= upper
     }
 
-    /// `width` is the picture's width when its height is 1.
-    private func edgeAspectRatio(_ obs: VNRectangleObservation, width: CGFloat = 1) -> CGFloat? {
-        func length(_ a: CGPoint, _ b: CGPoint) -> CGFloat { hypot((a.x - b.x) * width, a.y - b.y) }
+    private func edgeAspectRatio(_ obs: VNRectangleObservation) -> CGFloat? {
+        func length(_ a: CGPoint, _ b: CGPoint) -> CGFloat { hypot(a.x - b.x, a.y - b.y) }
         let topEdge = length(obs.topLeft, obs.topRight)
         let bottomEdge = length(obs.bottomLeft, obs.bottomRight)
         let leftEdge = length(obs.topLeft, obs.bottomLeft)
@@ -394,6 +456,58 @@ private extension RectangleFilter {
     }
 }
 
+// MARK: - Sides in pixels
+
+/// For live frames, which are 16:9. Vision counts both directions from 0 to 1, which squashes the longer one. A
+/// turned card's sides can't be compared that way.
+private extension RectangleFilter {
+    /// The outline's two directions, each averaged over two opposite sides. The frame's height is 1.
+    static func sidesInPixels(of card: VNRectangleObservation) -> (width: CGVector, height: CGVector) {
+        func side(_ start: CGPoint, _ end: CGPoint) -> CGVector {
+            CGVector(dx: (end.x - start.x) * bufferAspectRatio, dy: end.y - start.y)
+        }
+        func average(_ one: CGVector, _ other: CGVector) -> CGVector {
+            CGVector(dx: (one.dx + other.dx) / 2, dy: (one.dy + other.dy) / 2)
+        }
+        return (
+            average(side(card.topLeft, card.topRight), side(card.bottomLeft, card.bottomRight)),
+            average(side(card.bottomLeft, card.topLeft), side(card.bottomRight, card.topRight)))
+    }
+
+    static func length(_ side: CGVector) -> CGFloat { hypot(side.dx, side.dy) }
+
+    /// The short side as a share of the long side.
+    static func ratioInPixels(of card: VNRectangleObservation) -> CGFloat? {
+        let sides = sidesInPixels(of: card)
+        let lengths = [length(sides.width), length(sides.height)].sorted()
+        return lengths[0] > 0 ? lengths[0] / lengths[1] : nil
+    }
+
+    /// The side across the phone as a share of the side that runs up the phone.
+    static func widthPerHeight(of card: VNRectangleObservation, isLandscape: Bool) -> CGFloat? {
+        // Held upright, the phone's top points along the frame's long side.
+        func upness(_ side: CGVector) -> CGFloat {
+            let steepness = abs(side.dy) - abs(side.dx)
+            return isLandscape ? steepness : -steepness
+        }
+        let sides = sidesInPixels(of: card)
+        let (up, across) = upness(sides.width) > upness(sides.height)
+            ? (sides.width, sides.height) : (sides.height, sides.width)
+        return length(up) > 0 ? length(across) / length(up) : nil
+    }
+
+    /// How much of the card's short side the part covers, also when the card is turned.
+    static func span(of part: VNRectangleObservation, alongShortSideOf card: VNRectangleObservation) -> CGFloat {
+        let sides = sidesInPixels(of: card)
+        let short = length(sides.width) < length(sides.height) ? sides.width : sides.height
+        guard length(short) > 0 else { return 0 }
+        let places = [part.topLeft, part.topRight, part.bottomRight, part.bottomLeft].map {
+            ($0.x * bufferAspectRatio * short.dx + $0.y * short.dy) / length(short)
+        }
+        return ((places.max() ?? 0) - (places.min() ?? 0)) / length(short)
+    }
+}
+
 extension RectangleFilter {
     static func iou(_ a: CGRect, _ b: CGRect) -> CGFloat {
         let ix = max(0, min(a.maxX, b.maxX) - max(a.minX, b.minX))
@@ -428,6 +542,8 @@ extension RectangleFilter {
     struct FilterResult {
         let observations: [VNRectangleObservation]
         let containmentSuppressionCount: Int
+        /// Whether there is an outline that the card model can confirm or rule out.
+        let needsCardModel: Bool
     }
 }
 

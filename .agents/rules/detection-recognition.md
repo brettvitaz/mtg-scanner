@@ -14,7 +14,7 @@
 - Overlap suppression must dedupe true duplicates while preserving adjacent binder cards.
 
 ## iOS detection
-- **Scan mode**: `VNDetectRectanglesRequest` → `RectangleFilter`, with throttled YOLO validation.
+- **Scan mode**: `VNDetectRectanglesRequest` → `RectangleFilter`, with throttled YOLO validation. Measure an outline's sides in pixels, not in Vision's coordinates: those squash a 16:9 frame, so a turned card seems to change its shape.
 - **Auto Scan mode** (Station): `YOLOCardDetector` detects cards for the scanning-station flow. Flip its top-left-origin boxes into Vision bottom-left-origin coordinates before tracking.
 - Station decides when to capture in `CardPresenceTracker`, through `StationCardSearch`. It searches the frame turned upright first, then as delivered (sideways) whenever no upright box is accepted. The model misses many borderless cards in one direction, so keep both.
 - `StationCardSearch.minimumCardArea(zoom:)` is the smallest box that counts as a card: 6% of the picture from 1.5x zoom, less below that. It keeps the hole in the station's floor from passing for a card. Check a change at 1x and at 1.5x or more.

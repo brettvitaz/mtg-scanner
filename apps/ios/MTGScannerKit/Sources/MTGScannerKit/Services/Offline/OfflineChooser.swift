@@ -1,5 +1,4 @@
-#if DEBUG
-  import Foundation
+import Foundation
 
   struct OfflineChoice: Sendable {
     let row: OfflineCatalogRow
@@ -51,7 +50,7 @@
     private struct ListDecision {
       let ranked: [Ranked]
       var mark: Double?
-      /// False when a List twin exists but the crop hides the corner that tells them apart.
+      /// False when a List twin exists but the crop hides the corner that tells them apart, or the mark is unclear.
       var settled = true
     }
 
@@ -125,7 +124,7 @@
     /// printing of the card may carry them, and `goldBorder` only when a printing of the card has one.
     func choose(
       search: OfflineSearchResult, text: OfflineText, rules: () throws -> [String: Double] = { [:] },
-      listMark: () throws -> Double?, foilStar: () throws -> Double? = { nil },
+      listMark: () throws -> OfflineListMark.Reading?, foilStar: () throws -> Double? = { nil },
       promoStamp: () throws -> Double? = { nil },
       goldBorder: () -> OfflineGoldBorder.Reading? = { nil }
     ) throws -> OfflineChoice {
@@ -429,7 +428,7 @@
 
     /// A List reprint copies the original's set code and number, so only its corner mark differs.
     private func applyListMark(
-      _ ranked: [Ranked], showsCorner: Bool, listMark: () throws -> Double?
+      _ ranked: [Ranked], showsCorner: Bool, listMark: () throws -> OfflineListMark.Reading?
     ) throws -> ListDecision {
       guard let best = ranked.first else { return ListDecision(ranked: ranked) }
       let code = Self.printedCode(best.row, normalizer)
@@ -439,12 +438,12 @@
       }.map(\.row.id))
       guard !twins.isEmpty else { return ListDecision(ranked: ranked) }
       let mark = try listMark()
-      let seen = (mark ?? 0) >= OfflineListMark.threshold
-      guard seen || showsCorner else { return ListDecision(ranked: ranked, mark: mark, settled: false) }
+      let seen = mark?.isSeen ?? false
+      guard seen || showsCorner else { return ListDecision(ranked: ranked, mark: mark?.score, settled: false) }
       let adjusted = ranked.map {
         twins.contains($0.row.id) ? Ranked(row: $0.row, score: $0.score + (seen ? 8 : -3)) : $0
       }
-      return ListDecision(ranked: Self.sorted(adjusted), mark: mark)
+      return ListDecision(ranked: Self.sorted(adjusted), mark: mark?.score, settled: !(mark?.isUnclear ?? false))
     }
 
     /// The set and number as printed. List rows store the original as "SET-number".
@@ -458,4 +457,3 @@
       return PrintedCode(set: set, number: OfflineFooter.withoutLeadingZeros(normalizer.fold(number)))
     }
   }
-#endif

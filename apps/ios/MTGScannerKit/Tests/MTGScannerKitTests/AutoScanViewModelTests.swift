@@ -124,17 +124,7 @@ final class AutoScanViewModelTests: XCTestCase {
     func testCaptureFailsGracefullyWhenCoordinatorIsNil() async throws {
         // Verify that triggerCapture returns cleanly when captureCoordinator is nil,
         // without calling enqueue and without leaving the state machine stuck.
-        nonisolated(unsafe) var capturedIsCropped: Bool?
-        let queue2 = RecognitionQueue(
-            recognize: { _, _, _, _ in
-                capturedIsCropped = false
-                return RecognitionResult(cards: [])
-            },
-            recognizeBatch: { _, _, _ in
-                capturedIsCropped = true
-                return RecognitionResult(cards: [])
-            }
-        )
+        let queue2 = makeStubQueue()
 
         let vm = AutoScanViewModel(detectorProvider: { nil }, recognitionQueue: queue2)
         vm.captureDelay = 0.05
@@ -148,7 +138,7 @@ final class AutoScanViewModelTests: XCTestCase {
 
         // captureCoordinator is nil → triggerCapture returns before enqueue.
         XCTAssertEqual(vm.captureState, AutoScanViewModel.CaptureState.watching)
-        XCTAssertNil(capturedIsCropped)
+        XCTAssertEqual(queue2.pendingCount, 0)
     }
 
     func testNilBoundingBoxSignalIsIgnored() async throws {
@@ -164,14 +154,7 @@ final class AutoScanViewModelTests: XCTestCase {
     func testBoundingBoxIgnoredWhenAlreadySettling() async throws {
         // A second signal while settling should NOT overwrite the stored bounding box.
         // We verify state stays .settling (already covered) and no crash occurs.
-        nonisolated(unsafe) var batchCallCount = 0
-        let queue = RecognitionQueue(
-            recognize: { _, _, _, _ in RecognitionResult(cards: []) },
-            recognizeBatch: { _, _, _ in
-                batchCallCount += 1
-                return RecognitionResult(cards: [])
-            }
-        )
+        let queue = makeStubQueue()
         let vm = AutoScanViewModel(detectorProvider: { nil }, recognitionQueue: queue)
         vm.captureDelay = 60
         vm.start()
@@ -203,25 +186,16 @@ final class AutoScanViewModelTests: XCTestCase {
 
     // MARK: - enqueueCapturedImage
 
-    func testEnqueueCapturedImageCropDisabledEnqueuesOneFullImage() async {
-        let queue = makeStubQueue()
-        let vm = AutoScanViewModel(detectorProvider: { nil }, recognitionQueue: queue)
-
-        await vm.enqueueCapturedImage(makeBlankImage(), cropEnabled: false)
-
-        XCTAssertEqual(queue.pendingCount, 1)
-    }
-
-    func testEnqueueCapturedImageCropEnabledNoCropsEnqueuesFullImage() async {
+    func testEnqueueCapturedImageWithoutCropsEnqueuesFullImage() async {
         let queue = makeStubQueue()
         let vm = AutoScanViewModel(detectorProvider: { nil }, recognitionQueue: queue)
         // A small blank image produces zero card crops from Vision — fallback enqueues the full image.
-        await vm.enqueueCapturedImage(makeBlankImage(), cropEnabled: true)
+        await vm.enqueueCapturedImage(makeBlankImage())
 
         XCTAssertEqual(queue.pendingCount, 1)
     }
 
-    func testEnqueueCapturedImageCropEnabledWithCropsEnqueuesEachCrop() async {
+    func testEnqueueCapturedImageEnqueuesEachCrop() async {
         let queue = makeStubQueue()
         let fakeCrops = [makeBlankImage(), makeBlankImage()]
         let vm = AutoScanViewModel(
@@ -230,7 +204,7 @@ final class AutoScanViewModelTests: XCTestCase {
             cropImage: { _, _ in CardCropResult(crops: fakeCrops, detectedCount: fakeCrops.count) }
         )
 
-        await vm.enqueueCapturedImage(makeBlankImage(), cropEnabled: true)
+        await vm.enqueueCapturedImage(makeBlankImage())
 
         // Two crops returned → two separate enqueue calls, each marked isCropped.
         XCTAssertEqual(queue.pendingCount, 2)
@@ -273,7 +247,6 @@ final class AutoScanViewModelTests: XCTestCase {
         vm.debugSaveRawCapturesToPhotoLibrary = true
 
         await vm.processAutoCapturedPayload(makeCameraPayload(rawBytes: originalBytes))
-        // Read before the next suspension, which may let the queued job finish.
         XCTAssertEqual(queue.pendingCount, 1)
 
         let savedPayloads = await spy.savedPayloads
@@ -287,7 +260,7 @@ final class AutoScanViewModelTests: XCTestCase {
         vm.debugSaveRawCapturesToPhotoLibrary = true
 
         let payload = try makeImportedPayload(rawBytes: Data([0xFF, 0xD8, 0x30, 0x31, 0xFF, 0xD9]))
-        await vm.enqueueCapturedImage(payload, cropEnabled: false)
+        await vm.enqueueCapturedImage(payload)
 
         let savedPayloads = await spy.savedPayloads
         XCTAssertTrue(savedPayloads.isEmpty)
@@ -304,10 +277,9 @@ final class AutoScanViewModelTests: XCTestCase {
     }
 
     private func makeStubQueue() -> RecognitionQueue {
-        RecognitionQueue(
-            recognize: { _, _, _, _ in RecognitionResult(cards: []) },
-            recognizeBatch: { _, _, _ in RecognitionResult(cards: []) }
-        )
+        let queue = RecognitionQueue()
+        queue.maxConcurrent = 0
+        return queue
     }
 
     private func makeCameraPayload(rawBytes: Data) -> RecognitionImagePayload {

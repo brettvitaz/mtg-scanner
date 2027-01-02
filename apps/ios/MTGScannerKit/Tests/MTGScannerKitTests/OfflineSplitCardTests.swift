@@ -139,7 +139,7 @@
       for isOld in [true, false] {
         let card = splitCard(with: mark, isOld: isOld)
         let split = try XCTUnwrap(OfflineSplitCard(card, lines: lines(sideways: 4, upright: 0)))
-        XCTAssertGreaterThan(try XCTUnwrap(split.listMark(detector)), 0.95, "old layout: \(isOld)")
+        XCTAssertGreaterThan(try XCTUnwrap(split.listMark(detector)).score, 0.95, "old layout: \(isOld)")
       }
     }
 
@@ -180,12 +180,12 @@
       let name = OfflineTextLine(text: "fire // ice", confidence: 1, x: 0.1, y: 0.92, width: 0.3, height: 0.04)
       let number = OfflineTextLine(text: "Inc. 128/143", confidence: 1, x: 0.05, y: 0.04, width: 0.3, height: 0.02)
       let text = OfflineText(full: [name], halves: [number])
-      XCTAssertFalse(try chooser.choose(search: search, text: text, listMark: { 0.7 }).confident)
-      let marked = try chooser.choose(search: search, text: text, listMark: { 0.9 })
+      XCTAssertFalse(try chooser.choose(search: search, text: text, listMark: { .init(score: 0.7) }).confident)
+      let marked = try chooser.choose(search: search, text: text, listMark: { .init(score: 0.9) })
       XCTAssertEqual(marked.row.set, "plst")
       XCTAssertTrue(marked.confident)
       let upright = OfflineText(full: [name], footer: [number])
-      XCTAssertTrue(try chooser.choose(search: search, text: upright, listMark: { 0.3 }).confident)
+      XCTAssertTrue(try chooser.choose(search: search, text: upright, listMark: { .init(score: 0.3) }).confident)
     }
 
     /// Text of the other half can stand in the footer, still sideways. The mark's corner is elsewhere then.
@@ -196,7 +196,7 @@
       let name = OfflineTextLine(text: "fire // ice", confidence: 1, x: 0.1, y: 0.92, width: 0.3, height: 0.04)
       let number = OfflineTextLine(text: "Inc. 129/143", confidence: 1, x: 0.04, y: 0.03, width: 0.03, height: 0.12)
       let text = OfflineText(full: [name], footer: [number])
-      XCTAssertFalse(try chooser.choose(search: search, text: text, listMark: { 0.28 }).confident)
+      XCTAssertFalse(try chooser.choose(search: search, text: text, listMark: { .init(score: 0.28) }).confident)
     }
 
     func testTheSplitPromosCarryTheStamp() {

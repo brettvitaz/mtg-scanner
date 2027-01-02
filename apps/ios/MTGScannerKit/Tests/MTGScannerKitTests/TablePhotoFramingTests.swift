@@ -39,7 +39,7 @@ final class TablePhotoFramingTests: XCTestCase {
         let payload = try makePayload()
         let searched = SearchedSizes()
         let scan = AutoScanViewModel(
-            detectorProvider: { nil }, recognitionQueue: RecognitionQueue(recognize: { _, _, _, _ in .sample }),
+            detectorProvider: { nil }, recognitionQueue: RecognitionQueue(),
             cropImage: { image, _ in
                 await searched.add(image.size)
                 return CardCropResult(crops: [], detectedCount: 0)
@@ -54,7 +54,7 @@ final class TablePhotoFramingTests: XCTestCase {
         coordinator.controller = controller
         scan.captureCoordinator = coordinator
 
-        let problem = await scan.captureTablePhoto(cropEnabled: true)
+        let problem = await scan.captureTablePhoto()
 
         XCTAssertNil(problem)
         let sizes = await searched.sizes
@@ -73,19 +73,13 @@ final class TablePhotoFramingTests: XCTestCase {
         CGImageDestinationAddImage(writer, picture, [kCGImagePropertyExifDictionary: exif] as CFDictionary)
         XCTAssertTrue(CGImageDestinationFinalize(writer))
         let payload = RecognitionImagePayload.cameraCapture(image: UIImage(cgImage: picture), data: file as Data)
-        let name = "trimmed-photo-tests-\(UUID())"
-        let model = AppModel(preferences: try XCTUnwrap(UserDefaults(suiteName: name)))
-        defer { UserDefaults.standard.removePersistentDomain(forName: name) }
-        model.debugOfflineStationRecognition = true
         let scan = AutoScanViewModel(
-            detectorProvider: { nil }, recognitionQueue: RecognitionQueue(recognize: { _, _, _, _ in .sample }),
+            detectorProvider: { nil }, recognitionQueue: RecognitionQueue(),
             cropImage: { _, _ in CardCropResult(crops: [], detectedCount: 0) }
         )
-        scan.appModel = model
         let before = try loggedPhotos()
 
-        await scan.enqueueCapturedImage(
-            payload.visible(inPreviewAspect: 1.2), cropEnabled: true, cameraPhoto: payload.uploadData)
+        await scan.enqueueCapturedImage(payload.visible(inPreviewAspect: 1.2), cameraPhoto: payload.uploadData)
 
         let new = try XCTUnwrap(try loggedPhotos().subtracting(before).first)
         defer { try? FileManager.default.removeItem(at: new) }

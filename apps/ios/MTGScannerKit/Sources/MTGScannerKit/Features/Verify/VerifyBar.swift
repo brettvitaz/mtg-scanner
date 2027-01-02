@@ -5,10 +5,12 @@ struct VerifyBar: View {
     let card: CollectionItem
     /// Set when the printing comes in one finish.
     let onlyFinishIsFoil: Bool?
+    var treatments = FoilTreatments.bundled
     let onDecide: (ScanReview) -> Void
     let onToggleFoil: () -> Void
     let onChangeCard: () -> Void
     let onChoosePrinting: () -> Void
+    @State private var showsFinish = false
     @ScaledMetric(relativeTo: .headline) private var height: CGFloat = 80
 
     var body: some View {
@@ -74,20 +76,44 @@ struct VerifyBar: View {
         .accessibilityIdentifier("verify-name")
     }
 
+    /// Switches the finish, or explains why there is nothing to switch.
     private var foilButton: some View {
-        Button(action: onToggleFoil) {
-            FoilMark(isFoil: card.foil, isLocked: isFinishSettled)
+        Button { if isFinishSettled { showsFinish = true } else { onToggleFoil() } } label: {
+            FoilMark(isFoil: card.foil, treatment: treatment, isOnlyFinish: isFinishSettled)
                 .frame(maxHeight: .infinity)
                 // Reaches further away from the name, which opens another page.
                 .contentShape(Rectangle().inset(by: -10).offset(x: 6))
         }
         .buttonStyle(SteadyButtonStyle())
-        .disabled(isFinishSettled)
+        .popover(isPresented: $showsFinish) { finishExplanation.presentationCompactAdaptation(.popover) }
         .accessibilityLabel("Foil")
-        .accessibilityHint(isFinishSettled ? "This printing comes in one finish" : "")
+        .accessibilityValue(treatment?.name ?? "")
+        .accessibilityHint(isFinishSettled ? finishReason : "")
         .accessibilityAddTraits(card.foil ? .isSelected : [])
         .accessibilityIdentifier("verify-foil")
     }
+
+    private var finishExplanation: some View {
+        VStack(alignment: .leading, spacing: Spacing.xs) {
+            Text(treatments.finishName(scryfallId: card.scryfallId, isFoil: card.foil)).font(.headline)
+            Text(finishReason).font(.subheadline).foregroundStyle(Color.dsTextSecondary)
+        }
+        // The popover would otherwise take over the bar's single line and smaller text.
+        .lineLimit(nil)
+        .minimumScaleFactor(1)
+        .fixedSize(horizontal: false, vertical: true)
+        // The popover measures its height at this width. Without it, large text that has to wrap is cut off.
+        .frame(idealWidth: 250, maxWidth: .infinity, alignment: .leading)
+        .padding(Spacing.lg)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("verify-finish-reason")
+    }
+
+    private var treatment: FoilTreatment? {
+        treatments.treatment(scryfallId: card.scryfallId, isFoil: card.foil)
+    }
+
+    private var finishReason: String { "This printing comes only in \(card.foil ? "foil" : "non-foil")." }
 
     /// A card saved with a finish that doesn't exist can still be corrected.
     private var isFinishSettled: Bool { onlyFinishIsFoil == card.foil }
@@ -155,7 +181,7 @@ struct VerifyBar: View {
     }
 }
 
-/// Keeps its look when disabled, because a dimmed foil mark reads as non-foil.
+/// Dims less than a plain button when pressed, because a dimmed foil mark reads as non-foil.
 private struct SteadyButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.opacity(configuration.isPressed ? 0.6 : 1)

@@ -1,5 +1,4 @@
-#if DEBUG
-  import Foundation
+import Foundation
 
   /// A split card in an upright crop, with its two halves printed sideways. Old ones have small print and marks
   /// under each half. Since 2015 these stand where other cards have them, so both places are searched.
@@ -65,4 +64,3 @@
       try halves.compactMap { try OfflinePromoStamp.score($0) }.max()
     }
   }
-#endif

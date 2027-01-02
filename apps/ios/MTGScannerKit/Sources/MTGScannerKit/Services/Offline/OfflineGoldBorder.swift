@@ -1,5 +1,4 @@
-#if DEBUG
-  import Foundation
+import Foundation
 
   /// World Championship decks and the Pro Tour Collector Set copy ordinary cards down to the set symbol and number.
   /// Only their gold border differs. A light wooden table and the frame of a gold card have the same color, so the
@@ -116,4 +115,3 @@
       ["ptc", "wc97", "wc98", "wc99", "wc00", "wc01", "wc02", "wc03", "wc04"].contains(set.lowercased())
     }
   }
-#endif

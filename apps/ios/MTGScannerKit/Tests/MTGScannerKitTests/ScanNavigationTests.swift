@@ -9,12 +9,15 @@ final class ScanNavigationTests: XCTestCase {
     func testActiveAndWaitingRecognitionPersistResultsAfterNavigation() async throws {
         let container = try makeContainer()
         let gate = SuspendedRecognition()
-        let queue = RecognitionQueue(recognize: { _, _, _, _ in await gate.run() })
+        let queue = RecognitionQueue(recognizeOffline: { _, _ in await gate.run() })
         queue.maxConcurrent = 1
-        let model = AutoScanViewModel(detectorProvider: { nil }, recognitionQueue: queue)
+        let model = AutoScanViewModel(
+            detectorProvider: { nil }, recognitionQueue: queue,
+            cropImage: { image, _ in CardCropResult(crops: [image], detectedCount: 1) }
+        )
         model.modelContext = container.mainContext
-        await model.enqueueCapturedImage(makePayload(), cropEnabled: false)
-        await model.enqueueCapturedImage(makePayload(), cropEnabled: false)
+        await model.enqueueCapturedImage(makePayload())
+        await model.enqueueCapturedImage(makePayload())
         await waitUntil { await gate.isWaiting }
         XCTAssertEqual(queue.pendingCount, 2)
         model.pauseForNavigation()
@@ -32,16 +35,14 @@ final class ScanNavigationTests: XCTestCase {
     func testStandardPhotoCroppingContinuesAfterNavigation() async throws {
         let container = try makeContainer()
         let crop = NavigationCrop()
-        let queue = RecognitionQueue(
-            recognizeBatch: { _, _, _ in RecognitionResult.sample }
-        )
+        let queue = RecognitionQueue(recognizeOffline: { _, _ in .lightningBolt })
         let model = AutoScanViewModel(
             detectorProvider: { nil }, recognitionQueue: queue,
             cropImage: { _, _ in await crop.run() }
         )
         model.modelContext = container.mainContext
         let payload = makePayload()
-        let processing = Task { await model.enqueueCapturedImage(payload, cropEnabled: true) }
+        let processing = Task { await model.enqueueCapturedImage(payload) }
         await waitUntil { await crop.isWaiting }
         model.pauseForNavigation()
         await crop.finish(payload.displayImage)
@@ -57,10 +58,12 @@ final class ScanNavigationTests: XCTestCase {
         let app = AppModel()
         app.modelContext = container.mainContext
         let photo = NavigationPhoto()
-        let queue = RecognitionQueue(recognize: { _, _, _, _ in RecognitionResult.sample })
+        let queue = RecognitionQueue(recognizeOffline: { _, _ in .lightningBolt })
         let model = AutoScanViewModel(
             detectorProvider: { nil }, recognitionQueue: queue,
-            capturePhoto: { await photo.run() }
+            capturePhoto: { await photo.run() },
+            detectBox: { _ in CGRect(x: 0.25, y: 0.2, width: 0.3, height: 0.6) },
+            cropImage: { image, _ in CardCropResult(crops: [image], detectedCount: 1) }
         )
         let state = NavigationState()
         let view = NavigationHost(state: state, model: model).environment(app).modelContainer(container)
@@ -184,16 +187,20 @@ private actor NavigationCrop {
     }
 }
 
+private extension OfflineScan {
+    static var lightningBolt: OfflineScan { OfflineScan(card: RecognizedCard(title: "Lightning Bolt")) }
+}
+
 private actor SuspendedRecognition {
-    private var continuation: CheckedContinuation<RecognitionResult, Never>?
+    private var continuation: CheckedContinuation<OfflineScan, Never>?
     var isWaiting: Bool { continuation != nil }
 
-    func run() async -> RecognitionResult {
+    func run() async -> OfflineScan {
         await withCheckedContinuation { continuation = $0 }
     }
 
     func finish() {
-        continuation?.resume(returning: RecognitionResult.sample)
+        continuation?.resume(returning: .lightningBolt)
         continuation = nil
     }
 }

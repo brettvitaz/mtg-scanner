@@ -1,5 +1,4 @@
-#if DEBUG
-  import Accelerate
+import Accelerate
 
   /// Lines up two pictures of the same card with a perspective transform of eight numbers.
   /// Coordinates run from the picture's center in units of 256 pixels.
@@ -112,4 +111,3 @@
       return output
     }
   }
-#endif

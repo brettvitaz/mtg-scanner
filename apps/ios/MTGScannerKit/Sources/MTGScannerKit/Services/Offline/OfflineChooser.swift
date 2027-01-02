@@ -1,5 +1,4 @@
-#if DEBUG
-  import Foundation
+import Foundation
 
   struct OfflineChoice: Sendable {
     let row: OfflineCatalogRow
@@ -458,4 +457,3 @@
       return PrintedCode(set: set, number: OfflineFooter.withoutLeadingZeros(normalizer.fold(number)))
     }
   }
-#endif

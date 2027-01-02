@@ -38,7 +38,7 @@ struct VerifyView: View {
             try? await Task.sleep(for: .milliseconds(600))
             isOpening = false
         }
-        // Without this, iOS goes back when a swipe to the right starts beside the picture.
+        // High priority, so that a swipe that starts on a button decides the card too.
         .highPriorityGesture(swipe, including: session.current == nil ? .subviews : .all)
         .onChange(of: isDragging) { if !isDragging { dragStopped() } }
         // Here rather than on the page, which goes away when its card is moved out of Results.
@@ -47,6 +47,7 @@ struct VerifyView: View {
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
+        .blocksBackSwipe()
         .toolbar { toolbar }
         .alert("Something went wrong", isPresented: Binding(
             get: { session.errorMessage != nil }, set: { if !$0 { session.errorMessage = nil } }

@@ -99,6 +99,15 @@ struct VerifyBar: View {
         .accessibilityIdentifier("verify-finish")
     }
 
+    /// A menu ignores frames, and at its own size the symbol is larger than the system's sparkle.
+    private static let etchedMenuIcon: UIImage = {
+        let size = CGSize(width: 17, height: 17)
+        return UIGraphicsImageRenderer(size: size).image { _ in
+            UIImage(named: FoilTreatment.etched.symbol, in: .module, with: nil)?
+                .draw(in: CGRect(origin: .zero, size: size))
+        }.withRenderingMode(.alwaysTemplate)
+    }()
+
     private func finishLabel(_ finish: CardFinish) -> some View {
         Label {
             Text(finish.title)
@@ -106,7 +115,7 @@ struct VerifyBar: View {
             switch finish {
             case .nonFoil: EmptyView()
             case .foil: Image(systemName: "sparkles")
-            case .etched: Image(FoilTreatment.etched.symbol, bundle: .module)
+            case .etched: Image(uiImage: Self.etchedMenuIcon)
             }
         }
     }

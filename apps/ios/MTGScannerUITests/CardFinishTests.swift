@@ -105,6 +105,9 @@ final class CardFinishTests: XCTestCase {
         XCTAssertTrue(discard.appears(within: 5))
         capture("discard-import-button")
         keepEditing(discard: discard)
+        app.buttons["Change File"].tap()
+        XCTAssertTrue(discard.appears(within: 5), "Another file would replace the choices")
+        keepEditing(discard: discard)
 
         app.buttons["Review Changes"].tap()
         XCTAssertTrue(app.navigationBars["Review Changes"].appears(within: 5))

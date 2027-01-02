@@ -14,6 +14,7 @@ struct CSVImportView: View {
     @State private var showReview = false
     @State private var isOnFirstPage = true
     @State private var showDiscardQuestion = false
+    @State private var showChangeFileQuestion = false
 
     init(
         destination: CardListReference, viewModel: CSVImportViewModel = CSVImportViewModel()
@@ -142,11 +143,14 @@ struct CSVImportView: View {
     }
 
     private var changeFileButton: some View {
-        Button("Change File") { showFilePicker = true }
-            .foregroundStyle(Color.dsAccent)
-            .font(CSVImportStyle.metadata)
-            .frame(minHeight: 44)
-            .disabled(viewModel.isLoading)
+        Button("Change File") {
+            if losesChoices { showChangeFileQuestion = true } else { showFilePicker = true }
+        }
+        .discardImportQuestion(isPresented: $showChangeFileQuestion) { showFilePicker = true }
+        .foregroundStyle(Color.dsAccent)
+        .font(CSVImportStyle.metadata)
+        .frame(minHeight: 44)
+        .disabled(viewModel.isLoading)
     }
 
     private var undoButton: some View {

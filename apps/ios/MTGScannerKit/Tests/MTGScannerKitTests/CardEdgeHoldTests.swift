@@ -178,7 +178,7 @@ final class CardEdgeHoldTests: XCTestCase {
         // Looks until the outline is there: a card that could be an inner frame has to wait for the hold to end.
         for (area, looks) in [(0.8, 36), (0.65, 36), (0.5, 12)] as [(CGFloat, Int)] {
             let card = Self.outer.scaled(by: area.squareRoot())
-            let finds = Array(repeating: Self.outer, count: 60) + Array(repeating: card, count: 30)
+            let finds = Array(repeating: Self.outer, count: 60) + Array(repeating: card, count: looks + 1)
             assertEqual(follow(finds)[60 + looks], card, accuracy: 10, "area \(area)")
         }
     }

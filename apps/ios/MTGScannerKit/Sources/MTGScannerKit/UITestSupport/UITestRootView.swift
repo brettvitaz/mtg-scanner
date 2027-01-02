@@ -22,8 +22,6 @@ public struct UITestRootView: View {
                     }
                     .accessibilityIdentifier("ui-test-saved-card")
                 }
-                NavigationLink("Settings") { SettingsView() }
-                    .accessibilityIdentifier("ui-test-settings")
             }
             .navigationTitle("Saved Cards")
         }

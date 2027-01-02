@@ -72,7 +72,7 @@ public struct CardListPricingFixtureView: View {
         if let container {
             content.modelContainer(container).environment(appModel).environment(libraryViewModel)
                 .environment(\.undoSelectedTab, route == "undo-collection" || route == "undo-deck"
-                    ? AppTab.library.rawValue : AppTab.results.rawValue)
+                    ? AppTab.library : AppTab.results)
         } else {
             Text(setupError ?? "Unable to load pricing fixture.")
         }

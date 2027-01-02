@@ -10,18 +10,19 @@ final class ScanCountViewTests: XCTestCase {
         let app = AppModel()
         let context = try makeScanCountContext()
         app.modelContext = context
-        let queue = RecognitionQueue(recognize: { _, _, _, _ in
-            RecognitionResult(cards: [RecognizedCard(title: "Island", edition: "Test")])
+        let queue = RecognitionQueue(recognizeOffline: { _, _ in
+            OfflineScan(card: RecognizedCard(title: "Island", edition: "Test"))
         })
-        let model = AutoScanViewModel(detectorProvider: { nil }, recognitionQueue: queue)
+        let model = AutoScanViewModel(
+            detectorProvider: { nil }, recognitionQueue: queue,
+            cropImage: { image, _ in CardCropResult(crops: [image], detectedCount: 1) })
         let view = ScanView(detectionMode: .constant(.scan), isActive: true, autoScanViewModel: model)
             .environment(app).modelContainer(context.container)
         let window = makeScanCountWindow(view: view)
         defer { closeScanCountWindow(window); queue.cancelAll() }
         try await waitForScanCount { model.modelContext != nil }
-        let payload = RecognitionImagePayload(displayImage: UIImage(), uploadData: Data([1]),
-                                              contentType: "image/jpeg", preferredFilenameExtension: "jpg")
-        await model.enqueueCapturedImage(payload, cropEnabled: false)
+        let payload = makeScanCountPhoto()
+        await model.enqueueCapturedImage(payload)
         try await waitForScanCount { queue.pendingCount == 0 }
         XCTAssertEqual(try context.fetchCount(FetchDescriptor<CollectionItem>()), 1)
         XCTAssertEqual(app.newlyScannedCardCount, 1)

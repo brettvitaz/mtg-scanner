@@ -56,6 +56,25 @@ enum VerifySwipe: Equatable {
     }
 }
 
+/// One drag, from touching the page to letting go.
+struct VerifyDrag {
+    let cardID: UUID?
+    let isHorizontal: Bool
+    let startedOnPicture: Bool
+
+    init(cardID: UUID?, translation: CGSize, startedOnPicture: Bool) {
+        self.cardID = cardID
+        isHorizontal = abs(translation.width) > abs(translation.height)
+        self.startedOnPicture = startedOnPicture
+    }
+
+    /// Where the card belongs. A drag moves only the card it started on, and only the picture can be dragged up.
+    func offset(for translation: CGSize, current cardID: UUID?) -> CGSize {
+        guard cardID == self.cardID, isHorizontal || startedOnPicture else { return .zero }
+        return VerifySwipe.drag(for: translation, isHorizontal: isHorizontal)
+    }
+}
+
 /// The recognized card, with the scan beside it where there is room.
 struct VerifyCard: View {
     let artworkURL: URL?

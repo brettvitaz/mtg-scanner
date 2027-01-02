@@ -23,6 +23,7 @@ final class CardDetailViewModel {
     var editEdition: String
     var editCollectorNumber: String
     var editFoil: Bool
+    @ObservationIgnored var treatments = FoilTreatments.bundled
 
     init(card: RecognizedCard, cropImage: UIImage?) {
         self.card = card
@@ -36,6 +37,10 @@ final class CardDetailViewModel {
     private var displayPrinting: CardPrinting { selectedPrinting ?? CardPrinting(card: card) }
 
     var displayImageUrl: URL? { displayPrinting.artworkURL }
+
+    var finishName: String {
+        treatments.finishName(scryfallId: displayPrinting.scryfallId, isFoil: editFoil)
+    }
 
     var displayTitle: String {
         editTitle.nonEmpty ?? displayPrinting.name

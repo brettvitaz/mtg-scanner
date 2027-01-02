@@ -26,9 +26,9 @@
 		<true/>
 	</dict>
 	<key>NSCameraUsageDescription</key>
-	<string>Capture card photos to upload for recognition.</string>
+	<string>Take photos of cards to recognize them.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Select card photos to upload for recognition.</string>
+	<string>Choose photos of cards to recognize.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Save debug camera captures to Photos for crop diagnosis.</string>
 	<key>UIApplicationSceneManifest</key>

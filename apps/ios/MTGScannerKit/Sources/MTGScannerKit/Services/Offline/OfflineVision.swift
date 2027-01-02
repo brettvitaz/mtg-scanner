@@ -1,7 +1,6 @@
-#if DEBUG
-  import CoreML
-  import Foundation
-  import Vision
+import CoreML
+import Foundation
+import Vision
 
   enum OfflineVision {
     static let titleRegion = [0.04, 0.025, 0.78, 0.16]
@@ -69,4 +68,3 @@
       return abs(up) > abs(across) ? up < 0 : nil
     }
   }
-#endif

@@ -98,8 +98,9 @@ private let raritySortOrder: [String: Int] = [
 
 // MARK: - FilterState
 
-@Observable
-final class CardFilterState {
+/// Every choice that decides which cards a list shows, and in what order.
+/// Add new choices here, so that resetting and restoring cover them.
+struct CardFilters: Equatable {
     var searchText: String = ""
     var selectedSets: Set<String> = []
     var selectedRarities: Set<RarityFilter> = []
@@ -114,38 +115,28 @@ final class CardFilterState {
     var priceBuyMin: Double?
     var priceBuyMax: Double?
     var sort: CardSortOption = .default
+}
+
+@Observable
+@dynamicMemberLookup
+final class CardFilterState {
+    /// Keep a copy of this to go back to it later.
+    var filters = CardFilters()
+
+    subscript<Value>(dynamicMember field: WritableKeyPath<CardFilters, Value>) -> Value {
+        get { filters[keyPath: field] }
+        set { filters[keyPath: field] = newValue }
+    }
 
     var isFilterActive: Bool {
-        !searchText.isEmpty
-            || !selectedSets.isEmpty
-            || !selectedRarities.isEmpty
-            || foilOnly || ckBuyingOnly || lowConfidenceOnly || review != nil
-            || !selectedColors.isEmpty
-            || !selectedCardTypes.isEmpty
-            || priceRetailMin != nil || priceRetailMax != nil
-            || priceBuyMin != nil || priceBuyMax != nil
+        var unsorted = filters
+        unsorted.sort = .default
+        return unsorted != CardFilters()
     }
 
-    var isActive: Bool {
-        isFilterActive || sort != .default
-    }
+    var isActive: Bool { filters != CardFilters() }
 
-    func reset() {
-        searchText = ""
-        selectedSets = []
-        selectedRarities = []
-        foilOnly = false
-        ckBuyingOnly = false
-        lowConfidenceOnly = false
-        review = nil
-        selectedColors = []
-        selectedCardTypes = []
-        priceRetailMin = nil
-        priceRetailMax = nil
-        priceBuyMin = nil
-        priceBuyMax = nil
-        sort = .default
-    }
+    func reset() { filters = CardFilters() }
 
     func apply(to items: [CollectionItem]) -> [CollectionItem] {
         sorted(applyFilters(items))
@@ -156,44 +147,44 @@ final class CardFilterState {
 
         result = applySearch(result)
 
-        if !selectedSets.isEmpty {
-            result = result.filter { selectedSets.contains($0.edition) }
+        if !filters.selectedSets.isEmpty {
+            result = result.filter { filters.selectedSets.contains($0.edition) }
         }
 
-        if !selectedRarities.isEmpty {
-            let rarityValues = selectedRarities.map(\.rawValue)
+        if !filters.selectedRarities.isEmpty {
+            let rarityValues = filters.selectedRarities.map(\.rawValue)
             result = result.filter { rarityValues.contains($0.rarity?.lowercased() ?? "") }
         }
 
-        if foilOnly { result = result.filter(\.foil) }
-        if ckBuyingOnly { result = result.filter { ($0.qtyBuying ?? 0) > 0 } }
-        if lowConfidenceOnly {
+        if filters.foilOnly { result = result.filter(\.foil) }
+        if filters.ckBuyingOnly { result = result.filter { ($0.qtyBuying ?? 0) > 0 } }
+        if filters.lowConfidenceOnly {
             result = result.filter { RecognizedCard.isLowConfidence($0.matchConfidence) }
         }
 
-        if let review { result = result.filter(review.includes) }
+        if let review = filters.review { result = result.filter(review.includes) }
 
         result = applyColorFilter(result)
 
-        if !selectedCardTypes.isEmpty {
-            result = result.filter { selectedCardTypes.contains(primaryCardType(from: $0.typeLine)) }
+        if !filters.selectedCardTypes.isEmpty {
+            result = result.filter { filters.selectedCardTypes.contains(primaryCardType(from: $0.typeLine)) }
         }
 
         return applyPriceFilters(result)
     }
 
     private func applySearch(_ items: [CollectionItem]) -> [CollectionItem] {
-        guard !searchText.isEmpty else { return items }
+        guard !filters.searchText.isEmpty else { return items }
         return items.filter { item in
-            item.title.localizedCaseInsensitiveContains(searchText)
-                || item.edition.localizedCaseInsensitiveContains(searchText)
-                || (item.setCode?.localizedCaseInsensitiveContains(searchText) ?? false)
+            item.title.localizedCaseInsensitiveContains(filters.searchText)
+                || item.edition.localizedCaseInsensitiveContains(filters.searchText)
+                || (item.setCode?.localizedCaseInsensitiveContains(filters.searchText) ?? false)
         }
     }
 
     private func applyColorFilter(_ items: [CollectionItem]) -> [CollectionItem] {
-        guard !selectedColors.isEmpty else { return items }
-        let colorLetters = selectedColors.map(\.rawValue)
+        guard !filters.selectedColors.isEmpty else { return items }
+        let colorLetters = filters.selectedColors.map(\.rawValue)
         return items.filter { item in
             guard let identity = item.colorIdentity, !identity.isEmpty else { return false }
             let cardColors = identity.components(separatedBy: ",")
@@ -203,18 +194,18 @@ final class CardFilterState {
 
     private func applyPriceFilters(_ items: [CollectionItem]) -> [CollectionItem] {
         var result = items
-        if let min = priceRetailMin { result = result.filter { parsePrice($0.priceRetail) >= min } }
-        if let max = priceRetailMax { result = result.filter { parsePrice($0.priceRetail) <= max } }
-        if let min = priceBuyMin { result = result.filter { parsePrice($0.priceBuy) >= min } }
-        if let max = priceBuyMax { result = result.filter { parsePrice($0.priceBuy) <= max } }
+        if let min = filters.priceRetailMin { result = result.filter { parsePrice($0.priceRetail) >= min } }
+        if let max = filters.priceRetailMax { result = result.filter { parsePrice($0.priceRetail) <= max } }
+        if let min = filters.priceBuyMin { result = result.filter { parsePrice($0.priceBuy) >= min } }
+        if let max = filters.priceBuyMax { result = result.filter { parsePrice($0.priceBuy) <= max } }
         return result
     }
 
     private func sorted(_ items: [CollectionItem]) -> [CollectionItem] {
-        let ascending = sort.direction == .ascending
+        let ascending = filters.sort.direction == .ascending
         return items.sorted { a, b in
             let less: Bool
-            switch sort.field {
+            switch filters.sort.field {
             case .addedAt:
                 less = a.addedAt < b.addedAt
             case .title:

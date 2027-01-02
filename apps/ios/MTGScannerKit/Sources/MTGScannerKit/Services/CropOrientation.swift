@@ -1,3 +1,4 @@
+import OSLog
 import UIKit
 import Vision
 
@@ -12,6 +13,7 @@ enum CropOrientation {
 
     private static let minimumLetters = 12
     private static let clearMajority = 2
+    private static let logger = Logger(subsystem: "MTGScanner", category: "CardCrop")
 
     /// Cards on a table can face different ways, so each crop is judged by its own text. A crop with
     /// little text goes the way of the others.
@@ -58,8 +60,22 @@ enum CropOrientation {
         request.recognitionLanguages = ["en-US"]
         request.automaticallyDetectsLanguage = false
         useCPU(for: request)
-        try VNImageRequestHandler(cgImage: image).perform([request])
+        let start = ContinuousClock.now
+        do {
+            try VNImageRequestHandler(cgImage: image).perform([request])
+        } catch {
+            report(error, seconds: (ContinuousClock.now - start) / .seconds(1))
+            throw error
+        }
         return request.results ?? []
+    }
+
+    /// A failed read must not look like a card without text.
+    private static func report(_ error: Error, seconds: Double) {
+        logger.error("Reading a crop failed: \(String(describing: error), privacy: .public)")
+#if DEBUG
+        OfflineRunLog.standard.recordFailedRead(error, seconds: seconds)
+#endif
     }
 
     /// As in `OfflineVision`: loading the text model for the Neural Engine can take many seconds.

@@ -58,11 +58,11 @@ final class AddCardViewModelTests: XCTestCase {
     ) async throws {
         let window = makeScanCountWindow(view: NavigationStack { sheet.confirmView(printing: printing) })
         defer { closeScanCountWindow(window) }
-        try await waitForFeedback { navigationItem(in: window)?.title == title }
+        try await waitForResult { navigationItem(in: window)?.title == title }
         let buttons = navigationItem(in: window).map(trailingBarButtons) ?? []
         XCTAssertEqual(buttons.map(\.title), [name])
         XCTAssertNotNil(buttons.first?.image, "A check mark instead of the words")
-        try activateFeedbackButton(XCTUnwrap(buttons.first))
+        try activateToolbarButton(XCTUnwrap(buttons.first))
     }
 
     @MainActor

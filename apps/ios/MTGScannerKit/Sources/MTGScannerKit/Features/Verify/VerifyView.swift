@@ -89,8 +89,7 @@ struct VerifyView: View {
             PrintingPicker(card: card) { apply($0, to: card) }
         }
         .sheet(isPresented: $showCardSearch) {
-            AddCardView(confirmTitle: "Use Card", initialFinish: card.isFoilAssumed ? .nonFoil : card.finish,
-                        onPick: { apply($0, finish: $1, to: card) }, onAdd: { _ in })
+            AddCardView(initialFinish: card.isFoilAssumed ? .nonFoil : card.finish) { apply($0, finish: $1, to: card) }
         }
     }
 

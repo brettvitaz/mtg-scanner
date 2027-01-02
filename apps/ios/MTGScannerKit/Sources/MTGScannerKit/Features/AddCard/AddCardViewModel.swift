@@ -24,6 +24,9 @@ final class AddCardViewModel {
     var isEtched: Bool = false
     @ObservationIgnored var treatments = FoilTreatments.bundled
 
+    /// True once the card was added or picked, which happens only once.
+    var isConfirmed: Bool = false
+
     // MARK: - Error state
 
     var errorMessage: String?

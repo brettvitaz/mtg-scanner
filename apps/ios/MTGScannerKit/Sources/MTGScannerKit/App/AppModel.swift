@@ -189,12 +189,11 @@ extension AppModel {
 // MARK: - Prices
 
 extension AppModel {
-    /// Brings the local price list up to date when it is due. The download is large, so it never
-    /// starts while a camera tab is open.
+    /// Brings the local price list up to date when it is due, also while the camera is on. Measured on a
+    /// phone, a download left the live outline at full speed and slowed recognition only for about a second.
     func updatePrices() async {
         guard let priceStore else { return }
         pricesUpdatedAt = await priceStore.updatedAt
-        guard !selectedTab.usesCamera else { return }
         await priceStore.updateIfNeeded()
         pricesUpdatedAt = await priceStore.updatedAt
         priceListInstallCount = await priceStore.installCount

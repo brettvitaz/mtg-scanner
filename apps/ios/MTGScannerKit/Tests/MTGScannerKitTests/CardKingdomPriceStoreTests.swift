@@ -132,11 +132,16 @@ actor FakePriceSite {
 
     private(set) var requests = [URLRequest]()
     private var answer = Answer.file
+    private var isHeld = false
 
     func answer(_ answer: Answer) { self.answer = answer }
 
-    func fetch(_ request: URLRequest) throws -> (URL, URLResponse) {
+    /// While held, a download has started but doesn't finish.
+    func hold(_ isHeld: Bool) { self.isHeld = isHeld }
+
+    func fetch(_ request: URLRequest) async throws -> (URL, URLResponse) {
         requests.append(request)
+        while isHeld { try await Task.sleep(for: .milliseconds(10)) }
         switch answer {
         case .file: return try respond(200, Self.catalog)
         case .newer: return try respond(200, Self.newCatalog, modified: "Thu, 31 Dec 2026 09:11:02 GMT")

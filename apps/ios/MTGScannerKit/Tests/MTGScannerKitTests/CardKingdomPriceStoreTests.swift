@@ -54,6 +54,7 @@ final class CardKingdomPriceStoreTests: XCTestCase {
         await store.updateIfNeeded(now: start.addingTimeInterval(23 * 3600))
         let requests = await site.requests
         XCTAssertEqual(requests.count, 1)
+        XCTAssertEqual(requests.first?.allowsCellularAccess, false)
         XCTAssertEqual(requests.first?.allowsExpensiveNetworkAccess, false)
         XCTAssertEqual(requests.first?.allowsConstrainedNetworkAccess, false)
     }

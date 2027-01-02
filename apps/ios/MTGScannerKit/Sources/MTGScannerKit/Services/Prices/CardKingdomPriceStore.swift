@@ -59,6 +59,7 @@ actor CardKingdomPriceStore {
 
     private func update(now: Date) async throws {
         var request = URLRequest(url: Self.source, cachePolicy: .reloadIgnoringLocalCacheData)
+        request.allowsCellularAccess = false
         request.allowsExpensiveNetworkAccess = false
         request.allowsConstrainedNetworkAccess = false
         if let etag = version?.etag { request.setValue(etag, forHTTPHeaderField: "If-None-Match") }

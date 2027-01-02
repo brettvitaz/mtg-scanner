@@ -18,6 +18,7 @@ import OSLog
       let foilStar: Double?
       let promoStamp: Double?
       let goldBorder: OfflineGoldBorder.Reading?
+      let oldFrame: OfflineOldFrame.Reading?
       let foil: Bool?
       let verdict: OfflineVerdict
       let repeated: Bool
@@ -82,7 +83,7 @@ import OSLog
         confident: choice.confident, nameScore: choice.nameScore, nameMargin: choice.nameMargin,
         printingMargin: choice.printingMargin, printingConfidence: choice.printingConfidence,
         listMark: choice.listMark, foilStar: choice.foilStar, promoStamp: choice.promoStamp,
-        goldBorder: choice.goldBorder,
+        goldBorder: choice.goldBorder, oldFrame: choice.oldFrame,
         foil: choice.foil, verdict: choice.verdict,
         repeated: result.isRepeat, repeatCard: result.repeatMatch?.card, repeatEdge: result.repeatMatch?.edge,
         replaced: result.replacement?.reason,

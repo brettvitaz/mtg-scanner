@@ -11,6 +11,8 @@ import Foundation
     private(set) var text = ""
     /// False when the crop cuts off the area beside the collector line, where the List mark prints.
     private(set) var showsCorner = false
+    /// A © before the artist's name, and neither a year nor a set code. That is how cards looked until 1994.
+    private(set) var isFromBeforeYears = false
 
     /// How low and how far left the small print stands when the corner is whole, and the leftmost other text, as
     /// fractions of the crop.
@@ -28,6 +30,7 @@ import Foundation
     private static let rarityFirst = pattern(#"^\W*[curmlspt]\s*(\d{3,4})\b"#)
     private static let yearShape = pattern(#"^((?:19|20)\d\d)$"#)
     private static let copyright = pattern(#"(wi|coas|all r|&|©|™)"#)
+    private static let artistCopyright = pattern(#"(us\W{0,3}©\s*[a-z])"#)
     private static let year = pattern(#"(?<!\d)(199\d|20[0-2]\d)(?!\d)"#)
     private static let collectorLine = pattern(#"(\d{3}|\ben\b|wi[sz])"#)
 
@@ -42,6 +45,8 @@ import Foundation
       // The code stands elsewhere on split cards, which print sideways.
       for line in lines + halves { readPromoCode(line, validSets: validSets) }
       text = (footer + halves).map { normalizer.normalize($0.text) }.joined(separator: " ")
+      isFromBeforeYears = years.isEmpty && sets.isEmpty
+        && footer.contains { Self.first(Self.artistCopyright, $0.text.lowercased()) != nil }
       let isUpright = { (line: OfflineTextLine) in line.width > line.height }
       // The print of a split card whose text runs down stands here sideways, away from the corner of the mark.
       showsCorner = Self.showsCorner(

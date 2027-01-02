@@ -219,6 +219,25 @@ with the reference image of its pick (pick visible, so not blind).
   quarter of gold-framed cards become unsure. None of 530 saved scans changed. Cards that only exist with a gold
   border, such as bios and decklists, are unsure when it isn't seen. So is every card with such a copy when the
   border can't be read. No real gold-bordered card was scanned yet.
+- **Revised (3rd Edition):** it prints no year, and its pictures and small print are those of Unlimited and older
+  sets, so these cards were never sure. The frame differs: the picture is wider than in Unlimited, and the text
+  stands lower. `OfflineOldFrame` lays the average picture of each edition over the card and compares how well their
+  lines fit. Where they fit also shows where the border is, so its color can be measured on a tilted card. It runs
+  only when a © stands before the artist's name, no year, set code or collector number was read, the card has a
+  Revised printing that isn't clearly behind, its picture is close to the card, and the printing isn't clear yet.
+  The card is Revised when the lines fit well, all four borders are light and Revised fits clearly better than
+  Unlimited. A card that was never in Unlimited only needs the fit and the light borders. Otherwise nothing changes,
+  so a card that fits Unlimited stays unsure: no real scan of one exists to check it.
+  *Published pictures, tilted, dimmed and blurred:* of 150 Revised cards, 133 were found. None of 794 cards from
+  Alpha, Beta, Unlimited and the first expansions passed, and none of 150 from 4th Edition. 1 of 150 from 5th
+  Edition did, but it prints a year and no ©. *Saved scans:* of 221 scans of a card with a Revised printing, 7 went
+  from unsure to sure and right; 3 of them had Unlimited as the best guess before. No other answer changed. The
+  rules text confirms Revised on the 4 that are also in Unlimited, because its wording differs between the two.
+  *Limits:* about half of the real Revised scans don't fit clearly enough and stay unsure. Foreign Revised cards
+  can't be told from the English ones. A Summer Magic card whose year can't be read comes out as Revised.
+  *The averages* can be made again from Scryfall's large pictures of the 257 cards in both editions: gray, 244 by 340
+  pixels, 60 times the logarithm of the brightness plus 20, averaged, turned back into brightness and saved as JPEG.
+  *Time on a Mac:* about 0.06 seconds.
 - **Split cards:** they print sideways in an upright crop. `OfflineSplitCard` recognizes that from the
   direction of the text, turns both halves upright and reads the small print and the FNM stamp on each,
   plus the List mark under the left one. Since 2015 split cards carry their small print and List mark

@@ -22,6 +22,8 @@ import Foundation
     var promoStamp: Double?
     /// Nil when no printing of this card has a gold border.
     var goldBorder: OfflineGoldBorder.Reading?
+    /// Nil when no stamp was seen on the art.
+    var artStamp: OfflineArtStamp.Reading?
   }
 
   enum OfflineVerdict: String, Codable, Sendable {
@@ -58,6 +60,13 @@ import Foundation
       var score: Double?
       /// Set when the stamp was seen. It then takes the place of the star.
       var found: StarDecision?
+    }
+
+    private struct ArtStampDecision {
+      let ranked: [Ranked]
+      var reading: OfflineArtStamp.Reading?
+      /// The ordinary printing that a stamped promo took the place of. The small print is the same.
+      var ordinary: OfflineCatalogRow?
     }
 
     private struct BorderDecision {
@@ -122,11 +131,14 @@ import Foundation
     /// `rules` scores names by the card's rules text and is read only when no title is clear.
     /// `listMark` is read only when the best printing has a List twin, `foilStar` and `promoStamp` only when a
     /// printing of the card may carry them, and `goldBorder` only when a printing of the card has one.
+    /// `dateStamp` reads the lower right of the art, and `planeswalkerStamp` looks for the symbol there. Both are
+    /// used only when the best printing has such a promo.
     func choose(
       search: OfflineSearchResult, text: OfflineText, rules: () throws -> [String: Double] = { [:] },
       listMark: () throws -> OfflineListMark.Reading?, foilStar: () throws -> Double? = { nil },
       promoStamp: () throws -> Double? = { nil },
-      goldBorder: () -> OfflineGoldBorder.Reading? = { nil }
+      goldBorder: () -> OfflineGoldBorder.Reading? = { nil }, dateStamp: () throws -> [OfflineTextLine] = { [] },
+      planeswalkerStamp: () throws -> Double? = { nil }
     ) throws -> OfflineChoice {
       guard let closest = search.top.first, let bestScore = search.scores[closest.id] else {
         throw OfflineError.noCandidates
@@ -145,26 +157,28 @@ import Foundation
       let border = applyGoldBorder(
         rank(rowsByName[best.name] ?? [], footer: footer, image: image), footer: footer, image: image,
         goldBorder: goldBorder)
-      let (star, stampScore) = border.isGold ? (StarDecision(ranked: border.ranked), nil) : try applyFoilMarks(
-        border.ranked, footer: footer, image: image, foilStar: foilStar, promoStamp: promoStamp,
+      let art = applyArtStamp(
+        border, footer: footer, lines: text.full, dateStamp: dateStamp, planeswalkerStamp: planeswalkerStamp)
+      let (star, stampScore) = border.isGold || art.ordinary != nil
+        ? (StarDecision(ranked: art.ranked, isFoil: art.reading == .prerelease), nil) : try applyFoilMarks(
+        art.ranked, footer: footer, image: image, foilStar: foilStar, promoStamp: promoStamp,
         isTight: { OfflineFraming.isTight(text.full) { (titles.matches($0)[best.name] ?? 0) >= Self.clearTitle } })
       let list = try applyListMark(star.ranked, showsCorner: footer.showsCorner, listMark: listMark)
       guard let first = list.ranked.first else { throw OfflineError.noCandidates }
-      let lead = list.ranked.count > 1 ? first.score - list.ranked[1].score : 9
-      let margin = border.settled && star.settled ? lead : 0
+      let margin = border.settled && star.settled && art.reading != .unclear ? Self.lead(list.ranked) : 0
       let nameScore = titleScores[best.name] ?? 0
-      let identified = matchesCode(first.row, footer) || nameScore >= Self.clearTitle
+      let identified = matchesCode(art.ordinary ?? first.row, footer) || nameScore >= Self.clearTitle
       let confident = list.settled && margin >= Self.clearMargin && identified
       let verdict = verdict(
         text, confident: confident, similarity: bestScore,
         isNamed: nameScore > 0 || (rulesScores[best.name] ?? 0) >= Self.clearRules)
-      let finish = star.isFoil
-        ? true : finish(of: first.row, confident: confident, verdict: verdict, marked: footer.foil)
+      let finish = star.isFoil ? true : finish(
+        of: first.row, confident: confident, verdict: verdict, marked: footer.foil)
       return OfflineChoice(
         row: first.row, confident: confident, nameScore: nameScore, nameMargin: best.margin, printingMargin: margin,
         listMark: list.mark, foil: finish, verdict: verdict, isNameSure: identified,
         isFoilAssumed: finish == true && !star.isFoil && footer.foil != true, foilStar: star.score,
-        promoStamp: stampScore, goldBorder: border.reading
+        promoStamp: stampScore, goldBorder: border.reading, artStamp: art.reading
       )
     }
 
@@ -312,7 +326,12 @@ import Foundation
     }
 
     private static func leadsClearly(_ ranked: [Ranked]) -> Bool {
-      ranked.count < 2 || ranked[0].score - ranked[1].score >= clearMargin
+      lead(ranked) >= clearMargin
+    }
+
+    /// How far the best printing is ahead of the next one.
+    private static func lead(_ ranked: [Ranked]) -> Double {
+      ranked.count > 1 ? ranked[0].score - ranked[1].score : 9
     }
 
     /// Only a promo carries the stamp, but blur or glare can hide it, so a missing one means nothing. Other cards
@@ -328,16 +347,63 @@ import Foundation
       let showsCode = footer.sets.contains(code.set) || Self.reads(code.number, in: footer)
       let isLater = footer.years.contains { $0 > latest }
       guard !isLater, best.hasPromoStamp || !showsCode else { return StampDecision() }
-      guard let score = readPromoStamp(promoStamp) else { return StampDecision() }
+      guard let score = optional(promoStamp) ?? nil else { return StampDecision() }
       guard score >= OfflinePromoStamp.seen else { return StampDecision(score: score) }
       let found = StarDecision(ranked: stamped, isFoil: true, settled: score >= OfflinePromoStamp.clear)
       return StampDecision(score: score, found: found)
     }
 
-    /// The stamp is optional evidence, so a failed search counts as not read.
-    private func readPromoStamp(_ promoStamp: () throws -> Double?) -> Double? {
+    // MARK: - Stamp on the art
+
+    /// A stamped promo carries the ordinary small print, so without this it is taken for the ordinary card.
+    private func applyArtStamp(
+      _ border: BorderDecision, footer: OfflineFooter, lines: [OfflineTextLine],
+      dateStamp: () throws -> [OfflineTextLine], planeswalkerStamp: () throws -> Double?
+    ) -> ArtStampDecision {
+      let ranked = border.ranked
+      // The List copies the ordinary card, and its picture can be the closest one.
+      guard !border.isGold, let best = ranked.first(where: { $0.row.set != "plst" }) else {
+        return ArtStampDecision(ranked: ranked)
+      }
+      let comicCon = ranked.filter(\.row.isComicConPromo)
+      if !comicCon.isEmpty, footer.text.contains("sdcc") { return ArtStampDecision(ranked: comicCon) }
+      let promo = { (suffix: String) in ranked.first { $0.row.isStampedPromo(suffix, of: best.row) }?.row }
+      var reading: OfflineArtStamp.Reading?
+      if let prerelease = promo("s") {
+        reading = readDate(year: best.row.year, footer: footer, lines: lines, dateStamp: dateStamp)
+        // A release promo, which says "Launch", carries a date too. Every prerelease card is a foil.
+        if reading == .prerelease, footer.foil == false || footer.text.contains("launch") { reading = .unclear }
+        if reading == .prerelease { return stamped(ranked, as: prerelease, of: best, reading: .prerelease) }
+      }
+      if let pack = promo("p"), let score = optional(planeswalkerStamp) ?? nil, score >= OfflineArtStamp.seen {
+        guard score < OfflineArtStamp.clear else { return stamped(ranked, as: pack, of: best, reading: .promoPack) }
+        reading = .unclear
+      }
+      return ArtStampDecision(ranked: ranked, reading: reading)
+    }
+
+    /// Reading the art again takes time, and every prerelease card is a foil.
+    private func readDate(
+      year: Int, footer: OfflineFooter, lines: [OfflineTextLine], dateStamp: () throws -> [OfflineTextLine]
+    ) -> OfflineArtStamp.Reading? {
+      let reading = OfflineArtStamp.date(in: OfflineArtStamp.dateLines(lines), year: year)
+      guard reading != .prerelease, footer.foil != false else { return reading }
+      return OfflineArtStamp.date(in: optional(dateStamp) ?? [], year: year) ?? reading
+    }
+
+    /// The promo takes the place of the ordinary printing. It was never reprinted on The List.
+    private func stamped(
+      _ ranked: [Ranked], as promo: OfflineCatalogRow, of best: Ranked, reading: OfflineArtStamp.Reading
+    ) -> ArtStampDecision {
+      let others = ranked.filter { ![promo.id, best.row.id].contains($0.row.id) && $0.row.set != "plst" }
+      return ArtStampDecision(
+        ranked: [Ranked(row: promo, score: best.score)] + others, reading: reading, ordinary: best.row)
+    }
+
+    /// A stamp is optional evidence, so a failed search counts as not read.
+    private func optional<T>(_ read: () throws -> T) -> T? {
       do {
-        return try promoStamp()
+        return try read()
       } catch {
         print("[OfflineChooser] Stamp search failed: \(error.localizedDescription)")
         return nil

@@ -35,6 +35,22 @@ final class VerifyBackSwipeTests: XCTestCase {
         swipePastTheLastCard()
     }
 
+    func testSwipingBackWorksInResultsOnceVerifyIsClosed() throws {
+        guard #available(iOS 26, *) else { throw XCTSkip("iOS 18 doesn't take a test's swipe as one from the edge") }
+        openVerify()
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons["More options"].appears(within: 5))
+
+        app.staticTexts["Counterspell"].press(forDuration: 1.2)
+        let details = app.buttons["Show Details"]
+        XCTAssertTrue(details.appears(within: 5))
+        details.tap()
+        XCTAssertTrue(app.buttons["card-detail-edit"].appears(within: 5))
+        settle()
+        swipeRight(from: 2, velocity: .default)
+        XCTAssertTrue(app.buttons["More options"].appears(within: 5))
+    }
+
     private func openVerify() {
         addTeardownBlock { @MainActor [app] in app.terminate() }
         showFixture("verify-results", in: app)

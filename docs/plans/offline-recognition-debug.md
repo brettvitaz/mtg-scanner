@@ -219,6 +219,16 @@ with the reference image of its pick (pick visible, so not blind).
   quarter of gold-framed cards become unsure. None of 530 saved scans changed. Cards that only exist with a gold
   border, such as bios and decklists, are unsure when it isn't seen. So is every card with such a copy when the
   border can't be read. No real gold-bordered card was scanned yet.
+- **White borders:** the foils of Seventh to Ninth Edition (1,050 in the card data) have a black border and the
+  ordinary cards a white one. Their small print is otherwise the same, so these cards were nearly always unsure.
+  `OfflineWhiteBorder` looks for white along at least three sides, only when such a foil comes close to the best
+  printing. Seen clearly, it rules the foils out. Anything else changes nothing, so a black border still leaves the
+  card unsure: no real scan of such a foil exists to check it. A white border around a black frame also stays
+  unsure, because it looks like a black border on a light station.
+  *Saved scans:* of the 297 station scans of a card with such a foil, 75 went from unsure to sure, all with the
+  printing the old server gave and with a white border. No other answer changed. *Altered pictures:* none of 1,050
+  published pictures of the foils, made lighter and darker and put on a light background with even
+  margins up to 20 mm or uneven ones up to 12 mm, passed for white. That check used a copy of the rule in Python.
 - **Split cards:** they print sideways in an upright crop. `OfflineSplitCard` recognizes that from the
   direction of the text, turns both halves upright and reads the small print and the FNM stamp on each,
   plus the List mark under the left one. Since 2015 split cards carry their small print and List mark

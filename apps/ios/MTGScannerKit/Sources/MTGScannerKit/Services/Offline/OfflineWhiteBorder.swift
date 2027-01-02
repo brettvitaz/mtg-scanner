@@ -24,7 +24,7 @@ import Foundation
         darkStarts.contains { min(side[$0].dark, side[$0 + 1].dark) >= Self.dark }
       }
       let table = sides.filter { side in tableDepth.allSatisfy { side[$0].white >= seen } }
-      return white.count >= 3 && dark.count <= 1 && table.count <= 1
+      return white.count >= 3 && dark.count <= 1 && table.count <= 2
     }
   }
 

@@ -279,16 +279,7 @@ private extension ResultsView {
                 return
             }
             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-            let fetchRequests = items.map { PriceFetchRequest(item: $0) }
-            let results = await fetchPrices(for: fetchRequests)
-            for (id, price) in results {
-                guard
-                    let price,
-                    let item = items.first(where: { $0.id == id }),
-                    let request = fetchRequests.first(where: { $0.id == id })
-                else { continue }
-                item.apply(price: price, matching: request)
-            }
+            await appModel.refreshPrices(for: items)
         }
     }
 
@@ -300,22 +291,6 @@ private extension ResultsView {
             print("[Results] Could not save finish correction: \(error)")
             showFinishSaveError = true
             return false
-        }
-    }
-
-    func fetchPrices(for requests: [PriceFetchRequest]) async -> [(UUID, CardPrice?)] {
-        await withTaskGroup(of: (UUID, CardPrice?).self) { group in
-            for req in requests {
-                group.addTask {
-                    let price = try? await self.appModel.fetchPrice(scryfallId: req.scryfallId, finish: req.finish)
-                    return (req.id, price)
-                }
-            }
-            var collected: [(UUID, CardPrice?)] = []
-            for await result in group {
-                collected.append(result)
-            }
-            return collected
         }
     }
 
